@@ -24,6 +24,21 @@ Summary of the rules and behaviours that must hold. Source: `.claude-config/CLAU
 - Missing required fields (`email`, `password`, `displayName`) produce issues on those paths.
 - The spec in `tests/auth.test.ts` was written from assumed defaults and has not been confirmed by the user yet.
 
+## Session handoff (2026-11-10)
+State at end of session (all committed on `master`, tree clean):
+- Build gate: `npm run build` = `tsc --noEmit` (tsconfig: strict, ESNext, Bundler resolution) - exit 0.
+- Tests: `npm test` = `vitest run` - 14/14 pass, exit 0.
+- scanloop `--full-history`: CLEAN (gitleaks 8.30.1 ran; semgrep and osv-scanner not installed, not applicable to that diff).
+- greploop: NOT run. No diff exists vs `master` (the auth code is in the root commit). Decision: skip, and run it on the next feature branch or PR diff.
+- ship preflight (`--first-deploy --no-ci`): FAIL / do not deploy. `Pushed` fails because no `origin` remote exists. Warnings: no `.github/workflows` CI, no Node pin, nothing live to compare. No deploy target is defined and nothing was deployed.
+- gitleaks is installed via WinGet but not on PATH; add `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe` to PATH before running scanloop.
+- Memory policy: session memory stays in this file only. Do NOT write to the Obsidian vault for this project (user instruction).
+
+Next steps:
+1. Confirm or correct the assumed registration spec in `tests/auth.test.ts`.
+2. Create a remote, add CI (`ship` skill `assets/ci.yml`), and add a `## Deploy` section to a project AGENTS.md before any deploy.
+3. On the next feature branch: scanloop, then greploop, then re-run the ship preflight.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
