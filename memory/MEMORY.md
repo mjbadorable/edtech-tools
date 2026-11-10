@@ -1,6 +1,6 @@
 # edtech-tools - baseline invariants
 
-Summary of the rules and behaviours that must hold. Source: `.claude-config/CLAUDE.md.txt`
+Summary of the rules and behaviours that must hold. Source: `.claude-config/CLAUDE.MD`
 (BrewedOps protocol), `src/auth.ts` and `tests/auth.test.ts`.
 
 ## Process invariants (BrewedOps protocol)
