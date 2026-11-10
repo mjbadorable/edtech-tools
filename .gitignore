@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.claude-config/
+.greploop/*
+!.greploop/config.json
+!.greploop/rules.md
+.scanloop/*
