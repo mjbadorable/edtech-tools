@@ -5,3 +5,5 @@ dist/
 !.greploop/config.json
 !.greploop/rules.md
 .scanloop/*
+.idea/
+agentic-framework-kit/
