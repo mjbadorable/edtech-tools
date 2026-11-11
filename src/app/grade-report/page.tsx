@@ -22,6 +22,7 @@ import {
   type RawRow,
   type Report,
 } from '@/lib/grade-engine';
+import { BTN_PRIMARY } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
 import { getActiveLetterhead } from '@/lib/letterhead';
 import { buildVpaaModel, reportFileName } from '@/lib/vpaa-report/model';
@@ -108,7 +109,7 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
               >
                 {/* GPU-composited: scales a full-width bar from the left instead of animating width. */}
                 <div
-                  className="h-full w-full origin-left bg-ink transition-transform duration-200 ease-out"
+                  className="h-full w-full origin-left bg-accent transition-transform duration-200 ease-out"
                   style={{ transform: `scaleX(${p / 100})` }}
                 />
               </div>
@@ -293,12 +294,17 @@ export default function GradeReportPage() {
     <>
     <div className="space-y-8">
       <div className="space-y-4 border-b border-hair pb-6">
-        <Link
-          href="/"
-          className={`inline-block rounded text-[11px] font-mono uppercase tracking-wider text-ink-2 transition-colors hover:text-ink ${RING}`}
-        >
-          &larr; Back to Operations Hub
-        </Link>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Link
+            href="/"
+            className={`inline-block rounded text-[11px] font-mono uppercase tracking-wider text-ink-2 transition-colors hover:text-ink ${RING}`}
+          >
+            &larr; Back to Operations Hub
+          </Link>
+          <span className="rounded border border-hair px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-ink-3">
+            [ ACADEMIC REPORTING ]
+          </span>
+        </div>
         <div className="space-y-2">
           <h2 className="text-xl font-medium tracking-tight text-ink">MasterSoft Grade Encoding Report</h2>
           <p className="text-sm text-ink-2 max-w-2xl leading-relaxed">
@@ -322,7 +328,7 @@ export default function GradeReportPage() {
               handleFile(e.dataTransfer.files[0]);
             }}
             className={`flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-14 text-center transition-colors duration-150 ${
-              dragging ? 'border-edge-focus bg-wash' : 'border-hair-strong bg-surface'
+              dragging ? 'border-blue-500/50 bg-accent-soft' : 'border-hair bg-surface hover:border-blue-500/50'
             }`}
           >
             {busy ? (
@@ -340,7 +346,7 @@ export default function GradeReportPage() {
               type="button"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
-              className={`inline-flex items-center gap-2 rounded-md bg-black dark:bg-white px-4 py-2 text-xs font-medium text-white dark:text-black shadow-none transition duration-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-50 ${RING}`}
+              className={BTN_PRIMARY}
             >
               <FileSpreadsheet className="w-4 h-4" aria-hidden />
               Choose file
@@ -378,7 +384,7 @@ export default function GradeReportPage() {
                 type="button"
                 onClick={exportPdf}
                 disabled={exporting}
-                className={`inline-flex items-center gap-2 rounded-md border border-hair-strong bg-black dark:bg-white px-4 py-2 font-medium text-white dark:text-black transition duration-100 hover:bg-zinc-800 dark:hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-offset-2 ${RING}`}
+                className={BTN_PRIMARY}
               >
                 {exporting ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden />

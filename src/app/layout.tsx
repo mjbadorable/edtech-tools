@@ -29,34 +29,41 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
-      <body className="min-h-screen flex flex-col bg-canvas text-ink-2">
-        <header className="border-b border-zinc-200 bg-white/80 dark:border-hair dark:bg-black/80 backdrop-blur sticky top-0 z-40">
-          <div className="max-w-6xl mx-auto px-6 h-16 flex items-center justify-between">
-            <div className="flex items-center space-x-3">
+      <body className="relative min-h-screen flex flex-col bg-canvas text-ink-2">
+        {/* Ambient dotted grid: static, behind everything, never intercepts input. */}
+        <div aria-hidden className="bg-grid-dots pointer-events-none fixed inset-0 -z-10" />
+
+        <header className="sticky top-4 z-50 mx-auto w-full max-w-4xl px-4">
+          <div className="flex items-center justify-between gap-3 rounded-full border border-zinc-200 bg-white/90 px-4 py-2 shadow-sm backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0c0d0e]/85 dark:shadow-xl sm:px-5 sm:py-2.5">
+            <div className="flex min-w-0 items-center gap-2.5">
               <Image
                 src="/logo.png"
                 alt="EdTech Tools"
-                width={36}
-                height={36}
+                width={28}
+                height={28}
                 priority
-                className="w-9 h-9 rounded-lg object-contain shadow-sm"
+                className="h-7 w-7 shrink-0 rounded-lg object-contain"
               />
-              <div>
-                <h1 className="text-base font-medium leading-none tracking-tight text-ink">EdTech Tools</h1>
-                <p className="text-[11px] font-mono uppercase tracking-wider text-ink-3 mt-1">University Operations Suite</p>
-              </div>
+              <h1 className="truncate text-sm font-medium leading-none tracking-tight text-ink">EdTech Tools</h1>
+              <span className="shrink-0 rounded-full border border-hair px-1.5 py-0.5 font-mono text-[10px] leading-none text-ink-3">
+                v1.0
+              </span>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="flex items-center space-x-2 text-[11px] font-mono uppercase tracking-wider text-ink-2 bg-surface px-2.5 py-1 rounded-full border border-hair">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden></span>
-                <span>Local-First (Offline)</span>
+            <div className="flex shrink-0 items-center gap-2.5">
+              <div
+                className="flex items-center gap-2 rounded-full border border-hair bg-surface px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-ink-2"
+                title="Local-First (Offline)"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden></span>
+                <span className="hidden sm:inline">Local-First (Offline)</span>
+                <span className="sr-only sm:hidden">Local-First (Offline)</span>
               </div>
               <ThemeToggle />
             </div>
           </div>
         </header>
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-6 py-8">
+        <main className="mx-auto mt-6 w-full max-w-6xl flex-1 px-6 pb-10 pt-4">
           {children}
         </main>
 

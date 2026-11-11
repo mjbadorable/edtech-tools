@@ -114,6 +114,16 @@ Next step: update `DESIGN.md` with the light tokens, then PDF layout review, key
 
 Next step: print a real report and review it on paper; update `DESIGN.md` with the light tokens; keyboard shortcuts (roadmap item 6); degree-title mapping for programs.
 
+## Session handoff (2026-11-11) - BrewedOps visual upgrade (branch `feat/brewedops-visual-upgrade`)
+- Tests: `npm test` 91/91 pass; `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static. Visual-only: no library code or tests changed.
+- UI: ambient dotted grid (`.bg-grid-dots`, static fixed layer, radial mask, theme-adaptive); floating capsule header (`sticky top-4`, rounded-full, logo, `v1.0` pill, Local-First pill, ThemeToggle); electric blue accent (#2563eb light / #3b82f6 dark) as tokens `accent`, `accent-soft`, `accent-line`; shared classes in `src/components/buttonStyles.ts` (`BTN_PRIMARY`, `BTN_SECONDARY`, `PILL_ACTIVE`); grade-report breadcrumb row with `[ ACADEMIC REPORTING ]` chip and dashed dropzone with blue hover.
+- Contrast decision: dark primary hover is `#2e6fef` (4.53:1 with white), not `blue-500` (3.68:1). Dropzone border uses `border-hair` per spec (faint in light mode; `border-hair-strong` if wanted).
+- `DESIGN.md` sections 7-9 now document both themes, accent rules, grid and capsule, which closes the earlier doc drift.
+- Verified in headless Chrome: hub, empty report, dashboard, drawer in light and dark; header stays at top 16px on scroll; 390px width has no horizontal overflow. NOT checked: real device, OS-level reduced motion, printing.
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build/typecheck exit 0; reviewer panel not dispatched.
+
+Next step: print a real PDF on paper and review; keyboard shortcuts (roadmap item 6); degree-title mapping for programs.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { AlertTriangle, CheckCircle2, FileImage, Loader2, RotateCcw, X } from 'lucide-react';
+import { BTN_PRIMARY } from '@/components/buttonStyles';
 import {
   getActiveLetterhead,
   readLetterheadFile,
@@ -187,7 +188,7 @@ export default function LetterheadModal({ onClose }: { onClose: () => void }) {
                 choose(e.dataTransfer.files[0]);
               }}
               className={`flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center transition-colors duration-150 ${
-                dragging ? 'border-edge-focus bg-wash' : 'border-hair-strong bg-surface'
+                dragging ? 'border-blue-500/50 bg-accent-soft' : 'border-hair bg-surface hover:border-blue-500/50'
               }`}
             >
               {busy === 'read' ? (
@@ -203,7 +204,7 @@ export default function LetterheadModal({ onClose }: { onClose: () => void }) {
                 type="button"
                 disabled={busy !== null}
                 onClick={() => inputRef.current?.click()}
-                className={`mt-1 inline-flex items-center rounded-md border border-hair-strong bg-black px-4 py-2 text-xs font-medium text-white transition duration-100 hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-60 dark:bg-white dark:text-black dark:hover:bg-zinc-200 ${RING}`}
+                className={`${BTN_PRIMARY} mt-1`}
               >
                 Choose file
               </button>
@@ -241,7 +242,7 @@ export default function LetterheadModal({ onClose }: { onClose: () => void }) {
                 type="button"
                 onClick={save}
                 disabled={!pending || busy !== null}
-                className={`inline-flex items-center gap-2 rounded-md border border-hair-strong bg-black px-4 py-2 text-xs font-medium text-white transition duration-100 hover:bg-zinc-800 active:scale-[0.98] disabled:opacity-40 dark:bg-white dark:text-black dark:hover:bg-zinc-200 ${RING}`}
+                className={BTN_PRIMARY}
               >
                 {busy === 'save' && <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden />}
                 Save and set as active

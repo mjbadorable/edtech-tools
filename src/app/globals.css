@@ -22,7 +22,10 @@
   --hair-soft: rgba(0, 0, 0, 0.05);
   --hair-strong: rgba(0, 0, 0, 0.2);
   --edge-focus: rgba(0, 0, 0, 0.4);
-  --focusring: rgba(0, 0, 0, 0.6);
+  --focusring: rgba(37, 99, 235, 0.75);
+  --accent: #2563eb; /* restrained electric blue: primary actions, active pills, progress */
+  --accent-soft: rgba(59, 130, 246, 0.1);
+  --accent-line: rgba(59, 130, 246, 0.2);
   --wash: rgba(0, 0, 0, 0.04);
   --wash-strong: rgba(0, 0, 0, 0.07);
   --scrim: rgba(9, 9, 11, 0.4);
@@ -44,7 +47,8 @@
   --hair-soft: rgba(255, 255, 255, 0.04);
   --hair-strong: rgba(255, 255, 255, 0.2);
   --edge-focus: rgba(255, 255, 255, 0.3);
-  --focusring: rgba(255, 255, 255, 0.5);
+  --focusring: rgba(96, 165, 250, 0.85);
+  --accent: #3b82f6;
   --wash: rgba(255, 255, 255, 0.04);
   --wash-strong: rgba(255, 255, 255, 0.1);
   --scrim: rgba(0, 0, 0, 0.8);
@@ -63,6 +67,17 @@ body {
 ::selection {
   background: var(--wash-strong);
   color: var(--ink);
+}
+
+/* BrewedOps ambient dotted grid: a fixed, static layer that fades out toward the page edges. */
+.bg-grid-dots {
+  background-image: radial-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 1px);
+  background-size: 24px 24px;
+  -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
+  mask-image: radial-gradient(ellipse 80% 70% at 50% 35%, #000 35%, transparent 100%);
+}
+.dark .bg-grid-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
 }
 
 /* Reduced motion safety net: remove movement and keep state changes instant. */
