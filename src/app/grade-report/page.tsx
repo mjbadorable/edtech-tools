@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Download,
   FileImage,
+  PenLine,
   FileSpreadsheet,
   Loader2,
   UploadCloud,
@@ -24,6 +25,8 @@ import {
 } from '@/lib/grade-engine';
 import { BTN_PRIMARY } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
+import SignatoriesModal from '@/components/SignatoriesModal';
+import { loadSignatories } from '@/lib/vpaa-report/signatories';
 import { getActiveLetterhead } from '@/lib/letterhead';
 import { buildVpaaModel, reportFileName } from '@/lib/vpaa-report/model';
 import DrillDownDrawer, { type DrillFilter } from './DrillDownDrawer';
@@ -195,6 +198,8 @@ export default function GradeReportPage() {
   const [drill, setDrill] = useState<DrillFilter | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const [showLetterhead, setShowLetterhead] = useState(false);
+  const [showSignatories, setShowSignatories] = useState(false);
+  const signatoriesOpenerRef = useRef<HTMLElement | null>(null);
   const letterheadOpenerRef = useRef<HTMLElement | null>(null);
   const [parseErrors, setParseErrors] = useState<ParseError[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
@@ -215,7 +220,7 @@ export default function GradeReportPage() {
       const { renderVpaaPdf } = await import('@/lib/vpaa-report/pdf');
       const model = buildVpaaModel(rows, new Date());
       const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
-      renderVpaaPdf(model, { letterhead: letterhead ?? undefined }).save(reportFileName(model.semester));
+      renderVpaaPdf(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() }).save(reportFileName(model.semester));
     } catch {
       setExportError('The PDF could not be generated. Re-upload the file and try again.');
     } finally {
@@ -406,6 +411,17 @@ export default function GradeReportPage() {
               </button>
               <button
                 type="button"
+                onClick={(e) => {
+                  signatoriesOpenerRef.current = e.currentTarget;
+                  setShowSignatories(true);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md border border-hair bg-transparent px-3 py-2 font-medium text-ink transition duration-100 hover:bg-wash active:scale-[0.98] ${RING}`}
+              >
+                <PenLine className="w-3.5 h-3.5" aria-hidden />
+                Signatories
+              </button>
+              <button
+                type="button"
                 onClick={reset}
                 className={`inline-flex items-center gap-1 rounded-md border border-hair bg-transparent px-3 py-2 font-medium text-ink transition duration-100 hover:bg-wash active:scale-[0.98] ${RING}`}
               >
@@ -546,6 +562,14 @@ export default function GradeReportPage() {
     </div>
     {/* Outside the space-y container: its sibling margin would push this fixed dialog 32px down. */}
     {drill && <DrillDownDrawer rows={rows} initial={drill} onClose={closeDrill} />}
+    {showSignatories && (
+      <SignatoriesModal
+        onClose={() => {
+          setShowSignatories(false);
+          requestAnimationFrame(() => signatoriesOpenerRef.current?.focus());
+        }}
+      />
+    )}
     {showLetterhead && (
       <LetterheadModal
         onClose={() => {

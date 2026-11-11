@@ -2,6 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable, { type CellDef, type RowInput } from 'jspdf-autotable';
 import type { FacultyStatus, PeriodState } from '../grade-engine';
 import type { FacultyGroup, VpaaModel } from './model';
+import { DEFAULT_SIGNATORIES, normalizeSignatories, type ReportSignatories, type SignatoryInfo } from './signatories';
 
 export const UNIVERSITY = 'University of San Agustin, Inc.';
 export const ADDRESS = 'General Luna St, Iloilo City Proper, Iloilo City, 5000 Iloilo, Philippines';
@@ -15,11 +16,16 @@ export const SAFE_BOTTOM_MM = 250;
 const MX = 16;
 const CONTENT_W = PAGE_W - MX * 2;
 
-/** Edit here when signatories change. */
-export const SIGNATORIES = {
-  preparedBy: { name: 'AKANI SHIMIZU', title: 'EdTecheSS Support' },
-  notedBy: { name: 'MARY MICCA F BARTONICO, MBM', title: 'Supervisor, Laboratories & Educational Technology' },
-};
+export { DEFAULT_SIGNATORIES };
+export type { ReportSignatories, SignatoryInfo };
+
+/** Completion health: on track >= 90, in progress >= 70, otherwise action required. */
+export function progressColor(pct: number): [number, number, number] {
+  if (pct >= 90) return [22, 163, 74];
+  if (pct >= 70) return [217, 119, 6];
+  return [220, 38, 38];
+}
+const BAR_TRACK: [number, number, number] = [241, 245, 249];
 
 const DEFINITIONS: [string, string][] = [
   [
@@ -45,6 +51,8 @@ const STATUS_LABEL: Record<FacultyStatus, string> = {
 };
 
 export interface RenderOptions {
+  /** Prepared by / Noted by blocks; defaults to DEFAULT_SIGNATORIES. */
+  signatories?: ReportSignatories;
   /** Full-page A4 background (PNG or JPEG data URL), stamped behind every page. */
   letterhead?: { dataUrl: string };
 }
@@ -65,6 +73,7 @@ class Ctx {
     readonly doc: jsPDF,
     readonly m: VpaaModel,
     readonly letterhead?: { dataUrl: string },
+    readonly signatories: ReportSignatories = DEFAULT_SIGNATORIES,
   ) {}
 
   get page() {
@@ -180,8 +189,8 @@ function drawProgress(ctx: Ctx, y: number): number {
   for (const [label, s] of items) {
     doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...INK);
     doc.text(label, MX, y + 2.3);
-    doc.setFillColor(232, 232, 232).rect(barX, y, barW, 2.8, 'F');
-    if (s.pct) doc.setFillColor(...INK).rect(barX, y, (barW * s.pct) / 100, 2.8, 'F');
+    doc.setFillColor(...BAR_TRACK).rect(barX, y, barW, 2.8, 'F');
+    if (s.pct) doc.setFillColor(...progressColor(s.pct)).rect(barX, y, (barW * s.pct) / 100, 2.8, 'F');
     doc.text(`${pct(s.pct)}  (${s.submitted} of ${s.total} classes)`, barX + barW + 4, y + 2.3);
     y += 5.8;
   }
@@ -269,10 +278,10 @@ function drawDefinitions(doc: jsPDF, y: number): number {
 
 const SIG_H = 30;
 
-function drawSignatures(doc: jsPDF, y: number) {
+function drawSignatures(doc: jsPDF, y: number, sig: ReportSignatories) {
   const cols = [
-    { x: MX, label: 'Prepared by:', who: SIGNATORIES.preparedBy, w: 80 },
-    { x: 110, label: 'Noted by:', who: SIGNATORIES.notedBy, w: 84 },
+    { x: MX, label: 'Prepared by:', who: sig.preparedBy, w: 80 },
+    { x: 110, label: 'Noted by:', who: sig.notedBy, w: 84 },
   ];
   for (const c of cols) {
     doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...INK);
@@ -301,12 +310,12 @@ function drawPage1(ctx: Ctx) {
   const defH = definitionsHeight(doc);
   if (y + 2 + defH + 4 <= sigTop) {
     drawDefinitions(doc, y + 2);
-    drawSignatures(doc, sigTop); // pinned to the bottom of the printable area
+    drawSignatures(doc, sigTop, ctx.signatories); // pinned to the bottom of the printable area
   } else {
     // Many colleges: definitions and signatures continue on the next page, still inside the safe window.
     ctx.addPage();
     const end = drawDefinitions(doc, SAFE_TOP_MM + 4);
-    drawSignatures(doc, Math.min(sigTop, end + 8));
+    drawSignatures(doc, Math.min(sigTop, end + 8), ctx.signatories);
   }
 }
 
@@ -326,7 +335,7 @@ function rowHeight(doc: jsPDF, c: FacultyGroup['classes'][number]): number {
 }
 
 /** One instructor: a single header bar, then every outstanding class nested beneath it. */
-function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: number): number {
+function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: number, no: number): number {
   const { doc } = ctx;
   const BAR_H = 6.5;
   const progH = summaryLine ? 6 : 0;
@@ -372,8 +381,9 @@ function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: 
       const { x, y: cy, height } = d.cell;
       const base = cy + height / 2 + 1;
       doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...INK);
-      doc.text(f.teacher, x + 2, base);
-      let cx = x + 2 + doc.getTextWidth(f.teacher) + 2.5;
+      const who = `${no}. ${f.teacher}`;
+      doc.text(who, x + 2, base);
+      let cx = x + 2 + doc.getTextWidth(who) + 2.5;
       doc.setFont('helvetica', 'normal');
       doc.text('-', cx, base);
       cx += doc.getTextWidth('-') + 2.5;
@@ -409,6 +419,7 @@ function drawDetail(ctx: Ctx) {
     doc.text('Outstanding faculty: Partially Encoded and Not Yet Encoded', MX, y + 5);
     y += 11;
 
+    let no = 0; // faculty number restarts at 1 for every college and runs on across its programs
     for (const p of g.programs) {
       const s = p.summary;
       const line =
@@ -416,7 +427,7 @@ function drawDetail(ctx: Ctx) {
         `${s.counts['PARTIALLY ENCODED']} partial, ${s.counts['NOT YET ENCODED']} not yet  |  ` +
         `Prelim ${pct(s.prelimPct)}, Mid Term ${pct(s.midTermPct)}, Final ${pct(s.finalPct)}`;
       p.faculty.forEach((f, i) => {
-        y = placeFaculty(ctx, i === 0 ? line : null, f, y);
+        y = placeFaculty(ctx, i === 0 ? line : null, f, y, ++no);
       });
     }
   }
@@ -442,7 +453,7 @@ export function renderVpaaPdf(m: VpaaModel, options: RenderOptions = {}): jsPDF 
     subject: UNIVERSITY,
     creator: 'EdTech Tools',
   });
-  const ctx = new Ctx(doc, m, options.letterhead);
+  const ctx = new Ctx(doc, m, options.letterhead, normalizeSignatories(options.signatories));
   ctx.beginPage();
   drawPage1(ctx);
   drawDetail(ctx);

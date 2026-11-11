@@ -1,7 +1,8 @@
 import { describe, it, expect } from "vitest";
 import type { RawRow } from "../src/lib/grade-engine";
 import { buildVpaaModel, formatTimestamp, reportFileName } from "../src/lib/vpaa-report/model";
-import { renderVpaaPdf, SAFE_BOTTOM_MM, SAFE_TOP_MM, SIGNATORIES } from "../src/lib/vpaa-report/pdf";
+import { renderVpaaPdf, progressColor, SAFE_BOTTOM_MM, SAFE_TOP_MM } from "../src/lib/vpaa-report/pdf";
+import { DEFAULT_SIGNATORIES, normalizeSignatories } from "../src/lib/vpaa-report/signatories";
 
 const base = (o: Partial<RawRow>): RawRow => ({
   Session: "2nd Sem, 2025-2026",
@@ -134,12 +135,12 @@ describe("renderVpaaPdf: format and page 1", () => {
     expect(page1Text).toContain("no examination grade has been submitted");
   });
   it("ends page 1 with the Prepared by / Noted by signature section, near the bottom", () => {
-    expect(SIGNATORIES.preparedBy).toMatchObject({ name: "AKANI SHIMIZU", title: "EdTecheSS Support" });
-    expect(SIGNATORIES.notedBy).toMatchObject({
+    expect(DEFAULT_SIGNATORIES.preparedBy).toMatchObject({ name: "MR. MARVIN JHAY B. ADORABLE", title: "EdTecheSS Support" });
+    expect(DEFAULT_SIGNATORIES.notedBy).toMatchObject({
       name: "MARY MICCA F BARTONICO, MBM",
       title: "Supervisor, Laboratories & Educational Technology",
     });
-    for (const t of ["Prepared by:", "Noted by:", "AKANI SHIMIZU", "EdTecheSS Support", "MARY MICCA F BARTONICO, MBM"]) {
+    for (const t of ["Prepared by:", "Noted by:", "MR. MARVIN JHAY B. ADORABLE", "EdTecheSS Support", "MARY MICCA F BARTONICO, MBM"]) {
       expect(page1Text).toContain(t);
     }
     expect(page1Text).toContain("Supervisor, Laboratories & Educational Technology");
@@ -153,10 +154,17 @@ describe("renderVpaaPdf: grouped faculty layout", () => {
   const doc = renderVpaaPdf(buildVpaaModel(rows, NOW));
   const texts = allText(doc);
 
-  it("prints each instructor's name exactly once (a header bar), not on every class row", () => {
-    expect(texts.filter((t) => t === "MULTI CLASS")).toHaveLength(1);
-    expect(texts.filter((t) => t === "PART TWO")).toHaveLength(1);
-    expect(texts.filter((t) => t === "ZERO THREE")).toHaveLength(1);
+  it("prints each instructor's name exactly once (a numbered header bar), not on every class row", () => {
+    expect(texts.filter((t) => /^[0-9]+\. MULTI CLASS$/.test(t))).toHaveLength(1);
+    expect(texts.filter((t) => /^[0-9]+\. PART TWO$/.test(t))).toHaveLength(1);
+    expect(texts.filter((t) => /^[0-9]+\. ZERO THREE$/.test(t))).toHaveLength(1);
+    expect(texts.filter((t) => t === "MULTI CLASS")).toHaveLength(0);
+  });
+  it("numbers faculty sequentially within a college and restarts at 1 for the next college", () => {
+    const heads = texts.filter((t) => /^[0-9]+\. [A-Z ]+$/.test(t) && !/^[0-9]+\. (BS|JD)/.test(t));
+    const nums = heads.map((t) => Number(t.split(".")[0]));
+    expect(nums).toEqual([1, 1, 2]); // college order as printed; each college starts again at 1
+    expect(heads).toContain("1. ZERO THREE");
   });
   it("shows status and class count in the header and nests every assignment under it", () => {
     expect(texts).toContain("3 classes pending");
@@ -239,5 +247,50 @@ describe("renderVpaaPdf: letterhead and safe printable bounds", () => {
         expect(below.length, h.text).toBeGreaterThan(0);
       }
     }
+  });
+});
+
+describe("configurable signatories", () => {
+  const custom = {
+    preparedBy: { name: "JANE Q. DOE", title: "Lab Assistant" },
+    notedBy: { name: "JOHN SMITH, PhD", title: "Dean" },
+  };
+  it("prints the supplied signatories instead of the defaults", () => {
+    const text = runs(pagesOf(renderVpaaPdf(buildVpaaModel(rows, NOW), { signatories: custom }))[0]).map((r) => r.text).join(" ");
+    for (const t of ["JANE Q. DOE", "Lab Assistant", "JOHN SMITH, PhD", "Dean"]) expect(text).toContain(t);
+    expect(text).not.toContain("ADORABLE");
+  });
+  it("never prints the previous assistant's name", () => {
+    const text = runs(pagesOf(renderVpaaPdf(buildVpaaModel(rows, NOW)))[0]).map((r) => r.text).join(" ");
+    expect(text).not.toContain("AKANI");
+  });
+  it("normalizes: trims, falls back per blank field, survives junk", () => {
+    expect(normalizeSignatories({ preparedBy: { name: "  A   B ", title: "" } }).preparedBy).toEqual({
+      name: "A B",
+      title: DEFAULT_SIGNATORIES.preparedBy.title,
+    });
+    expect(normalizeSignatories(null)).toEqual(DEFAULT_SIGNATORIES);
+    expect(normalizeSignatories("x")).toEqual(DEFAULT_SIGNATORIES);
+    expect(normalizeSignatories({ notedBy: { name: 5 } }).notedBy.name).toBe(DEFAULT_SIGNATORIES.notedBy.name);
+    expect(normalizeSignatories({ preparedBy: { name: "x".repeat(500) } }).preparedBy.name).toHaveLength(120);
+  });
+});
+
+describe("progress bar colours", () => {
+  it("is green from 90, amber from 70, red below", () => {
+    expect(progressColor(100)).toEqual([22, 163, 74]);
+    expect(progressColor(90)).toEqual([22, 163, 74]);
+    expect(progressColor(89)).toEqual([217, 119, 6]);
+    expect(progressColor(70)).toEqual([217, 119, 6]);
+    expect(progressColor(69)).toEqual([220, 38, 38]);
+    expect(progressColor(0)).toEqual([220, 38, 38]);
+  });
+  it("draws the bar fill in the matching colour (67% -> red) on a light track", () => {
+    const page1 = pagesOf(renderVpaaPdf(buildVpaaModel(rows, NOW)))[0];
+    const fills = [...page1.matchAll(/([0-9.]+) ([0-9.]+) ([0-9.]+) rg/g)].map((m) => [m[1], m[2], m[3]].map((v) => Number(v) * 255));
+    const has = (rgb: number[]) => fills.some((f) => f.every((v, i) => Math.abs(v - rgb[i]) < 1.5));
+    expect(has([220, 38, 38])).toBe(true); // Prelim 67%, Mid Term 33%, Final 17% are all below 70
+    expect(has([241, 245, 249])).toBe(true);
+    expect(has([22, 163, 74])).toBe(false);
   });
 });
