@@ -1,5 +1,9 @@
 node_modules/
 dist/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+references/
 .claude-config/
 .greploop/*
 !.greploop/config.json
