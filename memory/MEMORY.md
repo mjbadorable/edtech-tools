@@ -124,6 +124,15 @@ Next step: print a real report and review it on paper; update `DESIGN.md` with t
 
 Next step: print a real PDF on paper and review; keyboard shortcuts (roadmap item 6); degree-title mapping for programs.
 
+## Session handoff (2026-11-11) - numbering, health-coloured bars, configurable signatories (branch `feat/configurable-signatories`)
+- Tests: `npm test` 97/97 pass (was 91); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static. Grade-engine untouched.
+- PDF (`src/lib/vpaa-report/pdf.ts`): faculty header bars are numbered `N. NAME - [STATUS] - n classes pending`; counter restarts at 1 per college and runs across that college's programs. Progress bars: >=90% green [22,163,74], 70-89% amber [217,119,6], <70% red [220,38,38], track [241,245,249] (`progressColor`, exported).
+- Signatories: types, `DEFAULT_SIGNATORIES` (Prepared by MR. MARVIN JHAY B. ADORABLE / EdTecheSS Support; Noted by MARY MICCA F BARTONICO, MBM), load/save/reset/normalize in `src/lib/vpaa-report/signatories.ts` (no jsPDF import, so the page stays light; `pdf.ts` re-exports). `renderVpaaPdf(model, { letterhead, signatories })`. Editor: `src/components/SignatoriesModal.tsx`, "Signatories" button beside "Manage Letterhead"; stored in localStorage key `vpaa-report-signatories`, read fresh at export. Blank fields fall back to defaults; 120-char cap; storage-blocked shows an error.
+- Not checked: modal save/reload in a real browser, printing, new timing runs (existing 2 s budget test passes).
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build/typecheck exit 0; reviewer panel not dispatched.
+
+Next step: browser check of the Signatories modal; print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
