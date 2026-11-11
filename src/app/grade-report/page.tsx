@@ -25,7 +25,8 @@ import { STATUS_STYLE, STATUSES } from './status-style';
 
 const pct = (n: number, d: number) => (d === 0 ? 0 : Math.round((n / d) * 100));
 
-const LABEL = 'text-[11px] font-mono uppercase tracking-wider text-slate-500';
+const LABEL = 'text-[11px] font-mono uppercase tracking-wider text-[#7c818c]';
+const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/50';
 
 function StatCard({
   label,
@@ -33,41 +34,37 @@ function StatCard({
   sub,
   badge,
   icon: Icon,
-  onClick,
-  accent,
+  onOpen,
 }: {
   label: string;
   value: number;
   sub: string;
   badge?: { text: string; cls: string };
   icon: typeof Users;
-  onClick: () => void;
-  accent?: boolean;
+  onOpen: (opener: HTMLElement) => void;
 }) {
   return (
     <button
       type="button"
-      onClick={onClick}
+      onClick={(e) => onOpen(e.currentTarget)}
       aria-label={`${label}: ${value}. View details`}
-      className={`cursor-pointer rounded-xl border bg-surface p-5 text-left transition-colors hover:border-amber-500/50 active:bg-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 ${
-        accent ? 'border-amber-500/30' : 'border-slate-800/80'
-      }`}
+      className={`cursor-pointer rounded-lg border border-white/[0.08] bg-[#0f1011] p-5 text-left transition duration-150 hover:border-white/20 hover:bg-[#131416] active:scale-[0.98] ${RING}`}
     >
       <div className="flex items-center justify-between">
         <span className={LABEL}>{label}</span>
-        <Icon className={`w-4 h-4 ${accent ? 'text-amber-500' : 'text-slate-500'}`} aria-hidden />
+        <Icon className="w-4 h-4 text-[#7c818c]" aria-hidden />
       </div>
       <div className="mt-3 flex items-baseline gap-2">
-        <span className="font-mono tabular-nums text-3xl font-semibold tracking-tight text-slate-50">
+        <span className="font-mono tabular-nums text-3xl font-semibold tracking-tight text-[#f7f8f8]">
           {value.toLocaleString()}
         </span>
         {badge && (
-          <span className={`font-mono tabular-nums text-[11px] font-semibold px-2 py-0.5 rounded-full ${badge.cls}`}>
+          <span className={`font-mono tabular-nums text-[11px] font-medium px-2 py-0.5 rounded-full ${badge.cls}`}>
             {badge.text}
           </span>
         )}
       </div>
-      <p className="mt-1.5 text-xs text-slate-400">{sub}</p>
+      <p className="mt-1.5 text-xs font-mono tabular-nums text-[#8a8f98]">{sub}</p>
     </button>
   );
 }
@@ -79,9 +76,9 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
     { key: 'FINAL', label: 'Final' },
   ] as const;
   return (
-    <div className="rounded-xl border border-slate-800/80 bg-surface p-5">
-      <h3 className="text-sm font-semibold tracking-tight text-slate-50">Exam Period Progress</h3>
-      <p className="text-xs text-slate-400 mt-0.5">
+    <div className="rounded-lg border border-white/[0.08] bg-[#0f1011] p-5">
+      <h3 className="text-base font-medium tracking-tight text-[#f7f8f8]">Exam Period Progress</h3>
+      <p className="text-xs text-[#8a8f98] mt-0.5">
         Classes with grades submitted, out of classes that have the period.
       </p>
       <div className="mt-4 grid gap-5 sm:grid-cols-3">
@@ -92,19 +89,23 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
             <div key={key}>
               <div className="flex items-baseline justify-between">
                 <span className={LABEL}>{label}</span>
-                <span className="font-mono tabular-nums text-xs text-slate-300">
-                  {p}% <span className="text-slate-500">· {submitted}/{total}</span>
+                <span className="font-mono tabular-nums text-xs text-[#f7f8f8]">
+                  {p}% <span className="text-[#7c818c]">· {submitted}/{total}</span>
                 </span>
               </div>
               <div
-                className="mt-2 h-1.5 rounded-full bg-slate-800 overflow-hidden"
+                className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]"
                 role="progressbar"
                 aria-label={`${label} completion`}
                 aria-valuenow={p}
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
-                <div className="h-full rounded-full bg-amber-500 transition-all" style={{ width: `${p}%` }} />
+                {/* GPU-composited: scales a full-width bar from the left instead of animating width. */}
+                <div
+                  className="h-full w-full origin-left bg-[#f7f8f8] transition-transform duration-200 ease-out"
+                  style={{ transform: `scaleX(${p / 100})` }}
+                />
               </div>
             </div>
           );
@@ -118,24 +119,29 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
   if (report.warnings.length === 0 && parseErrors.length === 0) return null;
   const count = report.warnings.length + (parseErrors.length ? 1 : 0);
   return (
-    <details className="group rounded-xl border border-amber-800/50 bg-amber-950/20 text-sm">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500">
-        <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
+    <details className="group rounded-lg border border-white/[0.08] bg-[#0f1011] text-sm">
+      <summary
+        className={`flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium text-[#f7f8f8] ${RING}`}
+      >
+        <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" aria-hidden />
         <span>
           {count} validation {count === 1 ? 'warning' : 'warnings'} — the report was still generated
         </span>
-        <ChevronDown className="ml-auto w-4 h-4 transition-transform group-open:rotate-180" aria-hidden />
+        <ChevronDown
+          className="ml-auto w-4 h-4 text-[#8a8f98] transition-transform duration-150 group-open:rotate-180"
+          aria-hidden
+        />
       </summary>
-      <div className="space-y-4 border-t border-amber-800/40 px-4 py-3 text-xs text-slate-300">
+      <div className="space-y-4 border-t border-white/[0.08] px-4 py-3 text-xs text-[#8a8f98]">
         {report.warnings.map((w) => (
           <div key={w.code}>
-            <p className="font-semibold text-slate-200">
+            <p className="font-medium text-[#f7f8f8]">
               {w.message} (<span className="font-mono tabular-nums">{w.rowCount}</span> {w.rowCount === 1 ? 'row' : 'rows'})
             </p>
-            <div className="mt-2 max-h-56 overflow-auto rounded-lg border border-slate-800/80 bg-slate-950/60">
-              <table className="w-full text-left">
-                <thead className="sticky top-0 bg-slate-950 text-[11px] font-mono uppercase tracking-wider text-slate-500">
-                  <tr>
+            <div className="mt-2 max-h-56 overflow-auto rounded-md border border-white/[0.08] bg-[#08090a]">
+              <table className="w-full border-separate border-spacing-0 text-left">
+                <thead className="sticky top-0 bg-[#0c0d0e] text-[11px] font-mono uppercase tracking-wider text-[#7c818c]">
+                  <tr className="[&>*]:border-b [&>*]:border-white/[0.08]">
                     <th className="px-3 py-2 font-medium">College</th>
                     <th className="px-3 py-2 font-medium">Section</th>
                     <th className="px-3 py-2 font-medium">Subject</th>
@@ -144,7 +150,7 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
                 </thead>
                 <tbody>
                   {w.rows.map((r, i) => (
-                    <tr key={i} className="border-t border-slate-800/60">
+                    <tr key={i} className="[&>*]:border-b [&>*]:border-white/[0.04]">
                       <td className="px-3 py-2">{r.college}</td>
                       <td className="px-3 py-2 font-mono">{r.section}</td>
                       <td className="px-3 py-2">{r.subject}</td>
@@ -158,7 +164,7 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
         ))}
         {parseErrors.length > 0 && (
           <div>
-            <p className="font-semibold text-slate-200">
+            <p className="font-medium text-[#f7f8f8]">
               <span className="font-mono tabular-nums">{parseErrors.length}</span>{' '}
               {parseErrors.length === 1 ? 'row was' : 'rows were'} skipped (not valid MasterSoft rows)
             </p>
@@ -181,13 +187,27 @@ export default function GradeReportPage() {
   const [report, setReport] = useState<Report | null>(null);
   const [rows, setRows] = useState<RawRow[]>([]);
   const [drill, setDrill] = useState<DrillFilter | null>(null);
-  const closeDrill = useCallback(() => setDrill(null), []);
+  const openerRef = useRef<HTMLElement | null>(null);
   const [parseErrors, setParseErrors] = useState<ParseError[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const openDrill = useCallback((filter: DrillFilter, opener: HTMLElement | null) => {
+    openerRef.current = opener;
+    setDrill(filter);
+  }, []);
+
+  // Restore focus to whatever opened the drawer once it has unmounted.
+  const closeDrill = useCallback(() => {
+    setDrill(null);
+    requestAnimationFrame(() => {
+      const el = openerRef.current;
+      if (el && el.isConnected) el.focus();
+    });
+  }, []);
 
   const handleFile = useCallback((file: File | undefined) => {
     if (!file) return;
@@ -243,16 +263,16 @@ export default function GradeReportPage() {
 
   return (
     <div className="space-y-8">
-      <div className="space-y-4 border-b border-slate-800/80 pb-6">
+      <div className="space-y-4 border-b border-white/[0.08] pb-6">
         <Link
           href="/"
-          className="inline-block text-[11px] font-mono uppercase tracking-wider text-amber-500 hover:text-amber-400 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500"
+          className={`inline-block rounded text-[11px] font-mono uppercase tracking-wider text-[#8a8f98] transition-colors hover:text-[#f7f8f8] ${RING}`}
         >
           &larr; Back to Operations Hub
         </Link>
         <div className="space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight text-slate-50">MasterSoft Grade Encoding Report</h2>
-          <p className="text-sm text-slate-300 max-w-2xl leading-relaxed">
+          <h2 className="text-xl font-medium tracking-tight text-[#f7f8f8]">MasterSoft Grade Encoding Report</h2>
+          <p className="text-sm text-[#8a8f98] max-w-2xl leading-relaxed">
             Upload the raw MasterSoft export to see how many faculty have encoded their grades, by college and
             exam period.
           </p>
@@ -272,28 +292,26 @@ export default function GradeReportPage() {
               setDragging(false);
               handleFile(e.dataTransfer.files[0]);
             }}
-            className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-14 text-center transition-colors ${
-              dragging ? 'border-amber-500 bg-amber-500/5' : 'border-slate-700 bg-surface'
+            className={`flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-14 text-center transition-colors duration-150 ${
+              dragging ? 'border-white/30 bg-white/[0.04]' : 'border-white/[0.15] bg-[#0f1011]'
             }`}
           >
             {busy ? (
-              <Loader2 className="w-8 h-8 animate-spin text-amber-500" aria-hidden />
+              <Loader2 className="w-8 h-8 animate-spin motion-reduce:animate-none text-[#8a8f98]" aria-hidden />
             ) : (
-              <UploadCloud className="w-8 h-8 text-slate-500" aria-hidden />
+              <UploadCloud className="w-8 h-8 text-[#7c818c]" aria-hidden />
             )}
             <div className="space-y-1">
-              <p className="text-sm font-medium text-slate-200">
+              <p className="text-sm font-medium text-[#f7f8f8]">
                 {busy ? 'Reading workbook…' : 'Drag and drop your MasterSoft Excel export here'}
               </p>
-              <p className="text-[11px] font-mono uppercase tracking-wider text-slate-500">
-                .xlsx or .xls · parsed in your browser, never uploaded
-              </p>
+              <p className={LABEL}>.xlsx or .xls · parsed in your browser, never uploaded</p>
             </div>
             <button
               type="button"
               disabled={busy}
               onClick={() => inputRef.current?.click()}
-              className="inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 transition-colors hover:bg-amber-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500 disabled:opacity-50"
+              className={`inline-flex items-center gap-2 rounded-md bg-white px-4 py-2 text-xs font-medium text-black shadow-none transition duration-100 hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-50 ${RING}`}
             >
               <FileSpreadsheet className="w-4 h-4" aria-hidden />
               Choose file
@@ -310,9 +328,9 @@ export default function GradeReportPage() {
           {error && (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-rose-800/50 bg-rose-950/40 px-3 py-2 text-xs text-rose-300"
+              className="flex items-start gap-2 rounded-lg border border-white/[0.08] bg-[#0f1011] px-3 py-2 text-xs text-[#f7f8f8]"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0" aria-hidden />
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden />
               {error}
             </p>
           )}
@@ -321,15 +339,15 @@ export default function GradeReportPage() {
 
       {report && u && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between gap-3 text-xs text-slate-400">
+          <div className="flex items-center justify-between gap-3 text-xs text-[#8a8f98]">
             <span className="inline-flex items-center gap-2 min-w-0">
-              <FileSpreadsheet className="w-4 h-4 shrink-0 text-amber-500" aria-hidden />
+              <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#7c818c]" aria-hidden />
               <span className="truncate font-mono">{fileName}</span>
             </span>
             <button
               type="button"
               onClick={reset}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-800 px-2.5 py-1 font-medium text-slate-300 transition-colors hover:border-slate-700 hover:bg-slate-800/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500"
+              className={`inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-transparent px-3 py-1.5 font-medium text-[#f7f8f8] transition duration-100 hover:bg-white/[0.04] active:scale-[0.98] ${RING}`}
             >
               <X className="w-3.5 h-3.5" aria-hidden />
               Upload another
@@ -343,9 +361,8 @@ export default function GradeReportPage() {
               label="Total Unique Faculty"
               value={u.total}
               icon={Users}
-              accent
               sub="Counted once even if they teach in several colleges"
-              onClick={() => setDrill({ status: 'ALL', college: null })}
+              onOpen={(el) => openDrill({ status: 'ALL', college: null }, el)}
             />
             {STATUSES.map((s) => {
               const st = STATUS_STYLE[s];
@@ -357,7 +374,7 @@ export default function GradeReportPage() {
                   icon={st.icon}
                   badge={{ text: `${pct(u.counts[s], u.total)}%`, cls: st.badge }}
                   sub={`of ${u.total.toLocaleString()} unique faculty`}
-                  onClick={() => setDrill({ status: s, college: null })}
+                  onOpen={(el) => openDrill({ status: s, college: null }, el)}
                 />
               );
             })}
@@ -367,15 +384,16 @@ export default function GradeReportPage() {
 
           <section
             aria-label="College breakdown"
-            className="rounded-xl border border-slate-800/80 bg-surface overflow-hidden"
+            className="overflow-hidden rounded-lg border border-white/[0.08] bg-[#08090a]"
           >
-            <div className="px-5 py-4 border-b border-slate-800/80">
-              <h3 className="text-sm font-semibold tracking-tight text-slate-50">College Breakdown</h3>
+            <div className="px-5 py-4 border-b border-white/[0.08]">
+              <h3 className="text-base font-medium tracking-tight text-[#f7f8f8]">College Breakdown</h3>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className={`${LABEL} border-b border-slate-800/80`}>
-                  <tr>
+            {/* Bounded scroll container so the sticky header has something to stick within. */}
+            <div className="max-h-[32rem] overflow-auto">
+              <table className="w-full border-separate border-spacing-0 text-left text-sm">
+                <thead className={`sticky top-0 z-10 bg-[#0c0d0e] ${LABEL}`}>
+                  <tr className="[&>*]:border-b [&>*]:border-white/[0.08]">
                     <th scope="col" className="px-4 py-3 font-medium">College Name</th>
                     <th scope="col" className="px-4 py-3 font-medium text-right">Unique Faculty</th>
                     <th scope="col" className="px-4 py-3 font-medium text-right">Fully Encoded</th>
@@ -389,55 +407,56 @@ export default function GradeReportPage() {
                   {report.colleges.map((c) => (
                     <tr
                       key={c.college}
-                      onClick={() => setDrill({ status: 'ALL', college: c.college })}
-                      className="cursor-pointer border-b border-slate-800/60 transition-colors hover:bg-slate-800/40"
+                      onClick={(e) =>
+                        openDrill(
+                          { status: 'ALL', college: c.college },
+                          e.currentTarget.querySelector('button'),
+                        )
+                      }
+                      className="cursor-pointer transition-colors hover:bg-[#16181a] [&>*]:border-b [&>*]:border-white/[0.04]"
                     >
                       <th scope="row" className="px-4 py-3.5 font-medium">
                         <button
                           type="button"
                           aria-label={`View faculty in ${c.college}`}
-                          className="text-left text-slate-50 transition-colors hover:text-amber-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500"
+                          className={`rounded text-left text-[#f7f8f8] ${RING}`}
                         >
                           {c.college}
                         </button>
                       </th>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-slate-50">{c.total}</td>
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#f7f8f8]">{c.total}</td>
                       {STATUSES.map((s) => (
                         <td key={s} className="px-4 py-3.5 text-right">
                           <span
                             className={`inline-block min-w-9 rounded-md px-2 py-0.5 text-center font-mono tabular-nums ${
-                              c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-slate-600'
+                              c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-[#7c818c]'
                             }`}
                           >
                             {c.counts[s]}
                           </span>
                         </td>
                       ))}
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-slate-300">
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#8a8f98]">
                         {pctCell(c.periods.PRELIM)}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-slate-300">
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-[#8a8f98]">
                         {pctCell(c.periods['MID TERM'])}
                       </td>
                     </tr>
                   ))}
                 </tbody>
-                <tfoot>
-                  <tr>
-                    <td colSpan={7} className="px-4 py-3 text-[11px] font-mono uppercase tracking-wider text-slate-500">
-                      College rows sum to more than the university total when faculty teach in several colleges.
-                    </td>
-                  </tr>
-                </tfoot>
               </table>
             </div>
+            <p className={`border-t border-white/[0.08] px-4 py-3 ${LABEL}`}>
+              College rows sum to more than the university total when faculty teach in several colleges.
+            </p>
           </section>
         </div>
       )}
 
       {drill && <DrillDownDrawer rows={rows} initial={drill} onClose={closeDrill} />}
 
-      <div className="typeset typeset-docs rounded-xl border border-slate-800/80 bg-surface p-5 text-slate-300">
+      <div className="typeset typeset-docs rounded-lg border border-white/[0.08] bg-[#0f1011] p-5 text-[#8a8f98]">
         <h3>How classes are counted</h3>
         <ul>
           <li>
