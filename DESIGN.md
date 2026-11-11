@@ -1,9 +1,12 @@
 # EdTech Tools UI/UX Master Design System Specification (DESIGN.md)
 # Framework: UI-UX-Pro-Max (data-dense-dashboard + dark-mode-oled) & VoltAgent/official-design-md (Linear/Vercel standard)
+# Updated: dual theme (light "Swiss paper" / dark OLED) and the BrewedOps-inspired electric-blue accent (sections 7-8).
+# The hex values in sections 2-4 describe the DARK theme. The live tokens for both themes are CSS variables in
+# src/app/globals.css, exposed as semantic Tailwind colours (bg-surface, text-ink, border-hair, bg-accent ...).
 
 ## 1. Visual Vibe & Philosophy
 - **Aesthetic:** High-Density Executive Terminal (Linear / Vercel software-craft).
-- **Zero AI Slop:** No random purple/violet glow, no colored border outlines on dark cards, no generic floating bubbly boxes, no gradient soup.
+- **Zero AI Slop:** No random purple/violet glow, no colored border outlines on cards, no generic floating bubbly boxes, no gradient soup. Colour is limited to the status signals and the single restrained blue accent (section 8).
 - **Micro-Elevation Hierarchy:** Depth is created exclusively via a **Surface Tone Ladder** and crisp **hairline borders (`border-white/[0.08]`)**, never blurred colored drop-shadows.
 
 ## 2. Color Palette & Surface Ladder
@@ -64,3 +67,30 @@
 ### D. Primary CTA Button (Tactile Hardware Feel)
 - Crisp contrast button: `bg-white text-black font-medium hover:bg-zinc-200 px-4 py-2 rounded-md transition shadow-none active:scale-[0.98]`.
 - Secondary Button: `bg-transparent border border-white/[0.08] text-[#f7f8f8] hover:bg-white/[0.04] px-4 py-2 rounded-md transition`.
+
+## 7. Theme Tokens (live values in `src/app/globals.css`)
+Light is the `:root` default; `.dark` on `<html>` switches theme (pre-paint script + `ThemeToggle`, key `edtech-tools-theme`).
+
+| Token | Light (Swiss paper) | Dark (OLED) | Tailwind |
+|---|---|---|---|
+| canvas | `#fafafa` | `#000000` | `bg-canvas` |
+| surface (cards, inputs) | `#ffffff` | `#0f1011` | `bg-surface` |
+| panel (tables, drawer) | `#ffffff` | `#08090a` | `bg-panel` |
+| table header | `#fafafa` | `#0c0d0e` | `bg-thead` |
+| row hover | zinc-100 at 70% | `#16181a` | `hover:bg-rowhover` |
+| hairline border | `rgba(0,0,0,.08)` | `rgba(255,255,255,.08)` | `border-hair` |
+| text primary / secondary | `#09090b` / `#52525b` | `#f7f8f8` / `#8a8f98` | `text-ink` / `text-ink-2` |
+| text labels | `#71717a` | `#7c818c` | `text-ink-3` |
+
+Contrast: light labels are 4.63:1 on the canvas and 4.83:1 on white (the table header stays `#fafafa` so labels never sit on a darker tone). Dark labels use `#7c818c` (4.56:1 or better on every dark surface); `#717682` only reaches 4.19:1 on cards.
+
+## 8. Accent & Primary Actions (BrewedOps-inspired, restrained)
+- **Accent:** `--accent` is `#2563eb` in light and `#3b82f6` in dark (`bg-accent`, `text-accent`). Used only for primary actions, active pills, the progress fill, focus rings and dropzone hover. Never as a card background or card outline.
+- **Primary button:** `bg-blue-600 text-white hover:bg-blue-700 rounded-lg active:scale-[0.98]`; in dark the hover is `#2e6fef` (4.53:1 with white text). Tailwind's `blue-500` hover would be only 3.68:1, so it is not used for text-bearing buttons. Shared as `BTN_PRIMARY` in `src/components/buttonStyles.ts`.
+- **Active pill:** `border border-accent-line bg-accent-soft text-blue-600 dark:text-blue-400` (`PILL_ACTIVE`).
+- **Dropzone:** `border-dashed border-hair hover:border-blue-500/50`.
+
+## 9. Ambient Dotted Grid & Floating Capsule Nav
+- `.bg-grid-dots` is a fixed, static layer (`pointer-events-none`, behind content) with a radial mask so the dots fade toward the page edges. Dots are `rgba(0,0,0,.07)` in light and `rgba(255,255,255,.08)` in dark. No animation.
+- The header is a floating capsule: `sticky top-4 z-50 max-w-4xl`, `rounded-full`, hairline border, translucent surface with `backdrop-blur-md`. It holds the logo, `EdTech Tools`, a `v1.0` pill, the Local-First pill and the theme toggle.
+- Motion: interactions are 100-200 ms and respect `prefers-reduced-motion` (global safety net in `globals.css`).

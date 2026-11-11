@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PILL_ACTIVE } from '@/components/buttonStyles';
 import { FileSpreadsheet, Users, Calendar, ArrowRight, ShieldCheck } from 'lucide-react';
 
 export default function HomePage() {
@@ -66,7 +67,11 @@ export default function HomePage() {
                   >
                     <Icon className="w-5 h-5" aria-hidden />
                   </div>
-                  <span className="text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full border border-hair text-ink-2">
+                  <span
+                    className={`text-[11px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full ${
+                      tool.available ? PILL_ACTIVE : 'border border-hair text-ink-2'
+                    }`}
+                  >
                     {tool.badge}
                   </span>
                 </div>
@@ -82,7 +87,7 @@ export default function HomePage() {
               <div className="pt-6 mt-6 border-t border-hair-soft flex items-center justify-between text-[11px] font-mono uppercase tracking-wider">
                 <span className="text-ink-3">{tool.status}</span>
                 {tool.available ? (
-                  <span className="inline-flex items-center space-x-1 text-ink font-medium group-hover:translate-x-0.5 transition-transform duration-150">
+                  <span className="inline-flex items-center space-x-1 text-blue-600 dark:text-blue-400 font-medium group-hover:translate-x-0.5 transition-transform duration-150">
                     <span>Launch</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden />
                   </span>

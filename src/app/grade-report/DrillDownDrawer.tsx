@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
 import { listFaculty, listPrograms, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
+import { PILL_ACTIVE } from '@/components/buttonStyles';
 import { PERIOD_PILL, STATUS_STYLE, STATUSES } from './status-style';
 
 export type DrillFilter = { status: FacultyStatus | 'ALL'; college: string | null };
@@ -191,7 +192,7 @@ export default function DrillDownDrawer({
                   onClick={() => setStatus(t.key)}
                   className={`rounded border px-3 py-1.5 text-xs transition duration-100 active:scale-[0.98] ${RING} ${
                     status === t.key
-                      ? 'border-edge-focus bg-wash-strong font-medium text-ink'
+                      ? `${PILL_ACTIVE} font-medium`
                       : 'border-hair bg-surface text-ink-2 hover:text-ink'
                   }`}
                 >
