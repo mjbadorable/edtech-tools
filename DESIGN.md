@@ -82,7 +82,7 @@ Light is the `:root` default; `.dark` on `<html>` switches theme (pre-paint scri
 | text primary / secondary | `#09090b` / `#52525b` | `#f7f8f8` / `#8a8f98` | `text-ink` / `text-ink-2` |
 | text labels | `#71717a` | `#7c818c` | `text-ink-3` |
 
-Contrast: light labels are 4.63:1 on the canvas and 4.83:1 on white (the table header stays `#fafafa` so labels never sit on a darker tone). Dark labels use `#7c818c` (4.56:1 or better on every dark surface); `#717682` only reaches 4.19:1 on cards.
+Contrast: light labels are 4.63:1 on the canvas and 4.83:1 on white (the table header stays `#fafafa` so labels never sit on a darker tone). Dark labels use `#858a94` (4.97:1 on `#1a1a1a`); the earlier `#7c818c` is only 4.46:1 there and `#717682` only 4.19:1.
 
 ## 8. Accent & Primary Actions (BrewedOps-inspired, restrained)
 - **Accent:** `--accent` is `#2563eb` in light and `#3b82f6` in dark (`bg-accent`, `text-accent`). Used only for primary actions, active pills, the progress fill, focus rings and dropzone hover. Never as a card background or card outline.
@@ -94,3 +94,13 @@ Contrast: light labels are 4.63:1 on the canvas and 4.83:1 on white (the table h
 - `.bg-grid-dots` is a fixed, static layer (`pointer-events-none`, behind content) with a radial mask so the dots fade toward the page edges. Dots are `rgba(0,0,0,.07)` in light and `rgba(255,255,255,.08)` in dark. No animation.
 - The header is a floating capsule: `sticky top-4 z-50 max-w-4xl`, `rounded-full`, hairline border, translucent surface with `backdrop-blur-md`. It holds the logo, `EdTech Tools`, a `v1.0` pill, the Local-First pill and the theme toggle.
 - Motion: interactions are 100-200 ms and respect `prefers-reduced-motion` (global safety net in `globals.css`).
+
+## 10. BreakPointLabs-inspired Premium Dark (hub and workspace)
+- **Dark palette:** canvas `#0a0a0a`, surface `#141414`, surface-hover and row hover `#1a1a1a`, panel `#101010`, table head `#111111`, borders `#262626` (soft `#1c1c1c`, strong `#3a3a3a`), ink `#f5f5f5`, ink-2 `#8a8f98` (5.6:1 on cards), ink-3 `#858a94`. These replace the earlier near-black Linear values in section 7. The light theme is unchanged.
+- **Brand blue:** `--brand` / `text-brand` is `#3984f6` in dark (5.1:1 on `#141414`) and `#2563eb` in light. It is for text, links and highlighted keywords only. Button fills stay `#2563eb` (white text 5.17:1) because white on `#3984f6` is only about 3.6:1.
+- **Capsule:** its fill is the `bg-capsule` token (`rgba(255,255,255,.9)` light, `rgba(10,10,10,.85)` dark), so it follows the canvas.
+- **Hero glow:** `.hero-glow` is one static blue radial (8% light, 10% dark) behind the centred hero. No animation.
+- **Radii:** cards `rounded-xl` (12px), buttons `rounded-lg`, pills and the capsule full. Icon badges are 40px `rounded-lg` on `bg-panel`; the flagship badge uses the accent tint.
+- **Buttons:** `BTN_PRIMARY`, `BTN_PRIMARY_LG` (hero), `BTN_GHOST` (card surface, lifts a level on hover; `BTN_SECONDARY` is an alias). `PILL_ACTIVE` marks live modules, `PILL_PLANNED` marks modules not yet available.
+- **Hub layout:** centred hero (eyebrow pill, H1 with the keyword phrase in brand blue, two calls to action, trust line); a 3-column tools grid where Tool 02 spans two columns and two rows beside the two planned modules; a 3-column "Built so student data stays put" section. Every claim there must stay true: parsing is in memory, the letterhead is in IndexedDB, signatories and theme are in localStorage, and there is no analytics.
+- **Workspace:** one toolbar card holds the file name and the Preview, Letterhead, Signatories and Upload actions; KPI cards, the period progress card, the table and the notes card share the 12px radius and `border-hair`.
