@@ -27,6 +27,8 @@ export type Period = "PRELIM" | "MID TERM" | "FINAL";
 export interface ClassRecord {
   key: string;
   college: string;
+  subject: string;
+  section: string;
   teacher: string; // normalized
   /** Only a Final period exists (graduate / thesis / capstone). */
   finalOnly: boolean;
@@ -87,7 +89,10 @@ const isSubmitted = (status: string) => squash(status).toUpperCase() === "SUBMIT
 
 /** Group rows into classes and apply the dual course-type completion rule. */
 export function buildClasses(rows: RawRow[]): ClassRecord[] {
-  const groups = new Map<string, { college: string; teacher: string; periods: Map<Period, boolean> }>();
+  const groups = new Map<
+    string,
+    { college: string; subject: string; section: string; teacher: string; periods: Map<Period, boolean> }
+  >();
   for (const r of rows) {
     const period = normalizePeriod(r.EXAM);
     if (!period) continue;
@@ -97,7 +102,13 @@ export function buildClasses(rows: RawRow[]): ClassRecord[] {
       .join("|");
     let g = groups.get(key);
     if (!g) {
-      g = { college: squash(r["College Name"]), teacher, periods: new Map() };
+      g = {
+        college: squash(r["College Name"]),
+        subject: squash(r["Subject Name"]),
+        section: squash(r["Section Name"]),
+        teacher,
+        periods: new Map(),
+      };
       groups.set(key, g);
     }
     g.periods.set(period, (g.periods.get(period) ?? false) || isSubmitted(r.Status));
@@ -111,6 +122,8 @@ export function buildClasses(rows: RawRow[]): ClassRecord[] {
     return {
       key,
       college: g.college,
+      subject: g.subject,
+      section: g.section,
       teacher: g.teacher,
       finalOnly,
       submittedCount,
@@ -173,6 +186,55 @@ export function computeReport(rows: RawRow[]): Report {
     .sort((a, b) => a.college.localeCompare(b.college));
 
   return { warnings, colleges, university: summarize(classes) };
+}
+
+export type PeriodState = "SUBMITTED" | "PENDING" | "N/A";
+
+export interface ClassDetail {
+  college: string;
+  subject: string;
+  section: string;
+  prelim: PeriodState;
+  midTerm: PeriodState;
+  final: PeriodState;
+}
+
+export interface FacultyDetail {
+  teacher: string; // normalized
+  status: FacultyStatus;
+  classes: ClassDetail[];
+}
+
+/**
+ * Per-faculty assignment detail for the drill-down view. With `college`, only that college's
+ * classes are used and the status is the college-level one (matches the college table);
+ * without it, all classes are used and the status is the university-level one.
+ */
+export function listFaculty(rows: RawRow[], college?: string): FacultyDetail[] {
+  const wanted = college === undefined ? undefined : squash(college);
+  const classes = buildClasses(rows.filter((r) => !isPlaceholderTeacher(r["Teacher Name"]))).filter(
+    (c) => wanted === undefined || c.college === wanted,
+  );
+  const byTeacher = new Map<string, ClassRecord[]>();
+  for (const c of classes) byTeacher.set(c.teacher, [...(byTeacher.get(c.teacher) ?? []), c]);
+  const state = (c: ClassRecord, p: Period): PeriodState =>
+    c.periods[p] === true ? "SUBMITTED" : p !== "FINAL" && c.finalOnly ? "N/A" : "PENDING";
+  return [...byTeacher]
+    .map(([teacher, cs]) => ({
+      teacher,
+      status: classifyFaculty(cs),
+      classes: cs
+        .map((c) => ({
+          college: c.college,
+          subject: c.subject,
+          section: c.section,
+          prelim: state(c, "PRELIM"),
+          midTerm: state(c, "MID TERM"),
+          final: state(c, "FINAL"),
+        }))
+        .sort((a, b) => a.college.localeCompare(b.college) || a.subject.localeCompare(b.subject) || a.section.localeCompare(b.section)),
+    }))
+    .sort((a, b) => (a.teacher < b.teacher ? -1 : a.teacher > b.teacher ? 1 : 0));
 }
 
 export interface ParseError {

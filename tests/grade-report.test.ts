@@ -6,6 +6,7 @@ import {
   classifyFaculty,
   computeReport,
   parseRows,
+  listFaculty,
   type RawRow,
 } from "../src/lib/grade-engine";
 
@@ -193,5 +194,48 @@ describe("xlsx round trip (same options as the upload page)", () => {
     const { rows, errors } = parseRows(raw);
     expect(errors).toEqual([]);
     expect(computeReport(rows).university.counts["FULLY ENCODED"]).toBe(2);
+  });
+});
+
+describe("listFaculty (drill-down data)", () => {
+  const rows = [
+    // GenEd teaches in two colleges: complete in Engineering, nothing in Arts
+    ...ug([true, true, true], { "College Name": "Engineering", "Teacher Name": "gen ed", "Subject Name": "Math", "Section Name": "E1" }),
+    ...ug([false, false, false], { "College Name": "Arts", "Teacher Name": "Gen  Ed", "Subject Name": "Math", "Section Name": "A1" }),
+    ...grad(true, { "College Name": "Business", "Teacher Name": "Zed Grad" }),
+    ...ug([true, false, false], { "College Name": "Business", "Teacher Name": "Amy Part", "Subject Name": "Acctg", "Section Name": "B1" }),
+    ...ug([false, false, false], { "Teacher Name": "TO BE ANNOUNCED" }),
+  ];
+  const report = computeReport(rows);
+
+  it("university scope matches the report's unique-faculty counts", () => {
+    const list = listFaculty(rows);
+    expect(list).toHaveLength(report.university.total);
+    for (const s of ["FULLY ENCODED", "PARTIALLY ENCODED", "NOT YET ENCODED"] as const)
+      expect(list.filter((f) => f.status === s)).toHaveLength(report.university.counts[s]);
+  });
+  it("college scope matches that college's counts and only includes its classes", () => {
+    for (const c of report.colleges) {
+      const list = listFaculty(rows, c.college);
+      expect(list).toHaveLength(c.total);
+      expect(list.every((f) => f.classes.every((k) => k.college === c.college))).toBe(true);
+      for (const s of ["FULLY ENCODED", "PARTIALLY ENCODED", "NOT YET ENCODED"] as const)
+        expect(list.filter((f) => f.status === s)).toHaveLength(c.counts[s]);
+    }
+  });
+  it("cross-college faculty: status is scoped (university = partial, Engineering = full)", () => {
+    expect(listFaculty(rows).find((f) => f.teacher === "GEN ED")!.status).toBe("PARTIALLY ENCODED");
+    expect(listFaculty(rows, "Engineering").find((f) => f.teacher === "GEN ED")!.status).toBe("FULLY ENCODED");
+  });
+  it("reports per-period state; Final-only classes are N/A for Prelim and Mid Term", () => {
+    const grad1 = listFaculty(rows).find((f) => f.teacher === "ZED GRAD")!.classes[0];
+    expect(grad1).toMatchObject({ prelim: "N/A", midTerm: "N/A", final: "SUBMITTED" });
+    const part = listFaculty(rows).find((f) => f.teacher === "AMY PART")!.classes[0];
+    expect(part).toMatchObject({ subject: "Acctg", section: "B1", prelim: "SUBMITTED", midTerm: "PENDING", final: "PENDING" });
+  });
+  it("excludes placeholder instructors and sorts by name", () => {
+    const names = listFaculty(rows).map((f) => f.teacher);
+    expect(names).not.toContain("TO BE ANNOUNCED");
+    expect(names).toEqual([...names].sort());
   });
 });

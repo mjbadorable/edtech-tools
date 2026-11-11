@@ -5,10 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { read, utils } from 'xlsx';
 import {
   AlertTriangle,
-  CheckCircle2,
   ChevronDown,
-  CircleDashed,
-  CircleDot,
   FileSpreadsheet,
   Loader2,
   UploadCloud,
@@ -18,38 +15,15 @@ import {
 import {
   computeReport,
   parseRows,
-  type FacultyStatus,
   type ParseError,
   type PeriodProgress,
+  type RawRow,
   type Report,
 } from '@/lib/grade-engine';
+import DrillDownDrawer, { type DrillFilter } from './DrillDownDrawer';
+import { STATUS_STYLE, STATUSES } from './status-style';
 
 const pct = (n: number, d: number) => (d === 0 ? 0 : Math.round((n / d) * 100));
-
-const STATUS_STYLE: Record<
-  FacultyStatus,
-  { label: string; badge: string; cell: string; icon: typeof CheckCircle2 }
-> = {
-  'FULLY ENCODED': {
-    label: 'Fully Encoded',
-    badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
-    cell: 'bg-emerald-50 text-emerald-700 font-semibold dark:bg-emerald-950/50 dark:text-emerald-300',
-    icon: CheckCircle2,
-  },
-  'PARTIALLY ENCODED': {
-    label: 'Partially Encoded',
-    badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-    cell: 'bg-amber-50 text-amber-700 font-semibold dark:bg-amber-950/50 dark:text-amber-300',
-    icon: CircleDot,
-  },
-  'NOT YET ENCODED': {
-    label: 'Not Yet Encoded',
-    badge: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
-    cell: 'bg-rose-50 text-rose-700 font-semibold dark:bg-rose-950/50 dark:text-rose-300',
-    icon: CircleDashed,
-  },
-};
-const STATUSES = Object.keys(STATUS_STYLE) as FacultyStatus[];
 
 function StatCard({
   label,
@@ -57,15 +31,22 @@ function StatCard({
   sub,
   badge,
   icon: Icon,
+  onClick,
 }: {
   label: string;
   value: number;
   sub: string;
   badge?: { text: string; cls: string };
   icon: typeof Users;
+  onClick: () => void;
 }) {
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-sm">
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={`${label}: ${value}. View details`}
+      className="cursor-pointer rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 text-left shadow-sm transition hover:border-indigo-500/50 active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
+    >
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
           {label}
@@ -79,7 +60,7 @@ function StatCard({
         )}
       </div>
       <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">{sub}</p>
-    </div>
+    </button>
   );
 }
 
@@ -190,6 +171,9 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
 
 export default function GradeReportPage() {
   const [report, setReport] = useState<Report | null>(null);
+  const [rows, setRows] = useState<RawRow[]>([]);
+  const [drill, setDrill] = useState<DrillFilter | null>(null);
+  const closeDrill = useCallback(() => setDrill(null), []);
   const [parseErrors, setParseErrors] = useState<ParseError[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -216,13 +200,14 @@ export default function GradeReportPage() {
         const sheet = wb.Sheets[wb.SheetNames[0]];
         if (!sheet) throw new Error('The workbook has no sheets.');
         const raw = utils.sheet_to_json<unknown>(sheet, { defval: null, raw: false });
-        const { rows, errors } = parseRows(raw);
-        if (rows.length === 0) {
+        const { rows: parsed, errors } = parseRows(raw);
+        if (parsed.length === 0) {
           throw new Error(
             'No valid rows found. Check that the first sheet has the 12 MasterSoft columns (Session, College Name, … Date (Dean)).',
           );
         }
-        setReport(computeReport(rows));
+        setRows(parsed);
+        setReport(computeReport(parsed));
         setParseErrors(errors);
         setFileName(file.name);
       } catch (e) {
@@ -237,6 +222,8 @@ export default function GradeReportPage() {
 
   const reset = () => {
     setReport(null);
+    setRows([]);
+    setDrill(null);
     setParseErrors([]);
     setFileName(null);
     setError(null);
@@ -350,6 +337,7 @@ export default function GradeReportPage() {
               value={u.total}
               icon={Users}
               sub="Counted once even if they teach in several colleges"
+              onClick={() => setDrill({ status: 'ALL', college: null })}
             />
             {STATUSES.map((s) => {
               const st = STATUS_STYLE[s];
@@ -361,6 +349,7 @@ export default function GradeReportPage() {
                   icon={st.icon}
                   badge={{ text: `${pct(u.counts[s], u.total)}%`, cls: st.badge }}
                   sub={`of ${u.total.toLocaleString()} unique faculty`}
+                  onClick={() => setDrill({ status: s, college: null })}
                 />
               );
             })}
@@ -390,9 +379,19 @@ export default function GradeReportPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {report.colleges.map((c) => (
-                    <tr key={c.college} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                    <tr
+                      key={c.college}
+                      onClick={() => setDrill({ status: 'ALL', college: c.college })}
+                      className="cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/30"
+                    >
                       <th scope="row" className="px-5 py-3 font-medium">
-                        {c.college}
+                        <button
+                          type="button"
+                          aria-label={`View faculty in ${c.college}`}
+                          className="text-left hover:text-indigo-600 dark:hover:text-indigo-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
+                        >
+                          {c.college}
+                        </button>
                       </th>
                       <td className="px-3 py-3 text-right tabular-nums">{c.total}</td>
                       {STATUSES.map((s) => (
@@ -429,6 +428,8 @@ export default function GradeReportPage() {
           </section>
         </div>
       )}
+
+      {drill && <DrillDownDrawer rows={rows} initial={drill} onClose={closeDrill} />}
 
       <div className="typeset typeset-docs rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/50 p-5 text-slate-600 dark:text-slate-400">
         <h3>How classes are counted</h3>
