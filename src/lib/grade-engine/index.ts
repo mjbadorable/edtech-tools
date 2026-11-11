@@ -27,6 +27,8 @@ export type Period = "PRELIM" | "MID TERM" | "FINAL";
 export interface ClassRecord {
   key: string;
   college: string;
+  /** Academic program derived from the section name, e.g. "BS CpE 4-A" -> "BS CpE". */
+  program: string;
   subject: string;
   section: string;
   teacher: string; // normalized
@@ -87,6 +89,36 @@ const normalizePeriod = (exam: string): Period | null => {
 
 const isSubmitted = (status: string) => squash(status).toUpperCase() === "SUBMITTED";
 
+/**
+ * Academic program from a MasterSoft section name: everything before the year/section suffix.
+ * "BS CpE 4-A" -> "BS CpE", "BSBA FM 1-A" -> "BSBA FM", "MBA-1" -> "MBA".
+ * (Degree titles such as "Bachelor of Science in Computer Engineering" are not in the export.)
+ */
+export function extractProgram(section: string): string {
+  const s = squash(section);
+  const m = s.match(/^(.*?)[\s-]*\d/);
+  const program = (m ? m[1] : s).trim();
+  return program === "" ? "Unspecified" : program;
+}
+
+/**
+ * Exports spell one program several ways ("PHAR" / "Phar"). Case variants collapse to the most
+ * common spelling (ties go to the lexicographically smaller one); different names stay separate.
+ */
+function canonicalPrograms(names: string[]): (name: string) => string {
+  const tally = new Map<string, Map<string, number>>();
+  for (const n of names) {
+    const variants = tally.get(n.toLowerCase()) ?? new Map<string, number>();
+    variants.set(n, (variants.get(n) ?? 0) + 1);
+    tally.set(n.toLowerCase(), variants);
+  }
+  const best = new Map<string, string>();
+  for (const [key, variants] of tally) {
+    best.set(key, [...variants].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1))[0][0]);
+  }
+  return (name) => best.get(name.toLowerCase()) ?? name;
+}
+
 /** Group rows into classes and apply the dual course-type completion rule. */
 export function buildClasses(rows: RawRow[]): ClassRecord[] {
   const groups = new Map<
@@ -113,6 +145,7 @@ export function buildClasses(rows: RawRow[]): ClassRecord[] {
     }
     g.periods.set(period, (g.periods.get(period) ?? false) || isSubmitted(r.Status));
   }
+  const programName = canonicalPrograms([...groups.values()].map((g) => extractProgram(g.section)));
   return [...groups].map(([key, g]) => {
     const finalOnly = !g.periods.has("PRELIM") && !g.periods.has("MID TERM");
     const submittedCount = [...g.periods.values()].filter(Boolean).length;
@@ -122,6 +155,7 @@ export function buildClasses(rows: RawRow[]): ClassRecord[] {
     return {
       key,
       college: g.college,
+      program: programName(extractProgram(g.section)),
       subject: g.subject,
       section: g.section,
       teacher: g.teacher,
@@ -192,6 +226,7 @@ export type PeriodState = "SUBMITTED" | "PENDING" | "N/A";
 
 export interface ClassDetail {
   college: string;
+  program: string;
   subject: string;
   section: string;
   prelim: PeriodState;
@@ -210,31 +245,156 @@ export interface FacultyDetail {
  * classes are used and the status is the college-level one (matches the college table);
  * without it, all classes are used and the status is the university-level one.
  */
-export function listFaculty(rows: RawRow[], college?: string): FacultyDetail[] {
-  const wanted = college === undefined ? undefined : squash(college);
-  const classes = buildClasses(rows.filter((r) => !isPlaceholderTeacher(r["Teacher Name"]))).filter(
-    (c) => wanted === undefined || c.college === wanted,
-  );
+export function listFaculty(rows: RawRow[], college?: string, program?: string): FacultyDetail[] {
   const byTeacher = new Map<string, ClassRecord[]>();
-  for (const c of classes) byTeacher.set(c.teacher, [...(byTeacher.get(c.teacher) ?? []), c]);
-  const state = (c: ClassRecord, p: Period): PeriodState =>
-    c.periods[p] === true ? "SUBMITTED" : p !== "FINAL" && c.finalOnly ? "N/A" : "PENDING";
+  for (const c of scopedClasses(rows, college, program)) {
+    byTeacher.set(c.teacher, [...(byTeacher.get(c.teacher) ?? []), c]);
+  }
   return [...byTeacher]
     .map(([teacher, cs]) => ({
       teacher,
       status: classifyFaculty(cs),
-      classes: cs
-        .map((c) => ({
-          college: c.college,
-          subject: c.subject,
-          section: c.section,
-          prelim: state(c, "PRELIM"),
-          midTerm: state(c, "MID TERM"),
-          final: state(c, "FINAL"),
-        }))
-        .sort((a, b) => a.college.localeCompare(b.college) || a.subject.localeCompare(b.subject) || a.section.localeCompare(b.section)),
+      classes: cs.map(toClassDetail).sort(byCollegeSubjectSection),
     }))
-    .sort((a, b) => (a.teacher < b.teacher ? -1 : a.teacher > b.teacher ? 1 : 0));
+    .sort((a, b) => cmp(a.teacher, b.teacher));
+}
+
+const cmp = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const byCollegeSubjectSection = (a: ClassDetail, b: ClassDetail) =>
+  a.college.localeCompare(b.college) || a.subject.localeCompare(b.subject) || a.section.localeCompare(b.section);
+
+/** Classes for real instructors, optionally limited to one college and/or program. */
+function scopedClasses(rows: RawRow[], college?: string, program?: string): ClassRecord[] {
+  const wantedCollege = college === undefined ? undefined : squash(college);
+  const wantedProgram = program === undefined ? undefined : squash(program);
+  return buildClasses(rows.filter((r) => !isPlaceholderTeacher(r["Teacher Name"]))).filter(
+    (c) =>
+      (wantedCollege === undefined || c.college === wantedCollege) &&
+      (wantedProgram === undefined || c.program === wantedProgram),
+  );
+}
+
+function toClassDetail(c: ClassRecord): ClassDetail {
+  const state = (p: Period): PeriodState =>
+    c.periods[p] === true ? "SUBMITTED" : p !== "FINAL" && c.finalOnly ? "N/A" : "PENDING";
+  return {
+    college: c.college,
+    program: c.program,
+    subject: c.subject,
+    section: c.section,
+    prelim: state("PRELIM"),
+    midTerm: state("MID TERM"),
+    final: state("FINAL"),
+  };
+}
+
+/** Programs that have at least one class, sorted. */
+export function listPrograms(rows: RawRow[], college?: string): string[] {
+  return [...new Set(scopedClasses(rows, college).map((c) => c.program))].sort(cmp);
+}
+
+export interface ProgramSummary extends Summary {
+  program: string;
+  /** Whole-number completion for classes that have the period; null when none do. */
+  prelimPct: number | null;
+  midTermPct: number | null;
+  finalPct: number | null;
+}
+
+const pctOf = (p: { submitted: number; total: number }) =>
+  p.total === 0 ? null : Math.round((p.submitted / p.total) * 100);
+
+/** Per-program faculty counts and period completion inside one college. */
+export function computeProgramSummary(rows: RawRow[], collegeName: string): ProgramSummary[] {
+  const byProgram = new Map<string, ClassRecord[]>();
+  for (const c of scopedClasses(rows, collegeName)) {
+    byProgram.set(c.program, [...(byProgram.get(c.program) ?? []), c]);
+  }
+  return [...byProgram]
+    .map(([program, cs]) => {
+      const sum = summarize(cs);
+      return {
+        program,
+        ...sum,
+        prelimPct: pctOf(sum.periods.PRELIM),
+        midTermPct: pctOf(sum.periods["MID TERM"]),
+        finalPct: pctOf(sum.periods.FINAL),
+      };
+    })
+    .sort((a, b) => cmp(a.program, b.program));
+}
+
+/** "2nd Sem, 2025-2026" -> "2nd Sem, AY 2025-2026"; several sessions are joined with " / ". */
+export function formatSemester(rows: RawRow[]): string {
+  const sessions = [...new Set(rows.map((r) => squash(r.Session)).filter(Boolean))].sort(cmp);
+  return sessions
+    .map((s) => {
+      const m = s.match(/^(.*?),?\s*(\d{4}-\d{4})$/);
+      return m && m[1] ? `${m[1]}, AY ${m[2]}` : s;
+    })
+    .join(" / ");
+}
+
+export interface OutstandingRow {
+  teacher: string;
+  program: string;
+  subject: string;
+  section: string;
+  prelim: PeriodState;
+  midTerm: PeriodState;
+  final: PeriodState;
+  /** Periods still owed, e.g. "Mid Term, Final". */
+  outstanding: string;
+}
+export interface OutstandingGroup {
+  college: string;
+  programs: { program: string; rows: OutstandingRow[] }[];
+}
+
+/**
+ * Every class that still owes grades (so only Partially / Not Yet Encoded faculty appear),
+ * grouped college -> program. Complete classes and placeholder instructors are left out.
+ */
+export function listOutstanding(rows: RawRow[]): OutstandingGroup[] {
+  const tree = new Map<string, Map<string, OutstandingRow[]>>();
+  for (const c of scopedClasses(rows).filter((k) => !k.complete)) {
+    const d = toClassDetail(c);
+    const owed = (
+      [
+        ["Prelim", d.prelim],
+        ["Mid Term", d.midTerm],
+        ["Final", d.final],
+      ] as const
+    )
+      .filter(([, st]) => st === "PENDING")
+      .map(([name]) => name);
+    const programs = tree.get(c.college) ?? new Map<string, OutstandingRow[]>();
+    programs.set(c.program, [
+      ...(programs.get(c.program) ?? []),
+      {
+        teacher: c.teacher,
+        program: c.program,
+        subject: c.subject,
+        section: c.section,
+        prelim: d.prelim,
+        midTerm: d.midTerm,
+        final: d.final,
+        outstanding: owed.join(", "),
+      },
+    ]);
+    tree.set(c.college, programs);
+  }
+  return [...tree]
+    .map(([college, programs]) => ({
+      college,
+      programs: [...programs]
+        .map(([program, rs]) => ({
+          program,
+          rows: rs.sort((a, b) => cmp(a.teacher, b.teacher) || cmp(a.subject, b.subject) || cmp(a.section, b.section)),
+        }))
+        .sort((a, b) => cmp(a.program, b.program)),
+    }))
+    .sort((a, b) => cmp(a.college, b.college));
 }
 
 export interface ParseError {

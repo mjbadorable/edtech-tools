@@ -7,6 +7,11 @@ import {
   computeReport,
   parseRows,
   listFaculty,
+  extractProgram,
+  computeProgramSummary,
+  listPrograms,
+  formatSemester,
+  listOutstanding,
   type RawRow,
 } from "../src/lib/grade-engine";
 
@@ -237,5 +242,128 @@ describe("listFaculty (drill-down data)", () => {
     const names = listFaculty(rows).map((f) => f.teacher);
     expect(names).not.toContain("TO BE ANNOUNCED");
     expect(names).toEqual([...names].sort());
+  });
+});
+
+describe("extractProgram", () => {
+  it.each([
+    ["BS CpE 4-A", "BS CpE"],
+    ["BSBA FM 1-A", "BSBA FM"],
+    ["BS ENTREP 4-A", "BS ENTREP"],
+    ["BSA 1-A", "BSA"],
+    ["BSCE-1A", "BSCE"],
+    ["MBA-1", "MBA"],
+    ["  BS   CpE   4-A ", "BS CpE"],
+    ["THESIS", "THESIS"],
+    ["101", "Unspecified"],
+    ["", "Unspecified"],
+  ])("%j -> %j", (section, program) => {
+    expect(extractProgram(section)).toBe(program);
+  });
+});
+
+describe("program aggregation", () => {
+  const ENG = "College of Engineering";
+  const rows = [
+    // A: complete in BS CpE, nothing in BS CE
+    ...ug([true, true, true], { "Teacher Name": "A", "Section Name": "BS CpE 1-A", "Subject Name": "Circuits" }),
+    ...ug([false, false, false], { "Teacher Name": "A", "Section Name": "BS CE 1-A", "Subject Name": "Statics" }),
+    // B: partial in BS CpE
+    ...ug([true, false, false], { "Teacher Name": "B", "Section Name": "BS CpE 2-A", "Subject Name": "Logic" }),
+    // C: another college entirely
+    ...ug([true, true, true], { "College Name": "College of Arts", "Teacher Name": "C", "Section Name": "BS Psych 1-A" }),
+  ];
+
+  it("computeProgramSummary groups one college's classes by program, sorted", () => {
+    const s = computeProgramSummary(rows, ENG);
+    expect(s.map((p) => p.program)).toEqual(["BS CE", "BS CpE"]);
+  });
+  it("counts unique faculty and statuses per program (status is program-scoped)", () => {
+    const [ce, cpe] = computeProgramSummary(rows, ENG);
+    expect(ce).toMatchObject({ total: 1, counts: { "FULLY ENCODED": 0, "PARTIALLY ENCODED": 0, "NOT YET ENCODED": 1 } });
+    expect(cpe).toMatchObject({ total: 2, counts: { "FULLY ENCODED": 1, "PARTIALLY ENCODED": 1, "NOT YET ENCODED": 0 } });
+  });
+  it("reports overall Prelim / Mid Term / Final percentages per program", () => {
+    const [ce, cpe] = computeProgramSummary(rows, ENG);
+    expect([cpe.prelimPct, cpe.midTermPct, cpe.finalPct]).toEqual([100, 50, 50]);
+    expect([ce.prelimPct, ce.midTermPct, ce.finalPct]).toEqual([0, 0, 0]);
+  });
+  it("returns null percentages when a program has no class with that period", () => {
+    const [p] = computeProgramSummary([...grad(true, { "College Name": ENG })], ENG);
+    expect(p.program).toBe("MBA");
+    expect([p.prelimPct, p.midTermPct, p.finalPct]).toEqual([null, null, 100]);
+  });
+  it("excludes other colleges and placeholder instructors", () => {
+    const withTba = [...rows, ...ug([false, false, false], { "Teacher Name": "TO BE ANNOUNCED", "Section Name": "BS CpE 3-A" })];
+    expect(computeProgramSummary(withTba, ENG).find((p) => p.program === "BS CpE")!.total).toBe(2);
+    expect(computeProgramSummary(rows, ENG).some((p) => p.program === "BS Psych")).toBe(false);
+  });
+  it("listPrograms lists unique programs for a college or for everything", () => {
+    expect(listPrograms(rows, ENG)).toEqual(["BS CE", "BS CpE"]);
+    expect(listPrograms(rows)).toEqual(["BS CE", "BS CpE", "BS Psych"]);
+  });
+  it("listFaculty can be filtered by program and exposes the program on each class", () => {
+    const list = listFaculty(rows, ENG, "BS CpE");
+    expect(list.map((f) => f.teacher)).toEqual(["A", "B"]);
+    expect(list.find((f) => f.teacher === "A")).toMatchObject({ status: "FULLY ENCODED" });
+    expect(list.every((f) => f.classes.every((c) => c.program === "BS CpE"))).toBe(true);
+  });
+});
+
+describe("formatSemester", () => {
+  const withSession = (s: string) => ug([true, true, true], { Session: s });
+  it("formats a MasterSoft session as 'Nth Sem, AY YYYY-YYYY'", () => {
+    expect(formatSemester(withSession("2nd Sem, 2025-2026"))).toBe("2nd Sem, AY 2025-2026");
+  });
+  it("joins several distinct sessions and passes unknown formats through", () => {
+    expect(formatSemester([...withSession("1st Sem, 2026-2027"), ...withSession("Summer 2026")])).toBe(
+      "1st Sem, AY 2026-2027 / Summer 2026",
+    );
+    expect(formatSemester([])).toBe("");
+  });
+});
+
+describe("listOutstanding (the VPAA action list)", () => {
+  const rows = [
+    ...ug([true, true, true], { "Teacher Name": "Done", "Section Name": "BS CpE 1-A" }),
+    ...ug([false, false, false], { "Teacher Name": "Zero", "Section Name": "BS CE 1-A", "Subject Name": "Statics" }),
+    ...ug([true, false, false], { "Teacher Name": "Part", "Section Name": "BS CpE 2-A", "Subject Name": "Logic" }),
+    ...grad(false, { "Teacher Name": "Grad" }),
+    ...ug([false, false, false], { "Teacher Name": "TO BE ANNOUNCED", "Section Name": "BS CpE 9-A" }),
+  ];
+  const groups = listOutstanding(rows);
+
+  it("groups by college then program, sorted", () => {
+    expect(groups.map((g) => g.college)).toEqual(["College of Engineering"]);
+    expect(groups[0].programs.map((p) => p.program)).toEqual(["BS CE", "BS CpE", "MBA"]);
+  });
+  it("lists only classes with outstanding periods, never complete ones or placeholders", () => {
+    const all = groups[0].programs.flatMap((p) => p.rows.map((r) => r.teacher));
+    expect(all.sort()).toEqual(["GRAD", "PART", "ZERO"]);
+  });
+  it("names the outstanding periods; Final-only classes never owe Prelim or Mid Term", () => {
+    const byTeacher = Object.fromEntries(groups[0].programs.flatMap((p) => p.rows).map((r) => [r.teacher, r]));
+    expect(byTeacher.ZERO.outstanding).toBe("Prelim, Mid Term, Final");
+    expect(byTeacher.PART).toMatchObject({ prelim: "SUBMITTED", midTerm: "PENDING", final: "PENDING", outstanding: "Mid Term, Final" });
+    expect(byTeacher.GRAD).toMatchObject({ prelim: "N/A", midTerm: "N/A", outstanding: "Final", subject: "Thesis Writing" });
+  });
+});
+
+describe("program name case variants", () => {
+  // Real exports spell the same program as both "PHAR" and "Phar".
+  const rows = [
+    ...ug([true, true, true], { "Teacher Name": "A", "Section Name": "PHAR 1-A" }),
+    ...ug([true, true, true], { "Teacher Name": "B", "Section Name": "PHAR 2-A" }),
+    ...ug([false, false, false], { "Teacher Name": "C", "Section Name": "Phar 3-A" }),
+  ];
+  it("treats case variants as one program, using the most common spelling", () => {
+    const s = computeProgramSummary(rows, "College of Engineering");
+    expect(s.map((p) => p.program)).toEqual(["PHAR"]);
+    expect(s[0].total).toBe(3);
+    expect(listPrograms(rows)).toEqual(["PHAR"]);
+  });
+  it("keeps genuinely different programs apart", () => {
+    const two = [...rows, ...ug([true, true, true], { "Teacher Name": "D", "Section Name": "BS Che 1-A" }), ...ug([true, true, true], { "Teacher Name": "E", "Section Name": "BS Chem 1-A" })];
+    expect(listPrograms(two)).toEqual(["BS Che", "BS Chem", "PHAR"]);
   });
 });

@@ -78,6 +78,18 @@ Next step: try the dashboard with a real MasterSoft export, then decide on PDF e
 
 Next step: browser walkthrough with a real MasterSoft export, then item 6 (keyboard shortcuts) or PDF export.
 
+## Session handoff (2026-11-11) - VPAA PDF report + program drill-down (branch `feat/vpaa-pdf-report`)
+- Tests: `npm test` 73/73 pass (grade engine + `tests/vpaa-report.test.ts`); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Engine: `extractProgram` (`BS CpE 4-A` -> `BS CpE`), `computeProgramSummary`, `listPrograms`, `formatSemester`, `listOutstanding`, `listFaculty(rows, college?, program?)`. Case variants of a program name (`PHAR`/`Phar`) merge to the most common spelling.
+- PDF: client-side only (jsPDF 4.2.1 + jspdf-autotable 5.0.9, loaded on button click) - local-first privacy, no upload (approved). `src/lib/vpaa-report/model.ts` (pure data) + `pdf.ts` (US Letter portrait). Page 1 = letterhead, headcount KPIs, overall progress, college table; later pages = one section per college, only classes still owing grades (fully encoded classes omitted - approved), header repeated, `Page X of Y`.
+- Verified: tests (content, Letter size, page numbers, repeated headers, no fully-encoded faculty); real 9,111-row MasterSoft export -> 10 pages, ~0.46s build+render, 0 parse errors. NOT verified by eye: pdf.js render was blocked, so the visual layout has not been inspected; the crest is a placeholder (no official seal artwork) and the layout is not copied from `Final Rating Preview Report.pdf` (text not extractable).
+- Program drill-down: dropdown in `DrillDownDrawer` (about 70 programs; approved), status counts follow the selected program.
+- Program names are section codes (`BS CpE`), not degree titles; full titles need a code-to-name table from the user.
+- Known: `npm audit` reports one high-severity issue in `xlsx` 0.18.5 (SheetJS, no fix available); it predates this work and affects the Excel upload.
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build checks exit 0; reviewer panel not dispatched (user decision).
+
+Next step: open a generated PDF and review the layout against the university reference; then browser walkthrough, keyboard shortcuts (roadmap item 6), degree-title mapping.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
