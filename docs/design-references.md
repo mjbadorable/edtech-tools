@@ -75,7 +75,7 @@ At audit time, `DESIGN.md` defined a **Linear/Vercel** standard (pure `#000` OLE
 
 **Decision:** `DESIGN.md` is the standard. Colour is restricted to functional status badges and dots. The Heritage & Gold theme is retired. Everything below assumes the DESIGN.md tokens.
 
-Known tension in DESIGN.md itself: its tertiary text colour `#555861` on `#0f1011` is about 2.9:1, below the WCAG AA 4.5:1 minimum for small text. It is used for 11px technical labels. Consider `#6b6f78` or lighter if labels need to pass AA.
+Contrast fix (applied): DESIGN.md's original tertiary text colour `#555861` was only 2.95:1 on pure black and 2.68:1 on the `#0f1011` cards, below the WCAG AA 4.5:1 minimum for small text. It is now `#7c818c`, which measures 5.38 on `#000`, 4.98 on `#0c0d0e`, 4.88 on `#0f1011`, 4.72 on `#131416` and 4.56 on `#16181a`. The first proposed replacement, `#717682`, reached 4.5:1 only on pure black (4.19 on `#0f1011`, 4.28 on `#0c0d0e`), so it was not used.
 
 ### 2.2 Motion and interaction state today
 

@@ -22,7 +22,7 @@ export default function RootLayout({
               </div>
               <div>
                 <h1 className="text-base font-medium leading-none tracking-tight text-[#f7f8f8]">EdTech Tools</h1>
-                <p className="text-[11px] font-mono uppercase tracking-wider text-[#555861] mt-1">University Operations Suite</p>
+                <p className="text-[11px] font-mono uppercase tracking-wider text-[#7c818c] mt-1">University Operations Suite</p>
               </div>
             </div>
             <div className="flex items-center space-x-2 text-[11px] font-mono uppercase tracking-wider text-[#8a8f98] bg-[#0f1011] px-2.5 py-1 rounded-full border border-white/[0.08]">
@@ -36,7 +36,7 @@ export default function RootLayout({
           {children}
         </main>
 
-        <footer className="border-t border-white/[0.08] py-6 text-center text-[11px] font-mono uppercase tracking-wider text-[#555861]">
+        <footer className="border-t border-white/[0.08] py-6 text-center text-[11px] font-mono uppercase tracking-wider text-[#7c818c]">
           EdTech Tools &bull; Local University Academic Operations &bull; Zero External Telemetry
         </footer>
       </body>

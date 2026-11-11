@@ -61,7 +61,7 @@ export default function HomePage() {
                 <div className="flex items-center justify-between">
                   <div
                     className={`p-2.5 rounded-md border border-white/[0.08] bg-[#08090a] ${
-                      tool.available ? 'text-[#f7f8f8]' : 'text-[#555861]'
+                      tool.available ? 'text-[#f7f8f8]' : 'text-[#7c818c]'
                     }`}
                   >
                     <Icon className="w-5 h-5" aria-hidden />
@@ -80,14 +80,14 @@ export default function HomePage() {
               </div>
 
               <div className="pt-6 mt-6 border-t border-white/[0.04] flex items-center justify-between text-[11px] font-mono uppercase tracking-wider">
-                <span className="text-[#555861]">{tool.status}</span>
+                <span className="text-[#7c818c]">{tool.status}</span>
                 {tool.available ? (
                   <span className="inline-flex items-center space-x-1 text-[#f7f8f8] font-medium group-hover:translate-x-0.5 transition-transform duration-150">
                     <span>Launch</span>
                     <ArrowRight className="w-3.5 h-3.5" aria-hidden />
                   </span>
                 ) : (
-                  <span className="text-[#555861]">Locked</span>
+                  <span className="text-[#7c818c]">Locked</span>
                 )}
               </div>
             </div>

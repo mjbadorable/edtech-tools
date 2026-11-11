@@ -25,7 +25,7 @@ import { STATUS_STYLE, STATUSES } from './status-style';
 
 const pct = (n: number, d: number) => (d === 0 ? 0 : Math.round((n / d) * 100));
 
-const LABEL = 'text-[11px] font-mono uppercase tracking-wider text-[#555861]';
+const LABEL = 'text-[11px] font-mono uppercase tracking-wider text-[#7c818c]';
 const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/50';
 
 function StatCard({
@@ -52,7 +52,7 @@ function StatCard({
     >
       <div className="flex items-center justify-between">
         <span className={LABEL}>{label}</span>
-        <Icon className="w-4 h-4 text-[#555861]" aria-hidden />
+        <Icon className="w-4 h-4 text-[#7c818c]" aria-hidden />
       </div>
       <div className="mt-3 flex items-baseline gap-2">
         <span className="font-mono tabular-nums text-3xl font-semibold tracking-tight text-[#f7f8f8]">
@@ -90,7 +90,7 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
               <div className="flex items-baseline justify-between">
                 <span className={LABEL}>{label}</span>
                 <span className="font-mono tabular-nums text-xs text-[#f7f8f8]">
-                  {p}% <span className="text-[#555861]">· {submitted}/{total}</span>
+                  {p}% <span className="text-[#7c818c]">· {submitted}/{total}</span>
                 </span>
               </div>
               <div
@@ -140,7 +140,7 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
             </p>
             <div className="mt-2 max-h-56 overflow-auto rounded-md border border-white/[0.08] bg-[#08090a]">
               <table className="w-full border-separate border-spacing-0 text-left">
-                <thead className="sticky top-0 bg-[#0c0d0e] text-[11px] font-mono uppercase tracking-wider text-[#555861]">
+                <thead className="sticky top-0 bg-[#0c0d0e] text-[11px] font-mono uppercase tracking-wider text-[#7c818c]">
                   <tr className="[&>*]:border-b [&>*]:border-white/[0.08]">
                     <th className="px-3 py-2 font-medium">College</th>
                     <th className="px-3 py-2 font-medium">Section</th>
@@ -299,7 +299,7 @@ export default function GradeReportPage() {
             {busy ? (
               <Loader2 className="w-8 h-8 animate-spin motion-reduce:animate-none text-[#8a8f98]" aria-hidden />
             ) : (
-              <UploadCloud className="w-8 h-8 text-[#555861]" aria-hidden />
+              <UploadCloud className="w-8 h-8 text-[#7c818c]" aria-hidden />
             )}
             <div className="space-y-1">
               <p className="text-sm font-medium text-[#f7f8f8]">
@@ -341,7 +341,7 @@ export default function GradeReportPage() {
         <div className="space-y-6">
           <div className="flex items-center justify-between gap-3 text-xs text-[#8a8f98]">
             <span className="inline-flex items-center gap-2 min-w-0">
-              <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#555861]" aria-hidden />
+              <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#7c818c]" aria-hidden />
               <span className="truncate font-mono">{fileName}</span>
             </span>
             <button
@@ -429,7 +429,7 @@ export default function GradeReportPage() {
                         <td key={s} className="px-4 py-3.5 text-right">
                           <span
                             className={`inline-block min-w-9 rounded-md px-2 py-0.5 text-center font-mono tabular-nums ${
-                              c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-[#555861]'
+                              c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-[#7c818c]'
                             }`}
                           >
                             {c.counts[s]}

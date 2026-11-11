@@ -161,7 +161,7 @@ export default function DrillDownDrawer({
           <div className="flex items-start justify-between gap-4">
             <h3 id="drill-title" className="text-base font-medium tracking-tight text-[#f7f8f8]">
               {title}{' '}
-              <span className="font-mono text-sm font-normal tabular-nums text-[#555861]">({visible.length} Faculty)</span>
+              <span className="font-mono text-sm font-normal tabular-nums text-[#7c818c]">({visible.length} Faculty)</span>
             </h3>
             <button
               ref={closeRef}
@@ -196,7 +196,7 @@ export default function DrillDownDrawer({
             <label className="relative block sm:w-64">
               <span className="sr-only">Search by faculty, subject or section</span>
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#555861]"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7c818c]"
                 aria-hidden
               />
               <input
@@ -204,7 +204,7 @@ export default function DrillDownDrawer({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Faculty, subject or section"
-                className="w-full rounded border border-white/[0.08] bg-[#0f1011] py-2 pl-8 pr-3 text-sm text-[#f7f8f8] placeholder-[#555861] focus:border-white/30 focus:outline-none"
+                className="w-full rounded border border-white/[0.08] bg-[#0f1011] py-2 pl-8 pr-3 text-sm text-[#f7f8f8] placeholder-[#7c818c] focus:border-white/30 focus:outline-none"
               />
             </label>
           </div>
@@ -212,10 +212,10 @@ export default function DrillDownDrawer({
 
         <div className="typeset typeset-compact flex-1 overflow-auto">
           {visible.length === 0 ? (
-            <p className="px-5 py-12 text-center text-sm text-[#555861]">No faculty match this view.</p>
+            <p className="px-5 py-12 text-center text-sm text-[#7c818c]">No faculty match this view.</p>
           ) : (
             <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-[#0c0d0e] text-[11px] font-mono uppercase tracking-wider text-[#555861]">
+              <thead className="sticky top-0 z-10 bg-[#0c0d0e] text-[11px] font-mono uppercase tracking-wider text-[#7c818c]">
                 <tr className="[&>*]:border-b [&>*]:border-white/[0.08]">
                   <th scope="col" className="px-4 py-3 font-medium">Faculty Name</th>
                   <th scope="col" className="px-4 py-3 font-medium">College</th>
@@ -238,7 +238,7 @@ export default function DrillDownDrawer({
                       </th>
                       <td className="px-4 py-3.5 align-top text-[#8a8f98]">{c.college}</td>
                       <td className="px-4 py-3.5 align-top text-[#f7f8f8]">
-                        {c.subject} <span className="font-mono text-[#555861]">· {c.section}</span>
+                        {c.subject} <span className="font-mono text-[#7c818c]">· {c.section}</span>
                       </td>
                       <td className="px-4 py-3.5 align-top">
                         <PeriodPill state={c.prelim} />
