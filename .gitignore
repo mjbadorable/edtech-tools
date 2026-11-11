@@ -9,5 +9,6 @@ references/
 !.greploop/config.json
 !.greploop/rules.md
 .scanloop/*
+!.scanloop/config.json
 .idea/
 agentic-framework-kit/
