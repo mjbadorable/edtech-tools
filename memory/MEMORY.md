@@ -59,6 +59,15 @@ Next step: build the Grade Report web upload and summary dashboard UI.
 
 Next step: try the page with a real MasterSoft export, then decide on PDF export.
 
+## Session handoff (2026-11-11) - drill-down drawer + Heritage & Gold theme
+- Tests: `npm test` 38/38 pass; `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Drill-down (merged to master): KPI cards and college rows open `DrillDownDrawer.tsx` (status tabs, search, Esc/backdrop close); data from `listFaculty(rows, college?)` in the grade engine. Status is scoped: KPI cards use university-level status, college rows use college-level status (matches the table).
+- Theme (branch `feat/heritage-gold-theme`): University Heritage & Gold. Dark-only (approved), no indigo/purple/gradients. Tokens in `globals.css` (`--background #070d18`, `--surface`, `--panel`, gold `#d97706`); Tailwind `surface`/`panel` colours; numbers use `font-mono tabular-nums`; labels are 11px uppercase mono slate. Amber is both brand gold and the Pending/Partial status colour (approved).
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build checks exit 0; reviewer panel not dispatched (user decision).
+- Not yet done: no browser walkthrough of the theme with a real MasterSoft export; PDF export not built.
+
+Next step: try the dashboard with a real MasterSoft export, then decide on PDF export.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
