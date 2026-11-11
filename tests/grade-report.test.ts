@@ -5,6 +5,7 @@ import {
   buildClasses,
   classifyFaculty,
   computeReport,
+  parseRows,
   type RawRow,
 } from "../src/lib/grade-engine";
 
@@ -132,5 +133,65 @@ describe("placeholder instructors", () => {
     expect(report.warnings).toHaveLength(1);
     expect(report.warnings[0].code).toBe("PLACEHOLDER_TEACHER");
     expect(report.university.total).toBe(1);
+  });
+});
+
+describe("period progress", () => {
+  const rows = [
+    ...ug([true, true, true], { "Teacher Name": "A" }),
+    ...ug([true, false, false], { "Teacher Name": "B" }),
+    ...grad(true, { "Teacher Name": "C" }),
+  ];
+  const { university } = computeReport(rows);
+  it("counts submitted vs. expected classes per period; Final-only classes only expect Final", () => {
+    expect(university.periods.PRELIM).toEqual({ submitted: 2, total: 2 });
+    expect(university.periods["MID TERM"]).toEqual({ submitted: 1, total: 2 });
+    expect(university.periods.FINAL).toEqual({ submitted: 2, total: 3 });
+  });
+  it("tracks periods per college", () => {
+    const c = computeReport(rows).colleges[0];
+    expect(c.periods.PRELIM.total).toBe(2);
+  });
+});
+
+describe("placeholder warning detail", () => {
+  it("lists the flagged rows", () => {
+    const r = computeReport(ug([false, false, false], { "Teacher Name": "TO BE ANNOUNCED", "Subject Name": "Physics" }));
+    expect(r.warnings[0].rows).toHaveLength(3);
+    expect(r.warnings[0].rows[0]).toMatchObject({ subject: "Physics", exam: "Prelim" });
+  });
+});
+
+describe("parseRows", () => {
+  it("coerces numeric cells, keeps valid rows and reports invalid ones with their sheet row number", () => {
+    const good = { ...ug([true, true, true])[0], "Section Name": 101 as unknown as string };
+    const bad = { Session: "x" };
+    const { rows, errors } = parseRows([good, bad]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]["Section Name"]).toBe("101");
+    expect(errors).toHaveLength(1);
+    expect(errors[0].row).toBe(3); // header is row 1, bad is the 2nd data row
+  });
+  it("trims header whitespace", () => {
+    const spaced = Object.fromEntries(Object.entries(ug([true, true, true])[0]).map(([k, v]) => [` ${k} `, v]));
+    expect(parseRows([spaced]).rows).toHaveLength(1);
+  });
+});
+
+describe("xlsx round trip (same options as the upload page)", () => {
+  it("parses a workbook with numeric cells into a report", async () => {
+    const { read, write, utils } = await import("xlsx");
+    const data = [...ug([true, true, true]), ...grad(true, { "Teacher Name": "Ana Cruz" })].map((r) => ({
+      ...r,
+      "Section Name": r["Section Name"] === "BSCE-1A" ? 101 : r["Section Name"],
+    }));
+    const wb = utils.book_new();
+    utils.book_append_sheet(wb, utils.json_to_sheet(data), "Sheet1");
+    const buf = write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+    const sheet = read(buf, { type: "array" });
+    const raw = utils.sheet_to_json<unknown>(sheet.Sheets[sheet.SheetNames[0]], { defval: null, raw: false });
+    const { rows, errors } = parseRows(raw);
+    expect(errors).toEqual([]);
+    expect(computeReport(rows).university.counts["FULLY ENCODED"]).toBe(2);
   });
 });
