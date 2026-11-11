@@ -3,24 +3,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
 import { listFaculty, listPrograms, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
-import { STATUS_STYLE, STATUSES } from './status-style';
+import { PERIOD_PILL, STATUS_STYLE, STATUSES } from './status-style';
 
 export type DrillFilter = { status: FacultyStatus | 'ALL'; college: string | null };
 
 const SLIDE_MS = 200;
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
-const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-white/50';
+const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring';
 
-const PERIOD_STYLE: Record<PeriodState, { label: string; cls: string }> = {
-  SUBMITTED: { label: 'Submitted', cls: 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/50' },
-  PENDING: { label: 'Pending', cls: 'bg-amber-950/60 text-amber-400 border border-amber-800/50' },
-  'N/A': { label: 'N/A', cls: 'bg-slate-900 text-slate-400 border border-slate-800' },
-};
+const PERIOD_LABEL: Record<PeriodState, string> = { SUBMITTED: 'Submitted', PENDING: 'Pending', 'N/A': 'N/A' };
 
 function PeriodPill({ state }: { state: PeriodState }) {
-  const s = PERIOD_STYLE[state];
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${s.cls}`}>{s.label}</span>;
+  return (
+    <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${PERIOD_PILL[state]}`}>
+      {PERIOD_LABEL[state]}
+    </span>
+  );
 }
 
 export default function DrillDownDrawer({
@@ -152,7 +151,7 @@ export default function DrillDownDrawer({
       onKeyDown={trapTab}
     >
       <div
-        className={`absolute inset-0 bg-black/80 backdrop-blur-sm transition-opacity duration-200 ease-out ${
+        className={`absolute inset-0 bg-scrim backdrop-blur-sm transition-opacity duration-200 ease-out ${
           entered ? 'opacity-100' : 'opacity-0'
         }`}
         onClick={requestClose}
@@ -160,22 +159,22 @@ export default function DrillDownDrawer({
       />
       <div
         ref={panelRef}
-        className={`relative flex h-full w-full max-w-5xl flex-col border-l border-white/[0.08] bg-[#08090a] shadow-2xl transition-transform duration-200 ease-out ${
+        className={`relative flex h-full w-full max-w-5xl flex-col border-l border-hair bg-panel shadow-2xl transition-transform duration-200 ease-out ${
           entered ? 'translate-x-0' : 'translate-x-full'
         }`}
       >
-        <div className="space-y-3 border-b border-white/[0.08] px-5 py-4">
+        <div className="space-y-3 border-b border-hair px-5 py-4">
           <div className="flex items-start justify-between gap-4">
-            <h3 id="drill-title" className="text-base font-medium tracking-tight text-[#f7f8f8]">
+            <h3 id="drill-title" className="text-base font-medium tracking-tight text-ink">
               {title}{' '}
-              <span className="font-mono text-sm font-normal tabular-nums text-[#7c818c]">({visible.length} Faculty)</span>
+              <span className="font-mono text-sm font-normal tabular-nums text-ink-3">({visible.length} Faculty)</span>
             </h3>
             <button
               ref={closeRef}
               type="button"
               onClick={requestClose}
               aria-label="Close (Esc)"
-              className={`rounded-md p-1.5 text-[#8a8f98] transition duration-100 hover:bg-white/[0.04] hover:text-[#f7f8f8] active:scale-[0.98] ${RING}`}
+              className={`rounded-md p-1.5 text-ink-2 transition duration-100 hover:bg-wash hover:text-ink active:scale-[0.98] ${RING}`}
             >
               <X className="w-4 h-4" aria-hidden />
             </button>
@@ -192,8 +191,8 @@ export default function DrillDownDrawer({
                   onClick={() => setStatus(t.key)}
                   className={`rounded border px-3 py-1.5 text-xs transition duration-100 active:scale-[0.98] ${RING} ${
                     status === t.key
-                      ? 'border-white/30 bg-white/[0.10] font-medium text-[#f7f8f8]'
-                      : 'border-white/[0.08] bg-[#0f1011] text-[#8a8f98] hover:text-[#f7f8f8]'
+                      ? 'border-edge-focus bg-wash-strong font-medium text-ink'
+                      : 'border-hair bg-surface text-ink-2 hover:text-ink'
                   }`}
                 >
                   {t.label} <span className="font-mono tabular-nums opacity-70">{counts[t.key]}</span>
@@ -206,7 +205,7 @@ export default function DrillDownDrawer({
               <select
                 value={program}
                 onChange={(e) => setProgram(e.target.value)}
-                className="w-full rounded border border-white/[0.08] bg-[#0f1011] px-3 py-2 text-sm text-[#f7f8f8] focus:border-white/30 focus:outline-none"
+                className="w-full rounded border border-hair bg-surface px-3 py-2 text-sm text-ink focus:border-edge-focus focus:outline-none"
               >
                 <option value="">All programs ({programs.length})</option>
                 {programs.map((p) => (
@@ -219,7 +218,7 @@ export default function DrillDownDrawer({
             <label className="relative block sm:w-64">
               <span className="sr-only">Search by faculty, subject or section</span>
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#7c818c]"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-3"
                 aria-hidden
               />
               <input
@@ -227,7 +226,7 @@ export default function DrillDownDrawer({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Faculty, subject or section"
-                className="w-full rounded border border-white/[0.08] bg-[#0f1011] py-2 pl-8 pr-3 text-sm text-[#f7f8f8] placeholder-[#7c818c] focus:border-white/30 focus:outline-none"
+                className="w-full rounded border border-hair bg-surface py-2 pl-8 pr-3 text-sm text-ink placeholder:text-ink-3 focus:border-edge-focus focus:outline-none"
               />
             </label>
             </div>
@@ -236,11 +235,11 @@ export default function DrillDownDrawer({
 
         <div className="typeset typeset-compact flex-1 overflow-auto">
           {visible.length === 0 ? (
-            <p className="px-5 py-12 text-center text-sm text-[#7c818c]">No faculty match this view.</p>
+            <p className="px-5 py-12 text-center text-sm text-ink-3">No faculty match this view.</p>
           ) : (
             <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-[#0c0d0e] text-[11px] font-mono uppercase tracking-wider text-[#7c818c]">
-                <tr className="[&>*]:border-b [&>*]:border-white/[0.08]">
+              <thead className="sticky top-0 z-10 bg-thead text-[11px] font-mono uppercase tracking-wider text-ink-3">
+                <tr className="[&>*]:border-b [&>*]:border-hair">
                   <th scope="col" className="px-4 py-3 font-medium">Faculty Name</th>
                   <th scope="col" className="px-4 py-3 font-medium">College</th>
                   <th scope="col" className="px-4 py-3 font-medium">Subject &amp; Section</th>
@@ -255,14 +254,14 @@ export default function DrillDownDrawer({
                   f.classes.map((c, i) => (
                     <tr
                       key={`${f.teacher}|${c.college}|${c.subject}|${c.section}`}
-                      className="transition-colors hover:bg-[#16181a] [&>*]:border-b [&>*]:border-white/[0.04]"
+                      className="transition-colors hover:bg-rowhover [&>*]:border-b [&>*]:border-hair-soft"
                     >
-                      <th scope="row" className="px-4 py-3.5 align-top font-medium text-[#f7f8f8]">
+                      <th scope="row" className="px-4 py-3.5 align-top font-medium text-ink">
                         {i === 0 ? f.teacher : <span className="sr-only">{f.teacher}</span>}
                       </th>
-                      <td className="px-4 py-3.5 align-top text-[#8a8f98]">{c.college}</td>
-                      <td className="px-4 py-3.5 align-top text-[#f7f8f8]">
-                        {c.subject} <span className="font-mono text-[#7c818c]">· {c.section}</span>
+                      <td className="px-4 py-3.5 align-top text-ink-2">{c.college}</td>
+                      <td className="px-4 py-3.5 align-top text-ink">
+                        {c.subject} <span className="font-mono text-ink-3">· {c.section}</span>
                       </td>
                       <td className="px-4 py-3.5 align-top">
                         <PeriodPill state={c.prelim} />
