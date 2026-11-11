@@ -37,6 +37,7 @@ export interface FacultyGroup {
 }
 
 export interface VpaaModel {
+  college?: string;
   semester: string;
   generatedAt: string;
   kpis: { headcount: number; fully: number; partial: number; notYet: number };
@@ -50,6 +51,12 @@ export interface VpaaModel {
   excludedPlaceholderRows: number;
 }
 
+const squash = (s: string) => s.trim().replace(/\s+/g, ' ');
+const slugify = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 const pctOf = (submitted: number, total: number) => (total === 0 ? null : Math.round((submitted / total) * 100));
 const stat = (p: { submitted: number; total: number }): PeriodStat => ({ ...p, pct: pctOf(p.submitted, p.total) });
 
@@ -60,17 +67,20 @@ export function formatTimestamp(d: Date): string {
   return `${date}, ${time}`;
 }
 
-export function reportFileName(semester: string): string {
-  const slug = semester
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug ? `grade-encoding-status-report-${slug}.pdf` : 'grade-encoding-status-report.pdf';
+export function reportFileName(semester: string, college?: string): string {
+  const parts = [college ? slugify(college) : '', slugify(semester)].filter(Boolean);
+  return parts.length
+    ? `grade-encoding-status-report-${parts.join('-')}.pdf`
+    : 'grade-encoding-status-report.pdf';
 }
 
-/** Pure data for the VPAA report; the renderer only draws it. */
-export function buildVpaaModel(rows: RawRow[], now: Date): VpaaModel {
-  const report = computeReport(rows);
+/** Pure data for the VPAA report; the renderer only draws it. Optionally scoped to one college. */
+export function buildVpaaModel(rows: RawRow[], now: Date, college?: string): VpaaModel {
+  const wantedCollege = college ? squash(college) : undefined;
+  const scopedRows = wantedCollege
+    ? rows.filter((r) => squash(r['College Name']) === wantedCollege)
+    : rows;
+  const report = computeReport(scopedRows);
   const u = report.university;
 
   const colleges: CollegeRow[] = report.colleges.map((c) => ({
@@ -84,9 +94,9 @@ export function buildVpaaModel(rows: RawRow[], now: Date): VpaaModel {
     finalPct: pctOf(c.periods.FINAL.submitted, c.periods.FINAL.total),
   }));
 
-  const groups = listOutstanding(rows).map((g) => {
-    const summaries = computeProgramSummary(rows, g.college);
-    const statusOf = new Map(listFaculty(rows, g.college).map((f) => [f.teacher, f.status]));
+  const groups = listOutstanding(scopedRows).map((g) => {
+    const summaries = computeProgramSummary(scopedRows, g.college);
+    const statusOf = new Map(listFaculty(scopedRows, g.college).map((f) => [f.teacher, f.status]));
     return {
       college: g.college,
       programs: g.programs.map((p) => {
@@ -103,7 +113,8 @@ export function buildVpaaModel(rows: RawRow[], now: Date): VpaaModel {
   });
 
   return {
-    semester: formatSemester(rows),
+    college: wantedCollege ? (colleges[0]?.college ?? wantedCollege) : undefined,
+    semester: formatSemester(scopedRows) || formatSemester(rows),
     generatedAt: formatTimestamp(now),
     kpis: {
       headcount: u.total,

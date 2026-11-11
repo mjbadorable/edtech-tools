@@ -142,19 +142,27 @@ function drawTitle(ctx: Ctx, y: number): number {
   doc.text(`Generated: ${m.generatedAt}`, MX, y);
   doc.setFont('helvetica', 'bold').setFontSize(10.5).setTextColor(...INK);
   doc.text(REPORT_TITLE, PAGE_W / 2, y + 8, { align: 'center' });
+  let nextY = y + 13.5;
+  if (m.college) {
+    doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...INK);
+    doc.text(m.college, PAGE_W / 2, nextY, { align: 'center' });
+    nextY += 5;
+  }
   if (m.semester) {
     doc.setFont('helvetica', 'italic').setFontSize(9).setTextColor(...INK);
-    doc.text(`Reporting Period: ${m.semester}`, PAGE_W / 2, y + 13.5, { align: 'center' });
+    doc.text(`Reporting Period: ${m.semester}`, PAGE_W / 2, nextY, { align: 'center' });
+    nextY += 5.5;
   }
-  return y + 19;
+  return Math.max(y + 19, nextY + 0.5);
 }
 
 function drawKpis(ctx: Ctx, y: number): number {
   const k = ctx.m.kpis;
+  const headLabel = ctx.m.college ? 'College Faculty Headcount' : 'Institutional Faculty Headcount';
   autoTable(ctx.doc, {
     ...tableBase(ctx),
     startY: y,
-    head: [['Institutional Faculty Headcount', 'Fully Encoded', 'Partially Encoded', 'Not Yet Encoded']],
+    head: [[headLabel, 'Fully Encoded', 'Partially Encoded', 'Not Yet Encoded']],
     body: [
       [String(k.headcount), String(k.fully), String(k.partial), String(k.notYet)],
       ['unique faculty', share(k.fully, k.headcount), share(k.partial, k.headcount), share(k.notYet, k.headcount)],
@@ -211,14 +219,22 @@ function drawColleges(ctx: Ctx, y: number): number {
     pct(m.progress.midTerm.pct),
     pct(m.progress.final.pct),
   ].map((content) => ({ content, styles: { fontStyle: 'bold', fillColor: WASH } }) as CellDef);
+  const rows: RowInput[] = m.colleges.map((c) => [
+    c.college,
+    c.total,
+    c.fully,
+    c.partial,
+    c.notYet,
+    pct(c.prelimPct),
+    pct(c.midTermPct),
+    pct(c.finalPct),
+  ]);
+  if (!m.college) rows.push(total);
   autoTable(doc, {
     ...tableBase(ctx),
     startY: y + 2,
     head: [['College', 'Faculty', 'Fully', 'Partial', 'Not Yet', 'Prelim %', 'Mid Term %', 'Final %']],
-    body: [
-      ...m.colleges.map((c) => [c.college, c.total, c.fully, c.partial, c.notYet, pct(c.prelimPct), pct(c.midTermPct), pct(c.finalPct)]),
-      total,
-    ],
+    body: rows,
     columnStyles: {
       0: { cellWidth: 62 },
       1: { ...num, cellWidth: 16 },
@@ -454,7 +470,7 @@ export function renderVpaaPdfBlob(m: VpaaModel, options: RenderOptions = {}): Bl
 export function renderVpaaPdf(m: VpaaModel, options: RenderOptions = {}): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
   doc.setProperties({
-    title: `${REPORT_TITLE}${m.semester ? ' - ' + m.semester : ''}`,
+    title: `${REPORT_TITLE}${m.college ? ' - ' + m.college : ''}${m.semester ? ' - ' + m.semester : ''}`,
     subject: UNIVERSITY,
     creator: 'EdTech Tools',
   });

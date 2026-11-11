@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Search, X } from 'lucide-react';
+import { Download, Eye, Loader2, Search, X } from 'lucide-react';
 import { listFaculty, listPrograms, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
-import { PILL_ACTIVE } from '@/components/buttonStyles';
+import { BTN_GHOST, BTN_PRIMARY, PILL_ACTIVE } from '@/components/buttonStyles';
 import { PERIOD_PILL, STATUS_STYLE, STATUSES } from './status-style';
 
 export type DrillFilter = { status: FacultyStatus | 'ALL'; college: string | null };
@@ -27,10 +27,18 @@ export default function DrillDownDrawer({
   rows,
   initial,
   onClose,
+  onPreviewReport,
+  onDownloadReport,
+  exporting = false,
+  suspended = false,
 }: {
   rows: RawRow[];
   initial: DrillFilter;
   onClose: () => void;
+  onPreviewReport?: (college: string | null, opener: HTMLElement | null) => void;
+  onDownloadReport?: (college: string | null) => void;
+  exporting?: boolean;
+  suspended?: boolean;
 }) {
   const [status, setStatus] = useState<FacultyStatus | 'ALL'>(initial.status);
   const [query, setQuery] = useState('');
@@ -41,11 +49,16 @@ export default function DrillDownDrawer({
   const closing = useRef(false);
   const timer = useRef<number | undefined>(undefined);
   const onCloseRef = useRef(onClose);
+  const suspendedRef = useRef(suspended);
   const college = initial.college;
 
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  useEffect(() => {
+    suspendedRef.current = suspended;
+  }, [suspended]);
 
   // Slide out first (200ms), then tell the parent to unmount. Instant under reduced motion.
   const requestClose = useCallback(() => {
@@ -60,7 +73,7 @@ export default function DrillDownDrawer({
     // Two frames so the off-screen state paints before the transition starts.
     const raf = requestAnimationFrame(() => requestAnimationFrame(() => setEntered(true)));
     const onKey = (e: globalThis.KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose();
+      if (e.key === 'Escape' && !suspendedRef.current) requestClose();
     };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
@@ -165,20 +178,50 @@ export default function DrillDownDrawer({
         }`}
       >
         <div className="space-y-3 border-b border-hair px-5 py-4">
-          <div className="flex items-start justify-between gap-4">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <h3 id="drill-title" className="text-base font-medium tracking-tight text-ink">
               {title}{' '}
               <span className="font-mono text-sm font-normal tabular-nums text-ink-3">({visible.length} Faculty)</span>
             </h3>
-            <button
-              ref={closeRef}
-              type="button"
-              onClick={requestClose}
-              aria-label="Close (Esc)"
-              className={`rounded-md p-1.5 text-ink-2 transition duration-100 hover:bg-wash hover:text-ink active:scale-[0.98] ${RING}`}
-            >
-              <X className="w-4 h-4" aria-hidden />
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {onPreviewReport && (
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={(e) => onPreviewReport(college, e.currentTarget)}
+                  aria-label={`Preview PDF report for ${college ?? 'All Colleges'}`}
+                  className={BTN_PRIMARY}
+                >
+                  {exporting ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" aria-hidden />
+                  )}
+                  {exporting ? 'Generating…' : 'Preview Report'}
+                </button>
+              )}
+              {onDownloadReport && (
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={() => onDownloadReport(college)}
+                  aria-label={`Download PDF report for ${college ?? 'All Colleges'}`}
+                  className={BTN_GHOST}
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden />
+                  Download PDF
+                </button>
+              )}
+              <button
+                ref={closeRef}
+                type="button"
+                onClick={requestClose}
+                aria-label="Close (Esc)"
+                className={`rounded-md p-1.5 text-ink-2 transition duration-100 hover:bg-wash hover:text-ink active:scale-[0.98] ${RING}`}
+              >
+                <X className="w-4 h-4" aria-hidden />
+              </button>
+            </div>
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status" onKeyDown={onTabKeys}>

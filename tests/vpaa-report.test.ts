@@ -303,3 +303,32 @@ describe("renderVpaaPdfBlob", () => {
     expect(new TextDecoder().decode((await blob.arrayBuffer()).slice(0, 5))).toBe("%PDF-");
   });
 });
+
+describe("per-college report", () => {
+  it("builds a file name with the college slug when a college is specified", () => {
+    expect(reportFileName("2nd Sem, AY 2025-2026", "College of Technology")).toBe(
+      "grade-encoding-status-report-college-of-technology-2nd-sem-ay-2025-2026.pdf",
+    );
+    expect(reportFileName("", "College of Law")).toBe("grade-encoding-status-report-college-of-law.pdf");
+  });
+
+  it("scopes KPIs, progress, summary and detail groups strictly to the selected college", () => {
+    const m = buildVpaaModel(rows, NOW, "College of Law");
+    expect(m.college).toBe("College of Law");
+    expect(m.kpis).toEqual({ headcount: 1, fully: 0, partial: 0, notYet: 1 });
+    expect(m.colleges.map((c) => c.college)).toEqual(["College of Law"]);
+    expect(m.groups.map((g) => g.college)).toEqual(["College of Law"]);
+    expect(m.excludedPlaceholderRows).toBe(0);
+  });
+
+  it("renders a college-scoped PDF with college title, KPI label and no other colleges", () => {
+    const doc = renderVpaaPdf(buildVpaaModel(rows, NOW, "College of Technology"));
+    const page1Text = runs(pagesOf(doc)[0]).map((r) => r.text).join(" ");
+    const fullText = allText(doc).join(" ");
+    expect(page1Text).toContain("College of Technology");
+    expect(page1Text).toContain("College Faculty Headcount");
+    expect(page1Text).not.toContain("Institution (unique faculty)");
+    expect(fullText).not.toContain("College of Law");
+    expect(fullText).not.toContain("ZERO THREE");
+  });
+});

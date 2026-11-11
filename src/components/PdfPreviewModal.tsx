@@ -14,10 +14,12 @@ const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outlin
 export default function PdfPreviewModal({
   blob,
   fileName,
+  title = 'Report Preview — Grade Encoding Status Report',
   onClose,
 }: {
   blob: Blob;
   fileName: string;
+  title?: string;
   onClose: () => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -72,7 +74,7 @@ export default function PdfPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm md:p-6"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm md:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pdf-preview-title"
@@ -87,7 +89,7 @@ export default function PdfPreviewModal({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 id="pdf-preview-title" className="text-base font-medium tracking-tight text-ink">
-              Report Preview — Grade Encoding Status Report
+              {title}
             </h3>
             <span className="mt-1 inline-block rounded-full border border-hair bg-surface px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-3">
               A4 Portrait · Client-Side Vector Render
