@@ -4,16 +4,16 @@
 @tailwind components;
 @tailwind utilities;
 
-/* University Heritage & Gold: obsidian canvas, navy surfaces, institutional gold accent. */
+/* Linear / Vercel software-craft standard (see DESIGN.md): pure black canvas, surface tone ladder,
+   hairline white borders. Colour is reserved for functional status badges and dots. */
 :root {
   color-scheme: dark;
-  --background: #070d18; /* canvas */
-  --surface: #0b1324; /* cards */
-  --panel: #0c1322; /* drawer */
-  --foreground: #f8fafc; /* headlines */
-  --body: #cbd5e1; /* body text */
-  --muted: #64748b; /* metadata and labels */
-  --gold: #d97706;
+  --background: #000000; /* OLED canvas */
+  --surface: #0f1011; /* KPI cards, filter pills, inputs */
+  --panel: #08090a; /* tables, drawer */
+  --foreground: #f7f8f8; /* primary text */
+  --body: #8a8f98; /* secondary text */
+  --muted: #555861; /* technical labels */
 }
 
 body {
@@ -24,6 +24,18 @@ body {
 }
 
 ::selection {
-  background: rgba(217, 119, 6, 0.35);
+  background: rgba(255, 255, 255, 0.2);
   color: var(--foreground);
+}
+
+/* Reduced motion safety net: remove movement and keep state changes instant. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
