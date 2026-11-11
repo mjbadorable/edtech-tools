@@ -1,3 +1,5 @@
+@import "./typeset.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
