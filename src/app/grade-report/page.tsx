@@ -208,30 +208,58 @@ export default function GradeReportPage() {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ blob: Blob; fileName: string } | null>(null);
+  const [preview, setPreview] = useState<{ blob: Blob; fileName: string; title?: string } | null>(null);
   const previewOpenerRef = useRef<HTMLElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // The PDF library is loaded on demand so it never weighs on the initial page load.
   // Everything is built in the browser from the rows already in memory; nothing is uploaded.
-  const previewReport = useCallback(async (opener: HTMLElement | null) => {
+  const buildPdfBlob = useCallback(async (college?: string | null) => {
+    await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
+    const { renderVpaaPdfBlob } = await import('@/lib/vpaa-report/pdf');
+    const model = buildVpaaModel(rows, new Date(), college ?? undefined);
+    const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
+    const blob = renderVpaaPdfBlob(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() });
+    return {
+      blob,
+      fileName: reportFileName(model.semester, model.college),
+      title: model.college ? `Report Preview — ${model.college}` : undefined,
+    };
+  }, [rows]);
+
+  const previewReport = useCallback(async (opener: HTMLElement | null, college?: string | null) => {
     previewOpenerRef.current = opener;
     setExporting(true);
     setExportError(null);
     try {
-      await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
-      const { renderVpaaPdfBlob } = await import('@/lib/vpaa-report/pdf');
-      const model = buildVpaaModel(rows, new Date());
-      const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
-      const blob = renderVpaaPdfBlob(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() });
-      setPreview({ blob, fileName: reportFileName(model.semester) });
+      setPreview(await buildPdfBlob(college));
     } catch {
       setExportError('The PDF could not be generated. Re-upload the file and try again.');
     } finally {
       setExporting(false);
     }
-  }, [rows]);
+  }, [buildPdfBlob]);
+
+  const downloadReport = useCallback(async (college?: string | null) => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const { blob, fileName: outName } = await buildPdfBlob(college);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = outName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      setExportError('The PDF could not be generated. Re-upload the file and try again.');
+    } finally {
+      setExporting(false);
+    }
+  }, [buildPdfBlob]);
 
   const openDrill = useCallback((filter: DrillFilter, opener: HTMLElement | null) => {
     openerRef.current = opener;
@@ -479,6 +507,9 @@ export default function GradeReportPage() {
           >
             <div className="px-5 py-4 border-b border-hair">
               <h3 className="text-base font-medium tracking-tight text-ink">College Breakdown</h3>
+              <p className="text-xs text-ink-2 mt-0.5">
+                Click any college to inspect its faculty and preview or download a college-specific report.
+              </p>
             </div>
             {/* Bounded scroll container so the sticky header has something to stick within. */}
             <div className="max-h-[32rem] overflow-auto">
@@ -566,11 +597,22 @@ export default function GradeReportPage() {
       </div>
     </div>
     {/* Outside the space-y container: its sibling margin would push this fixed dialog 32px down. */}
-    {drill && <DrillDownDrawer rows={rows} initial={drill} onClose={closeDrill} />}
+    {drill && (
+      <DrillDownDrawer
+        rows={rows}
+        initial={drill}
+        onClose={closeDrill}
+        onPreviewReport={(college, opener) => previewReport(opener, college)}
+        onDownloadReport={(college) => downloadReport(college)}
+        exporting={exporting}
+        suspended={Boolean(preview)}
+      />
+    )}
     {preview && (
       <PdfPreviewModal
         blob={preview.blob}
         fileName={preview.fileName}
+        title={preview.title}
         onClose={() => {
           setPreview(null);
           requestAnimationFrame(() => previewOpenerRef.current?.focus());

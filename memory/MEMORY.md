@@ -152,6 +152,14 @@ Next step: print a real PDF; keyboard shortcuts (roadmap item 6); degree-title m
 
 Next step: print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping.
 
+## Session handoff (2026-11-12) - per-college PDF preview and download (branch `feat/per-college-pdf-export`)
+- Tests: `npm test` 101/101 pass (was 98; 3 new per-college report tests in `tests/vpaa-report.test.ts`); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Model & PDF (`src/lib/vpaa-report/model.ts`, `pdf.ts`): `buildVpaaModel(rows, now, college?)` scopes KPIs, progress, college summary, detail groups, and placeholder counts strictly to `college` when provided. `reportFileName(semester, college?)` includes the college slug. `drawTitle` prints the college subtitle, `drawKpis` uses `College Faculty Headcount`, and `drawColleges` omits the redundant `Institution (unique faculty)` row on single-college exports.
+- UI (`src/app/grade-report/DrillDownDrawer.tsx`, `page.tsx`, `src/components/PdfPreviewModal.tsx`): clicking a college in College Breakdown opens the drawer with `Preview Report` and `Download PDF` buttons in the header; `PdfPreviewModal` uses `z-[60]` above the drawer (`z-50`), shows `Report Preview — <College>`, and `DrillDownDrawer` receives `suspended={Boolean(preview)}` so `Esc` closes only the preview modal while keeping the drawer open.
+- Gates: gitleaks CLEAN (38 commits scanned, 0 leaks); `typecheck`, `npm test`, and `npm run build` exit 0. Not run in a real browser yet.
+
+Next step: browser walkthrough of per-college preview/download in the drawer; print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping for programs.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
