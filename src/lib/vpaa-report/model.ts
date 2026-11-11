@@ -2,7 +2,9 @@ import {
   computeProgramSummary,
   computeReport,
   formatSemester,
+  listFaculty,
   listOutstanding,
+  type FacultyStatus,
   type OutstandingRow,
   type ProgramSummary,
   type RawRow,
@@ -26,16 +28,24 @@ export interface CollegeRow {
   finalPct: number | null;
 }
 
+/** One instructor within one program: a single header, all outstanding classes nested under it. */
+export interface FacultyGroup {
+  teacher: string;
+  /** Status within the college (matches the college summary table). */
+  status: FacultyStatus;
+  classes: OutstandingRow[];
+}
+
 export interface VpaaModel {
   semester: string;
   generatedAt: string;
   kpis: { headcount: number; fully: number; partial: number; notYet: number };
   progress: { prelim: PeriodStat; midTerm: PeriodStat; final: PeriodStat };
   colleges: CollegeRow[];
-  /** Only classes that still owe grades, grouped college -> program. */
+  /** Only classes that still owe grades, grouped college -> program -> faculty. */
   groups: {
     college: string;
-    programs: { summary: ProgramSummary; rows: OutstandingRow[] }[];
+    programs: { summary: ProgramSummary; faculty: FacultyGroup[] }[];
   }[];
   excludedPlaceholderRows: number;
 }
@@ -76,12 +86,19 @@ export function buildVpaaModel(rows: RawRow[], now: Date): VpaaModel {
 
   const groups = listOutstanding(rows).map((g) => {
     const summaries = computeProgramSummary(rows, g.college);
+    const statusOf = new Map(listFaculty(rows, g.college).map((f) => [f.teacher, f.status]));
     return {
       college: g.college,
-      programs: g.programs.map((p) => ({
-        summary: summaries.find((s) => s.program === p.program)!,
-        rows: p.rows,
-      })),
+      programs: g.programs.map((p) => {
+        const byTeacher = new Map<string, OutstandingRow[]>();
+        for (const r of p.rows) byTeacher.set(r.teacher, [...(byTeacher.get(r.teacher) ?? []), r]);
+        const faculty: FacultyGroup[] = [...byTeacher].map(([teacher, classes]) => ({
+          teacher,
+          status: statusOf.get(teacher) ?? 'NOT YET ENCODED',
+          classes,
+        }));
+        return { summary: summaries.find((s) => s.program === p.program)!, faculty };
+      }),
     };
   });
 

@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ChevronDown,
   Download,
+  FileImage,
   FileSpreadsheet,
   Loader2,
   UploadCloud,
@@ -21,6 +22,8 @@ import {
   type RawRow,
   type Report,
 } from '@/lib/grade-engine';
+import LetterheadModal from '@/components/LetterheadModal';
+import { getActiveLetterhead } from '@/lib/letterhead';
 import { buildVpaaModel, reportFileName } from '@/lib/vpaa-report/model';
 import DrillDownDrawer, { type DrillFilter } from './DrillDownDrawer';
 import { STATUS_STYLE, STATUSES } from './status-style';
@@ -190,6 +193,8 @@ export default function GradeReportPage() {
   const [rows, setRows] = useState<RawRow[]>([]);
   const [drill, setDrill] = useState<DrillFilter | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
+  const [showLetterhead, setShowLetterhead] = useState(false);
+  const letterheadOpenerRef = useRef<HTMLElement | null>(null);
   const [parseErrors, setParseErrors] = useState<ParseError[]>([]);
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -208,7 +213,8 @@ export default function GradeReportPage() {
       await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
       const { renderVpaaPdf } = await import('@/lib/vpaa-report/pdf');
       const model = buildVpaaModel(rows, new Date());
-      renderVpaaPdf(model).save(reportFileName(model.semester));
+      const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
+      renderVpaaPdf(model, { letterhead: letterhead ?? undefined }).save(reportFileName(model.semester));
     } catch {
       setExportError('The PDF could not be generated. Re-upload the file and try again.');
     } finally {
@@ -362,12 +368,12 @@ export default function GradeReportPage() {
 
       {report && u && (
         <div className="space-y-6">
-          <div className="flex items-center justify-between gap-3 text-xs text-ink-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-2">
             <span className="inline-flex items-center gap-2 min-w-0">
               <FileSpreadsheet className="w-4 h-4 shrink-0 text-ink-3" aria-hidden />
               <span className="truncate font-mono">{fileName}</span>
             </span>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={exportPdf}
@@ -380,6 +386,17 @@ export default function GradeReportPage() {
                   <Download className="w-3.5 h-3.5" aria-hidden />
                 )}
                 {exporting ? 'Generating…' : 'Export VPAA PDF Report'}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  letterheadOpenerRef.current = e.currentTarget;
+                  setShowLetterhead(true);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-md border border-hair bg-transparent px-3 py-2 font-medium text-ink transition duration-100 hover:bg-wash active:scale-[0.98] ${RING}`}
+              >
+                <FileImage className="w-3.5 h-3.5" aria-hidden />
+                Manage Letterhead
               </button>
               <button
                 type="button"
@@ -523,6 +540,14 @@ export default function GradeReportPage() {
     </div>
     {/* Outside the space-y container: its sibling margin would push this fixed dialog 32px down. */}
     {drill && <DrillDownDrawer rows={rows} initial={drill} onClose={closeDrill} />}
+    {showLetterhead && (
+      <LetterheadModal
+        onClose={() => {
+          setShowLetterhead(false);
+          requestAnimationFrame(() => letterheadOpenerRef.current?.focus());
+        }}
+      />
+    )}
     </>
   );
 }
