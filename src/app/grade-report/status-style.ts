@@ -1,26 +1,27 @@
 import { CheckCircle2, CircleDashed, CircleDot } from 'lucide-react';
 import type { FacultyStatus } from '@/lib/grade-engine';
 
+/** Quiet, bordered pills on the dark surface. Gold is reserved for brand and Pending/Partial states. */
 export const STATUS_STYLE: Record<
   FacultyStatus,
   { label: string; badge: string; cell: string; icon: typeof CheckCircle2 }
 > = {
   'FULLY ENCODED': {
     label: 'Fully Encoded',
-    badge: 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300',
-    cell: 'bg-emerald-50 text-emerald-700 font-semibold dark:bg-emerald-950/50 dark:text-emerald-300',
+    badge: 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/50',
+    cell: 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/50 font-semibold',
     icon: CheckCircle2,
   },
   'PARTIALLY ENCODED': {
     label: 'Partially Encoded',
-    badge: 'bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300',
-    cell: 'bg-amber-50 text-amber-700 font-semibold dark:bg-amber-950/50 dark:text-amber-300',
+    badge: 'bg-amber-950/60 text-amber-400 border border-amber-800/50',
+    cell: 'bg-amber-950/60 text-amber-400 border border-amber-800/50 font-semibold',
     icon: CircleDot,
   },
   'NOT YET ENCODED': {
     label: 'Not Yet Encoded',
-    badge: 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300',
-    cell: 'bg-rose-50 text-rose-700 font-semibold dark:bg-rose-950/50 dark:text-rose-300',
+    badge: 'bg-rose-950/60 text-rose-400 border border-rose-800/50',
+    cell: 'bg-rose-950/60 text-rose-400 border border-rose-800/50 font-semibold',
     icon: CircleDashed,
   },
 };

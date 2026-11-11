@@ -80,7 +80,7 @@
 }
 
 :where(.typeset) :where(a) {
-  color: #4f46e5;
+  color: #f59e0b;
   text-decoration: underline;
   text-underline-offset: 3px;
   font-weight: 500;
@@ -88,7 +88,7 @@
 }
 
 :where(.typeset) :where(a:hover) {
-  color: #4338ca;
+  color: #fbbf24;
 }
 
 :where(.typeset) :where(strong, b) {
@@ -143,7 +143,7 @@
 }
 
 :where(.typeset) :where(blockquote) {
-  border-left: 3px solid #6366f1;
+  border-left: 3px solid #d97706;
   padding-left: 1rem;
   font-style: italic;
   color: #64748b;
