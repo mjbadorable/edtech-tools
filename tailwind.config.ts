@@ -25,6 +25,8 @@ export default {
         'wash-strong': 'var(--wash-strong)',
         scrim: 'var(--scrim)',
         accent: 'var(--accent)',
+        brand: 'var(--brand)',
+        capsule: 'var(--capsule)',
         'accent-soft': 'var(--accent-soft)',
         'accent-line': 'var(--accent-line)',
         ink: 'var(--ink)',

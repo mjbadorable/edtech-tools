@@ -34,7 +34,7 @@ export default function RootLayout({
         <div aria-hidden className="bg-grid-dots pointer-events-none fixed inset-0 -z-10" />
 
         <header className="sticky top-4 z-50 mx-auto w-full max-w-4xl px-4">
-          <div className="flex items-center justify-between gap-3 rounded-full border border-zinc-200 bg-white/90 px-4 py-2 shadow-sm backdrop-blur-md dark:border-white/[0.08] dark:bg-[#0c0d0e]/85 dark:shadow-xl sm:px-5 sm:py-2.5">
+          <div className="flex items-center justify-between gap-3 rounded-full border border-zinc-200 bg-capsule px-4 py-2 shadow-sm backdrop-blur-md dark:border-hair dark:shadow-xl sm:px-5 sm:py-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <Image
                 src="/logo.png"

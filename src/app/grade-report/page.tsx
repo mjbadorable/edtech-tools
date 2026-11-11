@@ -23,7 +23,7 @@ import {
   type RawRow,
   type Report,
 } from '@/lib/grade-engine';
-import { BTN_PRIMARY } from '@/components/buttonStyles';
+import { BTN_GHOST, BTN_PRIMARY } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
 import SignatoriesModal from '@/components/SignatoriesModal';
 import PdfPreviewModal from '@/components/PdfPreviewModal';
@@ -58,7 +58,7 @@ function StatCard({
       type="button"
       onClick={(e) => onOpen(e.currentTarget)}
       aria-label={`${label}: ${value}. View details`}
-      className={`cursor-pointer rounded-lg border border-hair bg-surface p-5 text-left transition duration-150 hover:border-hair-strong hover:bg-surface-hover active:scale-[0.98] ${RING}`}
+      className={`cursor-pointer rounded-xl border border-hair bg-surface p-5 text-left transition duration-150 hover:border-hair-strong hover:bg-surface-hover active:scale-[0.98] ${RING}`}
     >
       <div className="flex items-center justify-between">
         <span className={LABEL}>{label}</span>
@@ -86,7 +86,7 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
     { key: 'FINAL', label: 'Final' },
   ] as const;
   return (
-    <div className="rounded-lg border border-hair bg-surface p-5">
+    <div className="rounded-xl border border-hair bg-surface p-5">
       <h3 className="text-base font-medium tracking-tight text-ink">Exam Period Progress</h3>
       <p className="text-xs text-ink-2 mt-0.5">
         Classes with grades submitted, out of classes that have the period.
@@ -129,7 +129,7 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
   if (report.warnings.length === 0 && parseErrors.length === 0) return null;
   const count = report.warnings.length + (parseErrors.length ? 1 : 0);
   return (
-    <details className="group rounded-lg border border-hair bg-surface text-sm">
+    <details className="group rounded-xl border border-hair bg-surface text-sm">
       <summary
         className={`flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium text-ink ${RING}`}
       >
@@ -337,7 +337,7 @@ export default function GradeReportPage() {
               setDragging(false);
               handleFile(e.dataTransfer.files[0]);
             }}
-            className={`flex flex-col items-center justify-center gap-3 rounded-lg border border-dashed px-6 py-14 text-center transition-colors duration-150 ${
+            className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-14 text-center transition-colors duration-150 ${
               dragging ? 'border-blue-500/50 bg-accent-soft' : 'border-hair bg-surface hover:border-blue-500/50'
             }`}
           >
@@ -373,7 +373,7 @@ export default function GradeReportPage() {
           {error && (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-hair bg-surface px-3 py-2 text-xs text-ink"
+              className="flex items-start gap-2 rounded-xl border border-hair bg-surface px-3 py-2 text-xs text-ink"
             >
               <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden />
               {error}
@@ -384,7 +384,7 @@ export default function GradeReportPage() {
 
       {report && u && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-ink-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hair bg-surface p-3 text-xs text-ink-2">
             <span className="inline-flex items-center gap-2 min-w-0">
               <FileSpreadsheet className="w-4 h-4 shrink-0 text-ink-3" aria-hidden />
               <span className="truncate font-mono">{fileName}</span>
@@ -409,7 +409,7 @@ export default function GradeReportPage() {
                   letterheadOpenerRef.current = e.currentTarget;
                   setShowLetterhead(true);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-md border border-hair bg-transparent px-3 py-2 font-medium text-ink transition duration-100 hover:bg-wash active:scale-[0.98] ${RING}`}
+                className={BTN_GHOST}
               >
                 <FileImage className="w-3.5 h-3.5" aria-hidden />
                 Manage Letterhead
@@ -420,7 +420,7 @@ export default function GradeReportPage() {
                   signatoriesOpenerRef.current = e.currentTarget;
                   setShowSignatories(true);
                 }}
-                className={`inline-flex items-center gap-1.5 rounded-md border border-hair bg-transparent px-3 py-2 font-medium text-ink transition duration-100 hover:bg-wash active:scale-[0.98] ${RING}`}
+                className={BTN_GHOST}
               >
                 <PenLine className="w-3.5 h-3.5" aria-hidden />
                 Signatories
@@ -428,7 +428,7 @@ export default function GradeReportPage() {
               <button
                 type="button"
                 onClick={reset}
-                className={`inline-flex items-center gap-1 rounded-md border border-hair bg-transparent px-3 py-2 font-medium text-ink transition duration-100 hover:bg-wash active:scale-[0.98] ${RING}`}
+                className={BTN_GHOST}
               >
                 <X className="w-3.5 h-3.5" aria-hidden />
                 Upload another
@@ -438,7 +438,7 @@ export default function GradeReportPage() {
           {exportError && (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-lg border border-hair bg-surface px-3 py-2 text-xs text-ink"
+              className="flex items-start gap-2 rounded-xl border border-hair bg-surface px-3 py-2 text-xs text-ink"
             >
               <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden />
               {exportError}
@@ -475,7 +475,7 @@ export default function GradeReportPage() {
 
           <section
             aria-label="College breakdown"
-            className="overflow-hidden rounded-lg border border-hair bg-panel"
+            className="overflow-hidden rounded-xl border border-hair bg-panel"
           >
             <div className="px-5 py-4 border-b border-hair">
               <h3 className="text-base font-medium tracking-tight text-ink">College Breakdown</h3>
@@ -545,7 +545,7 @@ export default function GradeReportPage() {
         </div>
       )}
 
-      <div className="typeset typeset-docs rounded-lg border border-hair bg-surface p-5 text-ink-2">
+      <div className="typeset typeset-docs rounded-xl border border-hair bg-surface p-5 text-ink-2">
         <h3>How classes are counted</h3>
         <ul>
           <li>

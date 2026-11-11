@@ -143,6 +143,21 @@ Next step: browser check of the Signatories modal; print a real PDF; keyboard sh
 
 Next step: print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping.
 
+## Session handoff (2026-11-11) - BreakPointLabs-inspired premium dark redesign (branch )
+- Tests: Unknown command: "test"
+
+
+Did you mean this?
+  npm test # Test a package
+To see a list of supported npm commands, run:
+  npm help 98/98 pass;  and  exit 0;  and  prerender static. Grade engine and PDF code untouched.
+- Dark tokens: canvas #0a0a0a, surface #141414, hover #1a1a1a, borders #262626/#3a3a3a, ink-3 #858a94 (old #7c818c was 4.46:1).  #3984f6 dark / #2563eb light is for text only; button fills stay #2563eb because white on #3984f6 is about 3.6:1. Capsule uses ; static . See DESIGN.md section 10.
+- Hub: centred hero, flagship Tool 02 (Live, 4 bullets) spanning 2x2 beside two Planned cards, 3-column trust section. Workspace: unified toolbar card, , 12px radii.
+- Verified in headless Chrome (production build, both themes, 1280 and 390): no horizontal overflow, computed colours match tokens, preview/signatories/drawer still open, zero JS errors, only localhost requests. Not checked: real devices, OS reduced motion, printing, Firefox/Safari, modal Download click. The 4th flagship bullet was added after that browser run and checked only by typecheck, tests and build.
+- Gates: scanloop CLEAN (gitleaks only required); reviewer panel and greploop not re-run for this branch.
+
+Next step: print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
