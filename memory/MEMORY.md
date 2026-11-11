@@ -90,6 +90,18 @@ Next step: browser walkthrough with a real MasterSoft export, then item 6 (keybo
 
 Next step: open a generated PDF and review the layout against the university reference; then browser walkthrough, keyboard shortcuts (roadmap item 6), degree-title mapping.
 
+## Session handoff (2026-11-11) - light/dark theme + toggle + logo (branch `feat/theme-toggle-light-mode`)
+- Tests: `npm test` 73/73 pass; `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Theme: `.dark` class strategy (`darkMode: 'class'`). Light ("Swiss paper") is the `:root` default; tokens are CSS variables in `globals.css` mapped to semantic Tailwind colours (`bg-surface`, `text-ink`, `border-hair`, `hover:bg-rowhover` ...), so components carry no per-theme classes except status pills and primary CTAs (`dark:` pairs). Pre-paint inline script in `layout.tsx` + `ThemeToggle` (`src/components/ThemeToggle.tsx`), preference in localStorage key `edtech-tools-theme`; saved choice beats the OS, OS is the fallback, dark if storage is blocked.
+- Contrast decisions: dark labels stay `#7c818c` (the requested `#717682` is only 4.19:1 on cards); light table header is `#fafafa` so `#71717a` labels stay >= 4.5:1 (4.40 on `#f4f4f5`).
+- Verified in headless Chrome (CDP, local only) against the production build: OS fallback both ways, saved choice beats OS, toggle flips + persists + survives reload, script precedes `<body>`, canvases measure `#fafafa` / `#000000`, header logo loads via the image optimizer, icon links present; screenshots of hub, report, drawer in both themes reviewed. NOT checked: a real tab-icon in a browser tab, a frame-by-frame no-flash capture.
+- Bug fixed: the drill-down drawer sat 32px low because it was inside the page's `space-y-8` container (sibling margin on a fixed element). It now renders outside that container; measured `top: 0`, full viewport.
+- Logo: `public/logo.png` (user-supplied, 1254x1254, 1.1 MB, no alpha) is the tracked official brand asset; used in the header and as `icon`/`apple` metadata. Follow-up: a ~512px export would load faster than the 1.1 MB original used for the favicon.
+- Docs drift: `DESIGN.md` still documents the dark tokens only; the light tokens live in `globals.css`. PDF letterhead still uses the placeholder crest (this logo is the EdTech Tools mark, not the University seal).
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build checks exit 0; reviewer panel not dispatched (user decision).
+
+Next step: update `DESIGN.md` with the light tokens, then PDF layout review, keyboard shortcuts (roadmap item 6), degree-title mapping.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
