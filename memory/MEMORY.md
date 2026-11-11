@@ -133,6 +133,16 @@ Next step: print a real PDF on paper and review; keyboard shortcuts (roadmap ite
 
 Next step: browser check of the Signatories modal; print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping.
 
+## Session handoff (2026-11-11) - in-browser PDF preview modal (branch `feat/pdf-preview-modal`)
+- Tests: `npm test` 98/98 pass (was 97; new `renderVpaaPdfBlob` test); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static. Grade-engine untouched.
+- `renderVpaaPdfBlob(model, options)` in `src/lib/vpaa-report/pdf.ts` returns an `application/pdf` Blob. `src/components/PdfPreviewModal.tsx`: backdrop `bg-black/80`, header chip, Download PDF (shared `BTN_PRIMARY`, dark hover #2e6fef not blue-500 for AA), iframe `blob#toolbar=0`, spinner until load, Esc/backdrop close, Tab trap, mobile fallback hint. The modal creates the ObjectURL on mount and revokes it on unmount. Action bar: "Preview Report" (Eye) replaces "Export VPAA PDF Report"; Download lives only inside the modal and saves the already-generated blob. Page restores focus to the opener.
+- Verified in headless Chrome on the production build with a real 537-faculty export (732 KB PDF): iframe ~1.3 s, spinner clears, Esc and backdrop close, inside click does not close, focus restored, scroll lock released, blob URL fetchable while open and revoked after close, 390px no overflow, preview shows letterhead, green bars, numbered faculty, Marvin as signatory. NOT checked: clicking Download, Firefox/Safari, real phone (many mobile browsers cannot show PDFs in iframes).
+- Note: the iframe has no `sandbox` attribute (Chrome's PDF viewer does not render in a sandboxed frame); the blob is generated locally, never uploaded. The commit message says "sandboxed viewer" as the user wrote it.
+- Tooling note: a stale `next start` server serves 500 for CSS after a rebuild; stop it by port owner and restart. Wait ~3 s after navigation before setting file inputs (hydration).
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build/typecheck exit 0; reviewer panel not dispatched.
+
+Next step: print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.

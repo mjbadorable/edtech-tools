@@ -445,6 +445,11 @@ function drawFooters(ctx: Ctx) {
   }
 }
 
+/** The finished report as a PDF Blob, for a preview object URL or a file download. */
+export function renderVpaaPdfBlob(m: VpaaModel, options: RenderOptions = {}): Blob {
+  return renderVpaaPdf(m, options).output('blob');
+}
+
 /** Draw the VPAA executive report (A4 portrait). Runs entirely in the browser. */
 export function renderVpaaPdf(m: VpaaModel, options: RenderOptions = {}): jsPDF {
   const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });

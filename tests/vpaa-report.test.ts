@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import type { RawRow } from "../src/lib/grade-engine";
 import { buildVpaaModel, formatTimestamp, reportFileName } from "../src/lib/vpaa-report/model";
-import { renderVpaaPdf, progressColor, SAFE_BOTTOM_MM, SAFE_TOP_MM } from "../src/lib/vpaa-report/pdf";
+import { renderVpaaPdf, renderVpaaPdfBlob, progressColor, SAFE_BOTTOM_MM, SAFE_TOP_MM } from "../src/lib/vpaa-report/pdf";
 import { DEFAULT_SIGNATORIES, normalizeSignatories } from "../src/lib/vpaa-report/signatories";
 
 const base = (o: Partial<RawRow>): RawRow => ({
@@ -292,5 +292,14 @@ describe("progress bar colours", () => {
     expect(has([220, 38, 38])).toBe(true); // Prelim 67%, Mid Term 33%, Final 17% are all below 70
     expect(has([241, 245, 249])).toBe(true);
     expect(has([22, 163, 74])).toBe(false);
+  });
+});
+
+describe("renderVpaaPdfBlob", () => {
+  it("returns a non-empty application/pdf Blob that is a real PDF", async () => {
+    const blob = renderVpaaPdfBlob(buildVpaaModel(rows, NOW));
+    expect(blob.type).toBe("application/pdf");
+    expect(blob.size).toBeGreaterThan(1000);
+    expect(new TextDecoder().decode((await blob.arrayBuffer()).slice(0, 5))).toBe("%PDF-");
   });
 });
