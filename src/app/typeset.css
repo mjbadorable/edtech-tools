@@ -80,7 +80,7 @@
 }
 
 :where(.typeset) :where(a) {
-  color: #f7f8f8;
+  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
   font-weight: 500;
@@ -88,7 +88,7 @@
 }
 
 :where(.typeset) :where(a:hover) {
-  color: #8a8f98;
+  color: var(--ink-2);
 }
 
 :where(.typeset) :where(strong, b) {
@@ -143,10 +143,10 @@
 }
 
 :where(.typeset) :where(blockquote) {
-  border-left: 3px solid rgba(255, 255, 255, 0.25);
+  border-left: 3px solid var(--hair-strong);
   padding-left: 1rem;
   font-style: italic;
-  color: #64748b;
+  color: var(--ink-3);
   margin-top: var(--typeset-flow);
   margin-bottom: var(--typeset-flow);
 }

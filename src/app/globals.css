@@ -4,28 +4,65 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Linear / Vercel software-craft standard (see DESIGN.md): pure black canvas, surface tone ladder,
-   hairline white borders. Colour is reserved for functional status badges and dots. */
+/*
+  Theme tokens (see DESIGN.md). Light is the :root default ("Swiss editorial paper");
+  `.dark` on <html> switches to the Linear/Vercel dark standard. Components use the semantic
+  Tailwind colours (bg-surface, text-ink, border-hair ...) so they never need per-theme classes.
+  Colour beyond these tokens is reserved for functional status badges and dots.
+*/
 :root {
+  color-scheme: light;
+  --canvas: #fafafa;
+  --surface: #ffffff;
+  --surface-hover: #fafafa;
+  --panel: #ffffff; /* tables, drawer */
+  --thead: #fafafa; /* kept at #fafafa so 11px labels stay >= 4.5:1 */
+  --rowhover: rgb(244 244 245 / 0.7); /* zinc-100/70 */
+  --hair: rgba(0, 0, 0, 0.08);
+  --hair-soft: rgba(0, 0, 0, 0.05);
+  --hair-strong: rgba(0, 0, 0, 0.2);
+  --edge-focus: rgba(0, 0, 0, 0.4);
+  --focusring: rgba(0, 0, 0, 0.6);
+  --wash: rgba(0, 0, 0, 0.04);
+  --wash-strong: rgba(0, 0, 0, 0.07);
+  --scrim: rgba(9, 9, 11, 0.4);
+  --ink: #09090b; /* primary */
+  --ink-2: #52525b; /* secondary */
+  --ink-3: #71717a; /* technical labels */
+  --foreground: var(--ink); /* used by typeset.css headings */
+}
+
+.dark {
   color-scheme: dark;
-  --background: #000000; /* OLED canvas */
-  --surface: #0f1011; /* KPI cards, filter pills, inputs */
-  --panel: #08090a; /* tables, drawer */
-  --foreground: #f7f8f8; /* primary text */
-  --body: #8a8f98; /* secondary text */
-  --muted: #7c818c; /* technical labels */
+  --canvas: #000000;
+  --surface: #0f1011;
+  --surface-hover: #131416;
+  --panel: #08090a;
+  --thead: #0c0d0e;
+  --rowhover: #16181a;
+  --hair: rgba(255, 255, 255, 0.08);
+  --hair-soft: rgba(255, 255, 255, 0.04);
+  --hair-strong: rgba(255, 255, 255, 0.2);
+  --edge-focus: rgba(255, 255, 255, 0.3);
+  --focusring: rgba(255, 255, 255, 0.5);
+  --wash: rgba(255, 255, 255, 0.04);
+  --wash-strong: rgba(255, 255, 255, 0.1);
+  --scrim: rgba(0, 0, 0, 0.8);
+  --ink: #f7f8f8;
+  --ink-2: #8a8f98;
+  --ink-3: #7c818c; /* 4.56:1+ on every dark surface (#717682 only reaches 4.19:1 on cards) */
 }
 
 body {
-  color: var(--body);
-  background: var(--background);
+  color: var(--ink-2);
+  background: var(--canvas);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: rgba(255, 255, 255, 0.2);
-  color: var(--foreground);
+  background: var(--wash-strong);
+  color: var(--ink);
 }
 
 /* Reduced motion safety net: remove movement and keep state changes instant. */
