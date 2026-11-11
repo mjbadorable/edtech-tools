@@ -68,6 +68,16 @@ Next step: try the page with a real MasterSoft export, then decide on PDF export
 
 Next step: try the dashboard with a real MasterSoft export, then decide on PDF export.
 
+## Session handoff (2026-11-11) - Linear/Vercel standard (branch `feat/linear-opendesign-ui`)
+- Decision: `DESIGN.md` (Linear/Vercel) is the design standard; Heritage & Gold is retired. Pure `#000` canvas, `#0f1011`/`#08090a` surfaces, `border-white/[0.08]` hairlines, colour only on status badges/dots.
+- Tests: `npm test` 38/38 pass; `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Motion and focus polish (verified by build/typecheck only, not in a browser): global `prefers-reduced-motion` net, `active:scale-[0.98]` press feedback, `scaleX` progress bars, 200ms drawer slide, drawer focus trap + tab arrow keys, focus restored to the opener by the page, sticky College Breakdown header inside a `max-h-[32rem]` scroll box.
+- Contrast: tertiary label token is `#7c818c` (4.56:1 or better on every surface it sits on). The first proposal `#717682` only reaches 4.5:1 on pure black (4.19 on `#0f1011`), so it was not used. The token is hardcoded in TSX as `text-[#7c818c]`, not only in `globals.css`/`DESIGN.md`.
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build checks exit 0; reviewer panel not dispatched (user decision).
+- Open roadmap (`docs/design-references.md`): keyboard shortcuts (item 6), hairline spotlight (item 8), hub hero (item 9, blocked on real values). Still not done: browser walkthrough with a real MasterSoft export; PDF export.
+
+Next step: browser walkthrough with a real MasterSoft export, then item 6 (keyboard shortcuts) or PDF export.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
