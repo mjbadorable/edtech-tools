@@ -6,7 +6,7 @@ import { read, utils } from 'xlsx';
 import {
   AlertTriangle,
   ChevronDown,
-  Download,
+  Eye,
   FileImage,
   PenLine,
   FileSpreadsheet,
@@ -26,6 +26,7 @@ import {
 import { BTN_PRIMARY } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
 import SignatoriesModal from '@/components/SignatoriesModal';
+import PdfPreviewModal from '@/components/PdfPreviewModal';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
 import { getActiveLetterhead } from '@/lib/letterhead';
 import { buildVpaaModel, reportFileName } from '@/lib/vpaa-report/model';
@@ -207,20 +208,24 @@ export default function GradeReportPage() {
   const [busy, setBusy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<{ blob: Blob; fileName: string } | null>(null);
+  const previewOpenerRef = useRef<HTMLElement | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // The PDF library is loaded on demand so it never weighs on the initial page load.
   // Everything is built in the browser from the rows already in memory; nothing is uploaded.
-  const exportPdf = useCallback(async () => {
+  const previewReport = useCallback(async (opener: HTMLElement | null) => {
+    previewOpenerRef.current = opener;
     setExporting(true);
     setExportError(null);
     try {
       await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
-      const { renderVpaaPdf } = await import('@/lib/vpaa-report/pdf');
+      const { renderVpaaPdfBlob } = await import('@/lib/vpaa-report/pdf');
       const model = buildVpaaModel(rows, new Date());
       const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
-      renderVpaaPdf(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() }).save(reportFileName(model.semester));
+      const blob = renderVpaaPdfBlob(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() });
+      setPreview({ blob, fileName: reportFileName(model.semester) });
     } catch {
       setExportError('The PDF could not be generated. Re-upload the file and try again.');
     } finally {
@@ -387,16 +392,16 @@ export default function GradeReportPage() {
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={exportPdf}
+                onClick={(e) => previewReport(e.currentTarget)}
                 disabled={exporting}
                 className={BTN_PRIMARY}
               >
                 {exporting ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
                 ) : (
-                  <Download className="w-3.5 h-3.5" aria-hidden />
+                  <Eye className="w-3.5 h-3.5" aria-hidden />
                 )}
-                {exporting ? 'Generating…' : 'Export VPAA PDF Report'}
+                {exporting ? 'Generating…' : 'Preview Report'}
               </button>
               <button
                 type="button"
@@ -562,6 +567,16 @@ export default function GradeReportPage() {
     </div>
     {/* Outside the space-y container: its sibling margin would push this fixed dialog 32px down. */}
     {drill && <DrillDownDrawer rows={rows} initial={drill} onClose={closeDrill} />}
+    {preview && (
+      <PdfPreviewModal
+        blob={preview.blob}
+        fileName={preview.fileName}
+        onClose={() => {
+          setPreview(null);
+          requestAnimationFrame(() => previewOpenerRef.current?.focus());
+        }}
+      />
+    )}
     {showSignatories && (
       <SignatoriesModal
         onClose={() => {
