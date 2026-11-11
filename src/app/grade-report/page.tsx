@@ -6,6 +6,7 @@ import { read, utils } from 'xlsx';
 import {
   AlertTriangle,
   ChevronDown,
+  Download,
   FileSpreadsheet,
   Loader2,
   UploadCloud,
@@ -20,6 +21,7 @@ import {
   type RawRow,
   type Report,
 } from '@/lib/grade-engine';
+import { buildVpaaModel, reportFileName } from '@/lib/vpaa-report/model';
 import DrillDownDrawer, { type DrillFilter } from './DrillDownDrawer';
 import { STATUS_STYLE, STATUSES } from './status-style';
 
@@ -192,8 +194,27 @@ export default function GradeReportPage() {
   const [fileName, setFileName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  // The PDF library is loaded on demand so it never weighs on the initial page load.
+  // Everything is built in the browser from the rows already in memory; nothing is uploaded.
+  const exportPdf = useCallback(async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
+      const { renderVpaaPdf } = await import('@/lib/vpaa-report/pdf');
+      const model = buildVpaaModel(rows, new Date());
+      renderVpaaPdf(model).save(reportFileName(model.semester));
+    } catch {
+      setExportError('The PDF could not be generated. Re-upload the file and try again.');
+    } finally {
+      setExporting(false);
+    }
+  }, [rows]);
 
   const openDrill = useCallback((filter: DrillFilter, opener: HTMLElement | null) => {
     openerRef.current = opener;
@@ -252,6 +273,7 @@ export default function GradeReportPage() {
     setReport(null);
     setRows([]);
     setDrill(null);
+    setExportError(null);
     setParseErrors([]);
     setFileName(null);
     setError(null);
@@ -344,15 +366,39 @@ export default function GradeReportPage() {
               <FileSpreadsheet className="w-4 h-4 shrink-0 text-[#7c818c]" aria-hidden />
               <span className="truncate font-mono">{fileName}</span>
             </span>
-            <button
-              type="button"
-              onClick={reset}
-              className={`inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-transparent px-3 py-1.5 font-medium text-[#f7f8f8] transition duration-100 hover:bg-white/[0.04] active:scale-[0.98] ${RING}`}
-            >
-              <X className="w-3.5 h-3.5" aria-hidden />
-              Upload another
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={exportPdf}
+                disabled={exporting}
+                className={`inline-flex items-center gap-2 rounded-md border border-white/20 bg-white px-4 py-2 font-medium text-black transition duration-100 hover:bg-zinc-200 active:scale-[0.98] disabled:opacity-60 focus-visible:outline-offset-2 ${RING}`}
+              >
+                {exporting ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin motion-reduce:animate-none" aria-hidden />
+                ) : (
+                  <Download className="w-3.5 h-3.5" aria-hidden />
+                )}
+                {exporting ? 'Generating…' : 'Export VPAA PDF Report'}
+              </button>
+              <button
+                type="button"
+                onClick={reset}
+                className={`inline-flex items-center gap-1 rounded-md border border-white/[0.08] bg-transparent px-3 py-2 font-medium text-[#f7f8f8] transition duration-100 hover:bg-white/[0.04] active:scale-[0.98] ${RING}`}
+              >
+                <X className="w-3.5 h-3.5" aria-hidden />
+                Upload another
+              </button>
+            </div>
           </div>
+          {exportError && (
+            <p
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-white/[0.08] bg-[#0f1011] px-3 py-2 text-xs text-[#f7f8f8]"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden />
+              {exportError}
+            </p>
+          )}
 
           <Warnings report={report} parseErrors={parseErrors} />
 

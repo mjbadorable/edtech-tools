@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Search, X } from 'lucide-react';
-import { listFaculty, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
+import { listFaculty, listPrograms, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
 import { STATUS_STYLE, STATUSES } from './status-style';
 
 export type DrillFilter = { status: FacultyStatus | 'ALL'; college: string | null };
@@ -34,6 +34,7 @@ export default function DrillDownDrawer({
 }) {
   const [status, setStatus] = useState<FacultyStatus | 'ALL'>(initial.status);
   const [query, setQuery] = useState('');
+  const [program, setProgram] = useState(''); // '' = all programs
   const [entered, setEntered] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -90,7 +91,11 @@ export default function DrillDownDrawer({
   };
 
   // Derived in memory from the already-parsed rows; the workbook is never re-read.
-  const scoped = useMemo(() => listFaculty(rows, college ?? undefined), [rows, college]);
+  const programs = useMemo(() => listPrograms(rows, college ?? undefined), [rows, college]);
+  const scoped = useMemo(
+    () => listFaculty(rows, college ?? undefined, program || undefined),
+    [rows, college, program],
+  );
 
   const searched = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -116,7 +121,9 @@ export default function DrillDownDrawer({
   }, [searched]);
 
   const visible = status === 'ALL' ? searched : searched.filter((f) => f.status === status);
-  const title = `${status === 'ALL' ? 'All' : STATUS_STYLE[status].label} Faculty — ${college ?? 'All Colleges'}`;
+  const title = `${status === 'ALL' ? 'All' : STATUS_STYLE[status].label} Faculty — ${college ?? 'All Colleges'}${
+    program ? ` · ${program}` : ''
+  }`;
   const tabs: { key: FacultyStatus | 'ALL'; label: string }[] = [
     { key: 'ALL', label: 'All' },
     ...STATUSES.map((s) => ({ key: s, label: STATUS_STYLE[s].label })),
@@ -193,6 +200,22 @@ export default function DrillDownDrawer({
                 </button>
               ))}
             </div>
+            <div className="flex flex-col gap-2 sm:flex-row">
+            <label className="block sm:w-44">
+              <span className="sr-only">Filter by academic program</span>
+              <select
+                value={program}
+                onChange={(e) => setProgram(e.target.value)}
+                className="w-full rounded border border-white/[0.08] bg-[#0f1011] px-3 py-2 text-sm text-[#f7f8f8] focus:border-white/30 focus:outline-none"
+              >
+                <option value="">All programs ({programs.length})</option>
+                {programs.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </label>
             <label className="relative block sm:w-64">
               <span className="sr-only">Search by faculty, subject or section</span>
               <Search
@@ -207,6 +230,7 @@ export default function DrillDownDrawer({
                 className="w-full rounded border border-white/[0.08] bg-[#0f1011] py-2 pl-8 pr-3 text-sm text-[#f7f8f8] placeholder-[#7c818c] focus:border-white/30 focus:outline-none"
               />
             </label>
+            </div>
           </div>
         </div>
 
