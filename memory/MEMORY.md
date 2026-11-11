@@ -50,6 +50,15 @@ Next steps:
 
 Next step: build the Grade Report web upload and summary dashboard UI.
 
+## Session handoff (2026-11-11) - grade-report UI (branch `feat/grade-report-ui`)
+- Tests: `npm test` 33/33 pass; `npm run typecheck` and `npm run build` exit 0; `/grade-report` is prerendered static.
+- UI: `src/app/grade-report/page.tsx` (client component): drag-and-drop `.xlsx`/`.xls` upload, SheetJS parse in memory (first sheet only - confirmed MasterSoft spec), KPI cards, period progress bars, college table, collapsible warnings banner.
+- Engine additions: `periods` progress on each summary (percentages count only classes that have that period - confirmed), `warnings[].rows`, `parseRows` (verified by a SheetJS write/read round-trip test).
+- Gates: scanloop CLEAN (gitleaks only required); greploop test/build checks run with exit 0 via a bundles file; reviewer panel NOT dispatched (user decision, covered by tests/typecheck/build/scanloop).
+- Not yet done: no browser walkthrough with a real MasterSoft export; PDF export (the hub describes "executive PDF reports") is not built.
+
+Next step: try the page with a real MasterSoft export, then decide on PDF export.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
