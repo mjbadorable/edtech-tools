@@ -1,6 +1,6 @@
 # edtech-tools - baseline invariants
 
-Summary of the rules and behaviours that must hold. Source: `.claude-config/CLAUDE.MD`
+Summary of the rules and behaviours that must hold. Source: `../.claude-config/CLAUDE.md`
 (BrewedOps protocol), `src/auth.ts` and `tests/auth.test.ts`.
 
 ## Process invariants (BrewedOps protocol)
@@ -38,6 +38,17 @@ Next steps:
 1. Confirm or correct the assumed registration spec in `tests/auth.test.ts`.
 2. Create a remote, add CI (`ship` skill `assets/ci.yml`), and add a `## Deploy` section to a project AGENTS.md before any deploy.
 3. On the next feature branch: scanloop, then greploop, then re-run the ship preflight.
+
+## Session handoff (2026-11-11) - grade-engine (branch `feat/grade-encoding-engine`)
+- Tests: `npm test` = 27/27 pass (14 auth + 13 grade engine); `npm run typecheck` exit 0. Run from an uppercase-drive path (`C:/...`); a lowercase `c:` cwd makes vitest 5.1 load twice and fail at `describe`.
+- Engine: `src/lib/grade-engine/index.ts` (Zod `rawRowSchema`, `buildClasses`, `classifyFaculty`, `computeReport`).
+- Verified: data-driven single-exam rule (a class with no Prelim/Mid Term rows is Final-only and complete once Final is Submitted; no keyword rules, confirmed by user).
+- Verified: university vs. college faculty dedup (cross-college teacher counted once at university level; university status uses all their classes).
+- "TO BE ANNOUNCED" rows are excluded and flagged as `PLACEHOLDER_TEACHER` warnings.
+- `package.json` now declares `vitest ^5.1.0` (matches lockfile install).
+- scanloop: gitleaks is the only required scanner for this project (`.scanloop/config.json`; semgrep not required, user decision).
+
+Next step: build the Grade Report web upload and summary dashboard UI.
 
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.

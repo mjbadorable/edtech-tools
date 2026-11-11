@@ -1,9 +1,14 @@
 node_modules/
 dist/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+references/
 .claude-config/
 .greploop/*
 !.greploop/config.json
 !.greploop/rules.md
 .scanloop/*
+!.scanloop/config.json
 .idea/
 agentic-framework-kit/
