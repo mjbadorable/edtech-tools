@@ -8,9 +8,9 @@ import { STATUS_STYLE, STATUSES } from './status-style';
 export type DrillFilter = { status: FacultyStatus | 'ALL'; college: string | null };
 
 const PERIOD_STYLE: Record<PeriodState, { label: string; cls: string }> = {
-  SUBMITTED: { label: 'Submitted', cls: 'text-emerald-700 bg-emerald-50 dark:text-emerald-300 dark:bg-emerald-950/50' },
-  PENDING: { label: 'Pending', cls: 'text-amber-700 bg-amber-50 dark:text-amber-300 dark:bg-amber-950/50' },
-  'N/A': { label: 'N/A', cls: 'text-slate-500 bg-slate-100 dark:text-slate-400 dark:bg-slate-800' },
+  SUBMITTED: { label: 'Submitted', cls: 'bg-emerald-950/60 text-emerald-400 border border-emerald-800/50' },
+  PENDING: { label: 'Pending', cls: 'bg-amber-950/60 text-amber-400 border border-amber-800/50' },
+  'N/A': { label: 'N/A', cls: 'bg-slate-900 text-slate-400 border border-slate-800' },
 };
 
 function PeriodPill({ state }: { state: PeriodState }) {
@@ -81,20 +81,20 @@ export default function DrillDownDrawer({
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="drill-title">
-      <div className="absolute inset-0 bg-slate-900/50 backdrop-blur-[1px]" onClick={onClose} aria-hidden />
-      <div className="relative flex h-full w-full max-w-5xl flex-col border-l border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shadow-2xl">
-        <div className="space-y-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+      <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-sm" onClick={onClose} aria-hidden />
+      <div className="relative flex h-full w-full max-w-5xl flex-col border-l border-slate-800 bg-[#0c1322] shadow-2xl">
+        <div className="space-y-3 border-b border-slate-800 px-5 py-4">
           <div className="flex items-start justify-between gap-4">
-            <h3 id="drill-title" className="text-base font-semibold tracking-tight">
+            <h3 id="drill-title" className="text-base font-semibold tracking-tight text-slate-50">
               {title}{' '}
-              <span className="font-normal text-slate-500 dark:text-slate-400">({visible.length} Faculty)</span>
+              <span className="font-mono text-sm font-normal tabular-nums text-slate-500">({visible.length} Faculty)</span>
             </h3>
             <button
               ref={closeRef}
               type="button"
               onClick={onClose}
               aria-label="Close (Esc)"
-              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-500"
+              className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-800/60 hover:text-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500"
             >
               <X className="w-4 h-4" aria-hidden />
             </button>
@@ -108,20 +108,20 @@ export default function DrillDownDrawer({
                   role="tab"
                   aria-selected={status === t.key}
                   onClick={() => setStatus(t.key)}
-                  className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-500 ${
                     status === t.key
-                      ? 'border-indigo-500 bg-indigo-600 text-white'
-                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-indigo-500/50'
+                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-400'
+                      : 'border-slate-800 text-slate-400 hover:border-slate-700 hover:text-slate-200'
                   }`}
                 >
-                  {t.label} <span className="tabular-nums opacity-80">{counts[t.key]}</span>
+                  {t.label} <span className="font-mono tabular-nums opacity-80">{counts[t.key]}</span>
                 </button>
               ))}
             </div>
             <label className="relative block sm:w-64">
               <span className="sr-only">Search by faculty, subject or section</span>
               <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+                className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500"
                 aria-hidden
               />
               <input
@@ -129,7 +129,7 @@ export default function DrillDownDrawer({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Faculty, subject or section"
-                className="w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 py-1.5 pl-8 pr-3 text-xs placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500"
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 py-1.5 pl-8 pr-3 text-xs text-slate-200 placeholder:text-slate-500 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500"
               />
             </label>
           </div>
@@ -137,20 +137,18 @@ export default function DrillDownDrawer({
 
         <div className="typeset typeset-compact flex-1 overflow-auto">
           {visible.length === 0 ? (
-            <p className="px-5 py-12 text-center text-sm text-slate-500 dark:text-slate-400">
-              No faculty match this view.
-            </p>
+            <p className="px-5 py-12 text-center text-sm text-slate-500">No faculty match this view.</p>
           ) : (
             <table className="w-full min-w-[56rem] text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-slate-50 dark:bg-slate-900 text-[11px] uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                <tr>
-                  <th scope="col" className="px-5 py-2">Faculty Name</th>
-                  <th scope="col" className="px-3 py-2">College</th>
-                  <th scope="col" className="px-3 py-2">Subject &amp; Section</th>
-                  <th scope="col" className="px-3 py-2">Prelim</th>
-                  <th scope="col" className="px-3 py-2">Mid Term</th>
-                  <th scope="col" className="px-3 py-2">Final</th>
-                  <th scope="col" className="px-5 py-2">Overall</th>
+              <thead className="sticky top-0 z-10 bg-[#0c1322] text-[11px] font-mono uppercase tracking-wider text-slate-500">
+                <tr className="border-b border-slate-800">
+                  <th scope="col" className="px-4 py-3 font-medium">Faculty Name</th>
+                  <th scope="col" className="px-4 py-3 font-medium">College</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Subject &amp; Section</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Prelim</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Mid Term</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Final</th>
+                  <th scope="col" className="px-4 py-3 font-medium">Overall</th>
                 </tr>
               </thead>
               <tbody>
@@ -158,25 +156,25 @@ export default function DrillDownDrawer({
                   f.classes.map((c, i) => (
                     <tr
                       key={`${f.teacher}|${c.college}|${c.subject}|${c.section}`}
-                      className={i === 0 ? 'border-t border-slate-200 dark:border-slate-800' : ''}
+                      className="border-b border-slate-800/60 transition-colors hover:bg-slate-800/40"
                     >
-                      <th scope="row" className="px-5 py-1.5 align-top font-medium">
+                      <th scope="row" className="px-4 py-3.5 align-top font-semibold text-slate-50">
                         {i === 0 ? f.teacher : <span className="sr-only">{f.teacher}</span>}
                       </th>
-                      <td className="px-3 py-1.5 align-top text-slate-600 dark:text-slate-300">{c.college}</td>
-                      <td className="px-3 py-1.5 align-top">
-                        {c.subject} <span className="text-slate-500 dark:text-slate-400">· {c.section}</span>
+                      <td className="px-4 py-3.5 align-top text-slate-300">{c.college}</td>
+                      <td className="px-4 py-3.5 align-top text-slate-200">
+                        {c.subject} <span className="font-mono text-slate-500">· {c.section}</span>
                       </td>
-                      <td className="px-3 py-1.5 align-top">
+                      <td className="px-4 py-3.5 align-top">
                         <PeriodPill state={c.prelim} />
                       </td>
-                      <td className="px-3 py-1.5 align-top">
+                      <td className="px-4 py-3.5 align-top">
                         <PeriodPill state={c.midTerm} />
                       </td>
-                      <td className="px-3 py-1.5 align-top">
+                      <td className="px-4 py-3.5 align-top">
                         <PeriodPill state={c.final} />
                       </td>
-                      <td className="px-5 py-1.5 align-top">
+                      <td className="px-4 py-3.5 align-top">
                         {i === 0 && (
                           <span
                             className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${STATUS_STYLE[f.status].badge}`}
