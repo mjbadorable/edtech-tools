@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { read, utils } from 'xlsx';
 import {
   AlertTriangle,
@@ -23,9 +23,15 @@ import {
   type PeriodProgress,
   type RawRow,
   type Report,
+  type Warning,
 } from '@/lib/grade-engine';
+import {
+  collegeAlignmentWarnings,
+  rewriteRowsByOwningCollege,
+  type Grouping,
+} from '@/lib/grade-engine/program-colleges';
 import { formatProgramLabel } from '@/lib/grade-engine/degree-titles';
-import { BTN_GHOST, BTN_PRIMARY } from '@/components/buttonStyles';
+import { BTN_GHOST, BTN_PRIMARY, PILL_ACTIVE } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
 import SignatoriesModal from '@/components/SignatoriesModal';
 import PdfPreviewModal from '@/components/PdfPreviewModal';
@@ -129,9 +135,9 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
   );
 }
 
-function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseError[] }) {
-  if (report.warnings.length === 0 && parseErrors.length === 0) return null;
-  const count = report.warnings.length + (parseErrors.length ? 1 : 0);
+function Warnings({ warnings, parseErrors }: { warnings: Warning[]; parseErrors: ParseError[] }) {
+  if (warnings.length === 0 && parseErrors.length === 0) return null;
+  const count = warnings.length + (parseErrors.length ? 1 : 0);
   return (
     <details className="group rounded-xl border border-hair bg-surface text-sm">
       <summary
@@ -147,35 +153,45 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
         />
       </summary>
       <div className="space-y-4 border-t border-hair px-4 py-3 text-xs text-ink-2">
-        {report.warnings.map((w) => (
+        {warnings.map((w) => {
+          const hasOwner = w.rows.some((r) => r.owner);
+          const hasExam = w.rows.some((r) => r.exam);
+          const hasTeacher = w.rows.some((r) => r.teacher);
+          const unit = w.code === 'PLACEHOLDER_TEACHER' ? 'row' : 'class';
+          return (
           <div key={w.code}>
             <p className="font-medium text-ink">
-              {w.message} (<span className="font-mono tabular-nums">{w.rowCount}</span> {w.rowCount === 1 ? 'row' : 'rows'})
+              {w.message} (<span className="font-mono tabular-nums">{w.rowCount}</span> {w.rowCount === 1 ? unit : unit === 'row' ? 'rows' : 'classes'})
             </p>
             <div className="mt-2 max-h-56 overflow-auto rounded-md border border-hair bg-panel">
               <table className="w-full border-separate border-spacing-0 text-left">
                 <thead className="sticky top-0 bg-thead text-[11px] font-mono uppercase tracking-wider text-ink-3">
                   <tr className="[&>*]:border-b [&>*]:border-hair">
-                    <th className="px-3 py-2 font-medium">College</th>
+                    <th className="px-3 py-2 font-medium">{hasOwner ? 'MasterSoft college' : 'College'}</th>
+                    {hasOwner && <th className="px-3 py-2 font-medium">Owning college</th>}
                     <th className="px-3 py-2 font-medium">Section</th>
                     <th className="px-3 py-2 font-medium">Subject</th>
-                    <th className="px-3 py-2 font-medium">Exam</th>
+                    {hasTeacher && <th className="px-3 py-2 font-medium">Instructor</th>}
+                    {hasExam && <th className="px-3 py-2 font-medium">Exam</th>}
                   </tr>
                 </thead>
                 <tbody>
                   {w.rows.map((r, i) => (
                     <tr key={i} className="[&>*]:border-b [&>*]:border-hair-soft">
                       <td className="px-3 py-2">{r.college}</td>
+                      {hasOwner && <td className="px-3 py-2">{r.owner}</td>}
                       <td className="px-3 py-2 font-mono">{r.section}</td>
                       <td className="px-3 py-2">{r.subject}</td>
-                      <td className="px-3 py-2">{r.exam}</td>
+                      {hasTeacher && <td className="px-3 py-2">{r.teacher}</td>}
+                      {hasExam && <td className="px-3 py-2">{r.exam}</td>}
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
-        ))}
+          );
+        })}
         {parseErrors.length > 0 && (
           <div>
             <p className="font-medium text-ink">
@@ -198,8 +214,20 @@ function Warnings({ report, parseErrors }: { report: Report; parseErrors: ParseE
 }
 
 export default function GradeReportPage() {
-  const [report, setReport] = useState<Report | null>(null);
   const [rows, setRows] = useState<RawRow[]>([]);
+  // "faculty" keeps MasterSoft's College Name (who to chase); "section" counts faculty under the college that
+  // owns each section's program (who teaches that college's students). The choice is remembered per browser.
+  const [grouping, setGrouping] = useState<Grouping>('faculty');
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem('grade-report-grouping') === 'section') setGrouping('section');
+    } catch {
+      /* storage blocked: stay on the default */
+    }
+  }, []);
+  const viewRows = useMemo(() => (grouping === 'section' ? rewriteRowsByOwningCollege(rows) : rows), [rows, grouping]);
+  const report: Report | null = useMemo(() => (rows.length ? computeReport(viewRows) : null), [rows.length, viewRows]);
+  const alignmentWarnings = useMemo(() => collegeAlignmentWarnings(rows, grouping), [rows, grouping]);
   const [drill, setDrill] = useState<DrillFilter | null>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const [showLetterhead, setShowLetterhead] = useState(false);
@@ -223,20 +251,24 @@ export default function GradeReportPage() {
   const buildPdfBlob = useCallback(async (college?: string | null, program?: string | null) => {
     await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
     const { renderVpaaPdfBlob } = await import('@/lib/vpaa-report/pdf');
-    const model = buildVpaaModel(rows, new Date(), college ?? undefined, program ?? undefined);
+    const model = buildVpaaModel(viewRows, new Date(), college ?? undefined, program ?? undefined, grouping);
     const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
     const blob = renderVpaaPdfBlob(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() });
     return {
       blob,
-      fileName: reportFileName(model.semester, model.college, model.program),
+      fileName: reportFileName(model.semester, model.college, model.program, model.grouping),
       title:
-        model.college || model.program
-          ? `Report Preview — ${[model.college, model.program ? formatProgramLabel(model.program) : undefined]
+        model.college || model.program || model.grouping === 'section'
+          ? `Report Preview — ${[
+              model.college,
+              model.program ? formatProgramLabel(model.program) : undefined,
+              model.grouping === 'section' ? 'By teaching section' : undefined,
+            ]
               .filter(Boolean)
               .join(' · ')}`
           : undefined,
     };
-  }, [rows]);
+  }, [viewRows, grouping]);
 
   const previewReport = useCallback(async (opener: HTMLElement | null, college?: string | null, program?: string | null) => {
     previewOpenerRef.current = opener;
@@ -325,11 +357,10 @@ export default function GradeReportPage() {
           );
         }
         setRows(parsed);
-        setReport(computeReport(parsed));
         setParseErrors(errors);
         setFileName(file.name);
       } catch (e) {
-        setReport(null);
+        setRows([]);
         setError(e instanceof Error ? e.message : 'The file could not be parsed.');
       } finally {
         setBusy(false);
@@ -339,7 +370,6 @@ export default function GradeReportPage() {
   }, []);
 
   const reset = () => {
-    setReport(null);
     setRows([]);
     setDrill(null);
     setExportError(null);
@@ -347,6 +377,17 @@ export default function GradeReportPage() {
     setFileName(null);
     setError(null);
     if (inputRef.current) inputRef.current.value = '';
+  };
+
+  const changeGrouping = (g: Grouping) => {
+    if (g === grouping) return;
+    setGrouping(g);
+    setDrill(null); // college names change, so an open drill-down would point at the wrong list
+    try {
+      window.localStorage.setItem('grade-report-grouping', g);
+    } catch {
+      /* storage blocked: the choice just is not remembered */
+    }
   };
 
   const u = report?.university;
@@ -501,7 +542,36 @@ export default function GradeReportPage() {
             </p>
           )}
 
-          <Warnings report={report} parseErrors={parseErrors} />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hair bg-surface p-3 text-xs text-ink-2">
+            <div className="min-w-0 max-w-xl space-y-0.5">
+              <p className="font-medium text-ink">Group colleges by</p>
+              <p>
+                {grouping === 'faculty'
+                  ? "Faculty are listed under the college MasterSoft tags them to. Use this to follow up with deans."
+                  : "Faculty are counted under the college that owns the sections they teach. Special Class and unmapped codes keep their MasterSoft college."}
+              </p>
+            </div>
+            <div role="group" aria-label="Group colleges by" className="inline-flex rounded-lg border border-hair bg-panel p-0.5">
+              {([
+                ['faculty', 'MasterSoft faculty college'],
+                ['section', 'Teaching section college'],
+              ] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={grouping === key}
+                  onClick={() => changeGrouping(key)}
+                  className={`rounded-md border px-3 py-1.5 font-medium transition duration-100 ${RING} ${
+                    grouping === key ? PILL_ACTIVE : 'border-transparent text-ink-2 hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <Warnings warnings={[...report.warnings, ...alignmentWarnings]} parseErrors={parseErrors} />
 
           <section aria-label="Summary" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard
@@ -631,7 +701,7 @@ export default function GradeReportPage() {
     {/* Outside the space-y container: its sibling margin would push this fixed dialog 32px down. */}
     {drill && (
       <DrillDownDrawer
-        rows={rows}
+        rows={viewRows}
         initial={drill}
         onClose={closeDrill}
         onPreviewReport={(college, program, opener) => previewReport(opener, college, program)}

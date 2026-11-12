@@ -17,6 +17,7 @@ export function buildCollegeSummaryText(m: VpaaModel): string {
   const lines = [
     `Grade Encoding Status - ${scope}`,
     `${m.semester ? m.semester + ', as' : 'As'} of ${m.generatedAt}`,
+    ...(m.grouping === 'section' ? ['Grouping: by teaching section college (faculty are counted under the college whose sections they teach)'] : []),
     '',
     `Pending faculty: ${pending} of ${k.headcount}`,
     `Fully encoded: ${k.fully}; partially encoded: ${k.partial}; not yet encoded: ${k.notYet}`,

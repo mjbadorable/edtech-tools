@@ -186,6 +186,23 @@ Next steps:
 - Tool 03, NEO LMS Account Migration: next tool after Grade Encoding Report.
 - Print a real PDF on paper and review.
 
+## Session handoff (2026-11-12) - college alignment audit and grouping toggle (branch `feat/college-alignment-toggle`)
+- Tests: `npm test` 139/139 pass (was 121; 18 new in `tests/program-colleges.test.ts`); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Problem: MasterSoft's `College Name` often differs from the college that owns the section's program (GE and service courses, misconfigured tags). The engine always used `College Name` and never compared it with the program.
+- Real-export audit (`Grade Encoding Status Report (2).xlsx`, 9,733 rows): 3,283 classes, 554 unique faculty, 6 tagged colleges (College of Law absent). 3,156 classes match (96.1%), 109 mismatch (3.3%), 18 unmapped (17 Special Class plus 1 PhD in Education - Curriculum Development, now mapped to CLASE). No SHS codes (ABM, HUMSS, STEM) appeared, so they are not in the lookup. 150 of 554 faculty teach sections of 2+ colleges.
+- `src/lib/grade-engine/program-colleges.ts`: `resolveOwningCollege` (case-insensitive, degree-titles aliases), `rewriteRowsByOwningCollege` (changes only mapped, mismatched rows; keeps every row and field; input not mutated), `collegeAlignmentWarnings(rows, grouping)` (one entry per class), `Grouping` type. Special Class, unknown codes and SHS return undefined and keep their MasterSoft college; never guess.
+- Warnings: `COLLEGE_PROGRAM_MISMATCH` (shows MasterSoft college, owning college, section, subject, instructor) and `UNMAPPED_PROGRAM`, merged into the existing Warnings panel. `FlaggedRow` now has optional `exam`, `owner`, `teacher`.
+- Toggle (`src/app/grade-report/page.tsx`): "Group colleges by" = MasterSoft faculty college (default, the "who do I chase" view) or Teaching section college ("who teaches my college's students"). Persisted in localStorage key `grade-report-grouping`. The report is now derived (`useMemo`) from the raw rows; section mode feeds rewritten rows to the report, drawer, Copy summary and PDF. Changing the mode closes an open drawer. University totals never change; college rows can sum differently.
+- Section-mode output: `buildVpaaModel(rows, now, college, program, grouping)` adds `grouping`; PDF subtitle "Colleges grouped by teaching section (the college that owns each program)"; modal title ends "By teaching section"; file name gets `by-section`; summary text adds a grouping line. Faculty mode output is unchanged.
+- Verified on the real file in headless Chrome (production build): faculty mode college rows sum 893 (142/27/182/202/173/167); section mode 847 (126/16/178/200/165/162); university 554 in both; warnings 6 placeholder rows, 109 mismatched classes, 17 unmapped; Business drawer 126; section preview title, file name and PDF subtitle; mode persisted across reload and restored on switching back; 390px toggle has no overflow; zero JS errors; localhost-only requests.
+- Not checked: dark and light warning tables on narrow screens, real PDF printed on paper, Firefox and Safari, a real phone. greploop and the reviewer panel were not run. A partial `downloads.htm.crdownload` appeared in the headless-Chrome downloads folder during testing; the app's PDF download itself was correct, and it was not investigated (suspected test-harness artifact).
+- Gates: gitleaks CLEAN on staged changes before commit; scanloop result recorded in the merge step.
+
+Next steps:
+- Tool 03, NEO LMS Account Migration (shown as Planned on the hub).
+- Check the Warnings tables (dark and light) on narrow screens; print a real PDF on paper and review it.
+- Add the SHS track codes (ABM, HUMSS, STEM -> Senior High School Main Campus) to the lookup only if they appear in a real export.
+
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.

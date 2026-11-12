@@ -160,6 +160,11 @@ function drawTitle(ctx: Ctx, y: number): number {
     doc.text(`Reporting Period: ${m.semester}`, PAGE_W / 2, nextY, { align: 'center' });
     nextY += 5.5;
   }
+  if (m.grouping === 'section') {
+    doc.setFont('helvetica', 'italic').setFontSize(7.5).setTextColor(...MUTED);
+    doc.text('Colleges grouped by teaching section (the college that owns each program)', PAGE_W / 2, nextY, { align: 'center' });
+    nextY += 5;
+  }
   return Math.max(y + 19, nextY + 0.5);
 }
 
