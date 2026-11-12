@@ -44,11 +44,16 @@ export interface FlaggedRow {
   college: string;
   section: string;
   subject: string;
-  exam: string;
+  /** Placeholder-instructor rows are per exam; alignment flags are per class and leave this out. */
+  exam?: string;
+  /** Alignment flags: the college that owns the section's program. */
+  owner?: string;
+  /** Alignment flags: the instructor of the flagged class. */
+  teacher?: string;
 }
 
 export interface Warning {
-  code: "PLACEHOLDER_TEACHER";
+  code: "PLACEHOLDER_TEACHER" | "COLLEGE_PROGRAM_MISMATCH" | "UNMAPPED_PROGRAM";
   message: string;
   rowCount: number;
   rows: FlaggedRow[];

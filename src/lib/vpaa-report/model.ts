@@ -10,6 +10,7 @@ import {
   type ProgramSummary,
   type RawRow,
 } from '../grade-engine';
+import type { Grouping } from '../grade-engine/program-colleges';
 
 export interface PeriodStat {
   submitted: number;
@@ -41,6 +42,8 @@ export interface VpaaModel {
   college?: string;
   /** Set when the report is limited to one academic program. */
   program?: string;
+  /** `section` when colleges were grouped by the college that owns each section's program. */
+  grouping: Grouping;
   semester: string;
   generatedAt: string;
   kpis: { headcount: number; fully: number; partial: number; notYet: number };
@@ -70,15 +73,26 @@ export function formatTimestamp(d: Date): string {
   return `${date}, ${time}`;
 }
 
-export function reportFileName(semester: string, college?: string, program?: string): string {
-  const parts = [college ? slugify(college) : '', program ? slugify(program) : '', slugify(semester)].filter(Boolean);
+export function reportFileName(semester: string, college?: string, program?: string, grouping: Grouping = 'faculty'): string {
+  const parts = [
+    college ? slugify(college) : '',
+    program ? slugify(program) : '',
+    grouping === 'section' ? 'by-section' : '',
+    slugify(semester),
+  ].filter(Boolean);
   return parts.length
     ? `grade-encoding-status-report-${parts.join('-')}.pdf`
     : 'grade-encoding-status-report.pdf';
 }
 
 /** Pure data for the VPAA report; the renderer only draws it. Optionally scoped to one college and program. */
-export function buildVpaaModel(rows: RawRow[], now: Date, college?: string, program?: string): VpaaModel {
+export function buildVpaaModel(
+  rows: RawRow[],
+  now: Date,
+  college?: string,
+  program?: string,
+  grouping: Grouping = 'faculty',
+): VpaaModel {
   const wantedCollege = college ? squash(college) : undefined;
   const wantedProgram = program ? squash(program) : undefined;
   const inCollege = wantedCollege ? rows.filter((r) => squash(r['College Name']) === wantedCollege) : rows;
@@ -118,6 +132,7 @@ export function buildVpaaModel(rows: RawRow[], now: Date, college?: string, prog
   return {
     college: wantedCollege ? (colleges[0]?.college ?? wantedCollege) : undefined,
     program: wantedProgram,
+    grouping,
     semester: formatSemester(scopedRows) || formatSemester(rows),
     generatedAt: formatTimestamp(now),
     kpis: {
