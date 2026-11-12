@@ -11,6 +11,7 @@ import {
   computeProgramSummary,
   listPrograms,
   formatSemester,
+  filterRowsByProgram,
   listOutstanding,
   type RawRow,
 } from "../src/lib/grade-engine";
@@ -315,6 +316,11 @@ describe("formatSemester", () => {
   it("formats a MasterSoft session as 'Nth Sem, AY YYYY-YYYY'", () => {
     expect(formatSemester(withSession("2nd Sem, 2025-2026"))).toBe("2nd Sem, AY 2025-2026");
   });
+  it("does not duplicate AY when the session already includes it", () => {
+    expect(formatSemester(withSession("1st Sem, AY 2026-2027"))).toBe("1st Sem, AY 2026-2027");
+    expect(formatSemester(withSession("2nd Sem, A.Y. 2025-2026"))).toBe("2nd Sem, AY 2025-2026");
+    expect(formatSemester(withSession("2nd Sem, 2025-2026"))).toBe("2nd Sem, AY 2025-2026");
+  });
   it("joins several distinct sessions and passes unknown formats through", () => {
     expect(formatSemester([...withSession("1st Sem, 2026-2027"), ...withSession("Summer 2026")])).toBe(
       "1st Sem, AY 2026-2027 / Summer 2026",
@@ -365,5 +371,21 @@ describe("program name case variants", () => {
   it("keeps genuinely different programs apart", () => {
     const two = [...rows, ...ug([true, true, true], { "Teacher Name": "D", "Section Name": "BS Che 1-A" }), ...ug([true, true, true], { "Teacher Name": "E", "Section Name": "BS Chem 1-A" })];
     expect(listPrograms(two)).toEqual(["BS Che", "BS Chem", "PHAR"]);
+  });
+});
+
+describe("filterRowsByProgram", () => {
+  const mixed = [
+    ...ug([true, true, true], { "Teacher Name": "A", "Section Name": "BS CpE 1-A" }),
+    ...ug([false, false, false], { "Teacher Name": "B", "Section Name": "BS IT 1-A" }),
+  ];
+  it("keeps only the rows whose class belongs to the program", () => {
+    const kept = filterRowsByProgram(mixed, "BS IT");
+    expect(kept.length).toBeGreaterThan(0);
+    expect(kept.every((r) => r["Section Name"] === "BS IT 1-A")).toBe(true);
+  });
+  it("can be limited to one college and returns nothing for an unknown program", () => {
+    expect(filterRowsByProgram(mixed, "BS IT", "Some Other College")).toEqual([]);
+    expect(filterRowsByProgram(mixed, "NOPE")).toEqual([]);
   });
 });

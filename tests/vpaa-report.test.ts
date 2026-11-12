@@ -3,6 +3,7 @@ import type { RawRow } from "../src/lib/grade-engine";
 import { buildVpaaModel, formatTimestamp, reportFileName } from "../src/lib/vpaa-report/model";
 import { renderVpaaPdf, renderVpaaPdfBlob, progressColor, SAFE_BOTTOM_MM, SAFE_TOP_MM } from "../src/lib/vpaa-report/pdf";
 import { DEFAULT_SIGNATORIES, normalizeSignatories } from "../src/lib/vpaa-report/signatories";
+import { buildCollegeSummaryText } from "../src/lib/vpaa-report/summary";
 
 const base = (o: Partial<RawRow>): RawRow => ({
   Session: "2nd Sem, 2025-2026",
@@ -289,7 +290,7 @@ describe("progress bar colours", () => {
     const page1 = pagesOf(renderVpaaPdf(buildVpaaModel(rows, NOW)))[0];
     const fills = [...page1.matchAll(/([0-9.]+) ([0-9.]+) ([0-9.]+) rg/g)].map((m) => [m[1], m[2], m[3]].map((v) => Number(v) * 255));
     const has = (rgb: number[]) => fills.some((f) => f.every((v, i) => Math.abs(v - rgb[i]) < 1.5));
-    expect(has([220, 38, 38])).toBe(true); // Prelim 67%, Mid Term 33%, Final 17% are all below 70
+    expect(has([220, 38, 38])).toBe(true); // Prelim 67%, Mid Term 40%, Final 17% are all below 70
     expect(has([241, 245, 249])).toBe(true);
     expect(has([22, 163, 74])).toBe(false);
   });
@@ -330,5 +331,75 @@ describe("per-college report", () => {
     expect(page1Text).not.toContain("Institution (unique faculty)");
     expect(fullText).not.toContain("College of Law");
     expect(fullText).not.toContain("ZERO THREE");
+  });
+});
+
+describe("program-scoped report", () => {
+  const withIt = [
+    ...rows,
+    ...cls([false, false, false], { "Teacher Name": "Web Person", "Section Name": "BS IT 1-A", "Subject Name": "Web" }),
+    ...cls([true, true, true], { "Teacher Name": "Done One", "Section Name": "BS IT 2-A", "Subject Name": "Databases II" }),
+  ];
+  const TECH = "College of Technology";
+
+  it("scopes headcount KPIs, summary and detail rows to the selected program", () => {
+    const m = buildVpaaModel(withIt, NOW, TECH, "BS IT");
+    expect(m.college).toBe(TECH);
+    expect(m.program).toBe("BS IT");
+    expect(m.kpis).toEqual({ headcount: 2, fully: 1, partial: 0, notYet: 1 });
+    expect(m.colleges).toHaveLength(1);
+    expect(m.colleges[0]).toMatchObject({ total: 2 });
+    expect(m.groups.flatMap((g) => g.programs.map((p) => p.summary.program))).toEqual(["BS IT"]);
+    expect(m.groups[0].programs[0].faculty.map((f) => f.teacher)).toEqual(["WEB PERSON"]);
+    expect(m.excludedPlaceholderRows).toBe(0); // the placeholder row belongs to BS CE, not BS IT
+  });
+
+  it("leaves the college-wide model unchanged when no program is given", () => {
+    const m = buildVpaaModel(withIt, NOW, TECH);
+    expect(m.program).toBeUndefined();
+    expect(m.groups[0].programs.map((p) => p.summary.program).sort()).toEqual(["BS CpE", "BS IT"]);
+  });
+
+  it("adds the program to the file name between the college and the semester", () => {
+    expect(reportFileName("2nd Sem, AY 2025-2026", TECH, "BS IT")).toBe(
+      "grade-encoding-status-report-college-of-technology-bs-it-2nd-sem-ay-2025-2026.pdf",
+    );
+  });
+
+  it("renders a PDF that names the program and omits other programs", () => {
+    const doc = renderVpaaPdf(buildVpaaModel(withIt, NOW, TECH, "BS IT"));
+    const page1 = runs(pagesOf(doc)[0]).map((r) => r.text).join(" ");
+    const full = allText(doc).join(" ");
+    expect(page1).toContain("BS IT");
+    expect(full).toContain("WEB PERSON");
+    expect(full).not.toContain("PART TWO");
+    expect(full).not.toContain("MULTI CLASS");
+  });
+});
+
+describe("buildCollegeSummaryText", () => {
+  it("summarises pending faculty and exam period percentages for a college", () => {
+    const text = buildCollegeSummaryText(buildVpaaModel(rows, NOW, "College of Technology"));
+    expect(text).toContain("College of Technology");
+    expect(text).toContain("2nd Sem, AY 2025-2026");
+    expect(text).toContain("Pending faculty: 2 of 3");
+    expect(text).toMatch(/Prelim 80%/);
+    expect(text).toMatch(/Mid Term 40%/);
+    expect(text).toMatch(/Final 20%/);
+    expect(text).toContain("BS CpE: 2 pending");
+  });
+
+  it("mentions the program when scoped and says n/a when a period has no classes", () => {
+    const m = buildVpaaModel(rows, NOW, "College of Law", "JD");
+    const text = buildCollegeSummaryText(m);
+    expect(text).toContain("College of Law · JD");
+    expect(text).toContain("Pending faculty: 1 of 1");
+    const none = buildCollegeSummaryText({ ...m, progress: { ...m.progress, final: { submitted: 0, total: 0, pct: null } } });
+    expect(none).toContain("Final n/a");
+  });
+
+  it("is plain text with no markup", () => {
+    const text = buildCollegeSummaryText(buildVpaaModel(rows, NOW, "College of Technology"));
+    expect(text).not.toMatch(/[<>*#]/);
   });
 });

@@ -1,6 +1,7 @@
 import {
   computeProgramSummary,
   computeReport,
+  filterRowsByProgram,
   formatSemester,
   listFaculty,
   listOutstanding,
@@ -38,6 +39,8 @@ export interface FacultyGroup {
 
 export interface VpaaModel {
   college?: string;
+  /** Set when the report is limited to one academic program. */
+  program?: string;
   semester: string;
   generatedAt: string;
   kpis: { headcount: number; fully: number; partial: number; notYet: number };
@@ -67,19 +70,19 @@ export function formatTimestamp(d: Date): string {
   return `${date}, ${time}`;
 }
 
-export function reportFileName(semester: string, college?: string): string {
-  const parts = [college ? slugify(college) : '', slugify(semester)].filter(Boolean);
+export function reportFileName(semester: string, college?: string, program?: string): string {
+  const parts = [college ? slugify(college) : '', program ? slugify(program) : '', slugify(semester)].filter(Boolean);
   return parts.length
     ? `grade-encoding-status-report-${parts.join('-')}.pdf`
     : 'grade-encoding-status-report.pdf';
 }
 
-/** Pure data for the VPAA report; the renderer only draws it. Optionally scoped to one college. */
-export function buildVpaaModel(rows: RawRow[], now: Date, college?: string): VpaaModel {
+/** Pure data for the VPAA report; the renderer only draws it. Optionally scoped to one college and program. */
+export function buildVpaaModel(rows: RawRow[], now: Date, college?: string, program?: string): VpaaModel {
   const wantedCollege = college ? squash(college) : undefined;
-  const scopedRows = wantedCollege
-    ? rows.filter((r) => squash(r['College Name']) === wantedCollege)
-    : rows;
+  const wantedProgram = program ? squash(program) : undefined;
+  const inCollege = wantedCollege ? rows.filter((r) => squash(r['College Name']) === wantedCollege) : rows;
+  const scopedRows = wantedProgram ? filterRowsByProgram(inCollege, wantedProgram) : inCollege;
   const report = computeReport(scopedRows);
   const u = report.university;
 
@@ -114,6 +117,7 @@ export function buildVpaaModel(rows: RawRow[], now: Date, college?: string): Vpa
 
   return {
     college: wantedCollege ? (colleges[0]?.college ?? wantedCollege) : undefined,
+    program: wantedProgram,
     semester: formatSemester(scopedRows) || formatSemester(rows),
     generatedAt: formatTimestamp(now),
     kpis: {
