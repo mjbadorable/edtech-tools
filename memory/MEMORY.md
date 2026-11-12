@@ -158,7 +158,24 @@ Next step: print a real PDF; keyboard shortcuts (roadmap item 6); degree-title m
 - UI (`src/app/grade-report/DrillDownDrawer.tsx`, `page.tsx`, `src/components/PdfPreviewModal.tsx`): clicking a college in College Breakdown opens the drawer with `Preview Report` and `Download PDF` buttons in the header; `PdfPreviewModal` uses `z-[60]` above the drawer (`z-50`), shows `Report Preview — <College>`, and `DrillDownDrawer` receives `suspended={Boolean(preview)}` so `Esc` closes only the preview modal while keeping the drawer open.
 - Gates: gitleaks CLEAN (38 commits scanned, 0 leaks); `typecheck`, `npm test`, and `npm run build` exit 0. Not run in a real browser yet.
 
-Next step: browser walkthrough of per-college preview/download in the drawer; print a real PDF; keyboard shortcuts (roadmap item 6); degree-title mapping for programs.
+Next step: superseded by the 2026-11-12 grade-report polish handoff below.
+
+## Session handoff (2026-11-12) - grade-report polish (branch `feat/grade-report-polish`)
+- Tests: `npm test` 115/115 pass (was 101); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Bugfix: `formatSemester` (`src/lib/grade-engine/index.ts`) no longer doubles AY; it absorbs an existing "AY" or "A.Y." prefix. Real exports already say "1st Sem, AY 2026-2027", which used to give "AY, AY" in the PDF header and file name. Regression tests were written first.
+- Hub: spec strip on the Tool 02 flagship card (3 Exam Periods, Client-Side PDF, Zero Cloud Storage). About 100px of free space remains above it on desktop.
+- College Breakdown: Final % column added.
+- Copy summary: pure `buildCollegeSummaryText(model)` in `src/lib/vpaa-report/summary.ts`; drawer button shows "Copied", and if the clipboard is blocked it shows a read-only, pre-selected textarea.
+- Shortcuts: `src/lib/shortcuts.ts` (`isTypingTarget`, `isPlainKey`), `src/components/useShortcuts.ts`, `src/components/ShortcutLegend.tsx`. "/" focuses drawer search, "p" previews (drawer college and program, or the full report when no drawer), "?" toggles the legend, plus a toolbar Shortcuts button. Ignored while typing, with Ctrl/Alt/Meta held, and while the preview, letterhead or signatories modal is open. A handler returning false leaves the key to other listeners (the page "p" yields to the drawer "p").
+- Program-scoped export: `buildVpaaModel(rows, now, college, program)` and `filterRowsByProgram(rows, program, college?)`. Model gains `program`; file name is college, program, semester; modal title is "Report Preview - College - Program"; PDF subtitle shows both and the KPI label reads "Program Faculty Headcount".
+- Known behaviour: `filterRowsByProgram` keeps a row only when its college and section match a class with a real instructor in that program. A section whose only instructor is the "TO BE ANNOUNCED" placeholder is dropped from program-scoped reports, so its placeholder rows are not counted in that report's excluded-placeholder note. Whole-college and whole-report exports are unchanged.
+- Verified in headless Chrome on a production build with a real 142-faculty College of Business export: flagship at 1280 and 390 in both themes, Final % column, Copy summary (clipboard text and blocked-clipboard fallback), program-scoped preview title and download file name, shortcuts with real key events (including no firing in search, on the select, or under any of the three modals), zero JS errors, localhost-only requests. Not checked: PDF text beyond the preview screenshot, real phone, Firefox and Safari, printing.
+- Gates: gitleaks CLEAN on staged changes before commit; scanloop result recorded in the merge step; greploop and reviewer panel not run.
+
+Next steps:
+- Enhancement 4, degree-title mapping: waiting for the registrar table (section code to official degree title). Plan: a small lookup module with a code-normaliser and fallback to the raw code, used in the drawer program dropdown and PDF program headers.
+- Tool 03, NEO LMS Account Migration: next tool after Grade Encoding Report (shown as Planned on the hub).
+- Print a real PDF on paper and review.
 
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
