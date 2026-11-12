@@ -143,9 +143,9 @@ function drawTitle(ctx: Ctx, y: number): number {
   doc.setFont('helvetica', 'bold').setFontSize(10.5).setTextColor(...INK);
   doc.text(REPORT_TITLE, PAGE_W / 2, y + 8, { align: 'center' });
   let nextY = y + 13.5;
-  if (m.college) {
+  if (m.college || m.program) {
     doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...INK);
-    doc.text(m.college, PAGE_W / 2, nextY, { align: 'center' });
+    doc.text([m.college, m.program].filter(Boolean).join(' \u00B7 '), PAGE_W / 2, nextY, { align: 'center' });
     nextY += 5;
   }
   if (m.semester) {
@@ -158,7 +158,7 @@ function drawTitle(ctx: Ctx, y: number): number {
 
 function drawKpis(ctx: Ctx, y: number): number {
   const k = ctx.m.kpis;
-  const headLabel = ctx.m.college ? 'College Faculty Headcount' : 'Institutional Faculty Headcount';
+  const headLabel = ctx.m.program ? 'Program Faculty Headcount' : ctx.m.college ? 'College Faculty Headcount' : 'Institutional Faculty Headcount';
   autoTable(ctx.doc, {
     ...tableBase(ctx),
     startY: y,

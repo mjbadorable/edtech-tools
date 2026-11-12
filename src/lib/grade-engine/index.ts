@@ -288,6 +288,16 @@ function toClassDetail(c: ClassRecord): ClassDetail {
   };
 }
 
+/**
+ * Rows that belong to one program (optionally within one college), so a report can be scoped to it.
+ * A row belongs when its college and section match a real-instructor class in that program; rows of
+ * sections with only placeholder instructors are dropped because no program lists them.
+ */
+export function filterRowsByProgram(rows: RawRow[], program: string, college?: string): RawRow[] {
+  const keys = new Set(scopedClasses(rows, college, program).map((c) => c.college + "|" + c.section));
+  return rows.filter((r) => keys.has(squash(r["College Name"]) + "|" + squash(r["Section Name"])));
+}
+
 /** Programs that have at least one class, sorted. */
 export function listPrograms(rows: RawRow[], college?: string): string[] {
   return [...new Set(scopedClasses(rows, college).map((c) => c.program))].sort(cmp);
@@ -324,12 +334,12 @@ export function computeProgramSummary(rows: RawRow[], collegeName: string): Prog
     .sort((a, b) => cmp(a.program, b.program));
 }
 
-/** "2nd Sem, 2025-2026" -> "2nd Sem, AY 2025-2026"; several sessions are joined with " / ". */
+/** "2nd Sem, 2025-2026" or "2nd Sem, AY 2025-2026" -> "2nd Sem, AY 2025-2026"; several sessions are joined with " / ". */
 export function formatSemester(rows: RawRow[]): string {
   const sessions = [...new Set(rows.map((r) => squash(r.Session)).filter(Boolean))].sort(cmp);
   return sessions
     .map((s) => {
-      const m = s.match(/^(.*?),?\s*(\d{4}-\d{4})$/);
+      const m = s.match(/^(.*?),?\s*(?:A\.?Y\.?\s*)?(\d{4}-\d{4})$/); // an existing "AY" / "A.Y." prefix is absorbed, not doubled
       return m && m[1] ? `${m[1]}, AY ${m[2]}` : s;
     })
     .join(" / ");

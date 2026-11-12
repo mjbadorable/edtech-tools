@@ -18,6 +18,8 @@ const FLAGSHIP = {
   ],
 };
 
+const SPECS = ['3 Exam Periods', 'Client-Side PDF', 'Zero Cloud Storage'];
+
 const UPCOMING: { id: string; title: string; description: string; status: string; icon: LucideIcon }[] = [
   {
     id: 'tool-03',
@@ -131,12 +133,22 @@ export default function HomePage() {
                 ))}
               </ul>
             </div>
-            <div className="mt-8 flex items-center justify-between border-t border-hair-soft pt-5 text-sm">
-              <span className="font-mono text-[11px] uppercase tracking-wider text-ink-3">Tool 02</span>
-              <span className="inline-flex items-center gap-1 font-medium text-brand transition-transform duration-150 group-hover:translate-x-0.5">
-                Launch
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </span>
+            <div className="mt-8 space-y-5">
+              <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-hair bg-panel px-4 py-3 font-mono text-[11px] uppercase tracking-wider text-ink-2">
+                {SPECS.map((s, i) => (
+                  <li key={s} className="flex items-center gap-3">
+                    {i > 0 && <span className="h-1 w-1 rounded-full bg-ink-3" aria-hidden />}
+                    {s}
+                  </li>
+                ))}
+              </ul>
+              <div className="flex items-center justify-between border-t border-hair-soft pt-5 text-sm">
+                <span className="font-mono text-[11px] uppercase tracking-wider text-ink-3">Tool 02</span>
+                <span className="inline-flex items-center gap-1 font-medium text-brand transition-transform duration-150 group-hover:translate-x-0.5">
+                  Launch
+                  <ArrowRight className="h-4 w-4" aria-hidden />
+                </span>
+              </div>
             </div>
           </Link>
 

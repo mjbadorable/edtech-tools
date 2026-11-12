@@ -1,9 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Download, Eye, Loader2, Search, X } from 'lucide-react';
+import { Check, Copy, Download, Eye, Loader2, Search, X } from 'lucide-react';
 import { listFaculty, listPrograms, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
 import { BTN_GHOST, BTN_PRIMARY, PILL_ACTIVE } from '@/components/buttonStyles';
+import { useShortcuts } from '@/components/useShortcuts';
+import { buildVpaaModel } from '@/lib/vpaa-report/model';
+import { buildCollegeSummaryText } from '@/lib/vpaa-report/summary';
 import { PERIOD_PILL, STATUS_STYLE, STATUSES } from './status-style';
 
 export type DrillFilter = { status: FacultyStatus | 'ALL'; college: string | null };
@@ -35,8 +38,8 @@ export default function DrillDownDrawer({
   rows: RawRow[];
   initial: DrillFilter;
   onClose: () => void;
-  onPreviewReport?: (college: string | null, opener: HTMLElement | null) => void;
-  onDownloadReport?: (college: string | null) => void;
+  onPreviewReport?: (college: string | null, program: string | null, opener: HTMLElement | null) => void;
+  onDownloadReport?: (college: string | null, program: string | null) => void;
   exporting?: boolean;
   suspended?: boolean;
 }) {
@@ -44,6 +47,11 @@ export default function DrillDownDrawer({
   const [query, setQuery] = useState('');
   const [program, setProgram] = useState(''); // '' = all programs
   const [entered, setEntered] = useState(false);
+  const [copy, setCopy] = useState<{ state: 'idle' | 'copied' | 'manual'; text: string }>({ state: 'idle', text: '' });
+  const searchRef = useRef<HTMLInputElement>(null);
+  const previewBtnRef = useRef<HTMLButtonElement>(null);
+  const manualRef = useRef<HTMLTextAreaElement>(null);
+  const copyTimer = useRef<number | undefined>(undefined);
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const closing = useRef(false);
@@ -82,6 +90,7 @@ export default function DrillDownDrawer({
     return () => {
       cancelAnimationFrame(raf);
       window.clearTimeout(timer.current);
+      window.clearTimeout(copyTimer.current);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prev;
     };
@@ -156,6 +165,36 @@ export default function DrillDownDrawer({
     e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
 
+  const scopeLabel = [college ?? 'All Colleges', program].filter(Boolean).join(' · ');
+
+  // "/" jumps to search and "p" previews, both only while this drawer is the active layer.
+  useShortcuts(
+    {
+      '/': () => {
+        searchRef.current?.focus();
+      },
+      p: () => {
+        if (exporting || !onPreviewReport) return false;
+        onPreviewReport(college, program || null, previewBtnRef.current);
+      },
+    },
+    !suspended,
+  );
+
+  // Copies a plain-text status summary; if the clipboard is blocked, shows it selected for manual copy.
+  const copySummary = async () => {
+    const text = buildCollegeSummaryText(buildVpaaModel(rows, new Date(), college ?? undefined, program || undefined));
+    window.clearTimeout(copyTimer.current);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopy({ state: 'copied', text });
+      copyTimer.current = window.setTimeout(() => setCopy({ state: 'idle', text: '' }), 2500);
+    } catch {
+      setCopy({ state: 'manual', text });
+      requestAnimationFrame(() => manualRef.current?.select());
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex justify-end"
@@ -186,10 +225,11 @@ export default function DrillDownDrawer({
             <div className="flex flex-wrap items-center gap-2">
               {onPreviewReport && (
                 <button
+                  ref={previewBtnRef}
                   type="button"
                   disabled={exporting}
-                  onClick={(e) => onPreviewReport(college, e.currentTarget)}
-                  aria-label={`Preview PDF report for ${college ?? 'All Colleges'}`}
+                  onClick={(e) => onPreviewReport(college, program || null, e.currentTarget)}
+                  aria-label={`Preview PDF report for ${scopeLabel}`}
                   className={BTN_PRIMARY}
                 >
                   {exporting ? (
@@ -204,14 +244,22 @@ export default function DrillDownDrawer({
                 <button
                   type="button"
                   disabled={exporting}
-                  onClick={() => onDownloadReport(college)}
-                  aria-label={`Download PDF report for ${college ?? 'All Colleges'}`}
+                  onClick={() => onDownloadReport(college, program || null)}
+                  aria-label={`Download PDF report for ${scopeLabel}`}
                   className={BTN_GHOST}
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden />
                   Download PDF
                 </button>
               )}
+              <button type="button" onClick={copySummary} className={BTN_GHOST}>
+                {copy.state === 'copied' ? (
+                  <Check className="h-3.5 w-3.5" aria-hidden />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" aria-hidden />
+                )}
+                {copy.state === 'copied' ? 'Copied' : 'Copy summary'}
+              </button>
               <button
                 ref={closeRef}
                 type="button"
@@ -223,6 +271,25 @@ export default function DrillDownDrawer({
               </button>
             </div>
           </div>
+          <p className="sr-only" role="status" aria-live="polite">
+            {copy.state === 'copied' ? 'Summary copied to the clipboard' : ''}
+          </p>
+          {copy.state === 'manual' && (
+            <div className="space-y-1.5 rounded-lg border border-hair bg-surface p-3">
+              <label htmlFor="copy-fallback" className="text-xs text-ink-2">
+                Your browser blocked clipboard access. Select the text below and copy it (Ctrl+C).
+              </label>
+              <textarea
+                id="copy-fallback"
+                ref={manualRef}
+                readOnly
+                value={copy.text}
+                rows={7}
+                onFocus={(e) => e.currentTarget.select()}
+                className="w-full rounded border border-hair bg-panel p-2 font-mono text-xs text-ink focus:border-edge-focus focus:outline-none"
+              />
+            </div>
+          )}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status" onKeyDown={onTabKeys}>
               {tabs.map((t) => (
@@ -248,7 +315,10 @@ export default function DrillDownDrawer({
               <span className="sr-only">Filter by academic program</span>
               <select
                 value={program}
-                onChange={(e) => setProgram(e.target.value)}
+                onChange={(e) => {
+                  setProgram(e.target.value);
+                  setCopy({ state: 'idle', text: '' }); // a copied or shown summary is for the previous scope
+                }}
                 className="w-full rounded border border-hair bg-surface px-3 py-2 text-sm text-ink focus:border-edge-focus focus:outline-none"
               >
                 <option value="">All programs ({programs.length})</option>
@@ -266,10 +336,11 @@ export default function DrillDownDrawer({
                 aria-hidden
               />
               <input
+                ref={searchRef}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Faculty, subject or section"
+                placeholder="Faculty, subject or section (/)"
                 className="w-full rounded border border-hair bg-surface py-2 pl-8 pr-3 text-sm text-ink placeholder:text-ink-3 focus:border-edge-focus focus:outline-none"
               />
             </label>

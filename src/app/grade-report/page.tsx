@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Eye,
   FileImage,
+  Keyboard,
   PenLine,
   FileSpreadsheet,
   Loader2,
@@ -27,6 +28,8 @@ import { BTN_GHOST, BTN_PRIMARY } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
 import SignatoriesModal from '@/components/SignatoriesModal';
 import PdfPreviewModal from '@/components/PdfPreviewModal';
+import ShortcutLegend from '@/components/ShortcutLegend';
+import { useShortcuts } from '@/components/useShortcuts';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
 import { getActiveLetterhead } from '@/lib/letterhead';
 import { buildVpaaModel, reportFileName } from '@/lib/vpaa-report/model';
@@ -210,30 +213,34 @@ export default function GradeReportPage() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ blob: Blob; fileName: string; title?: string } | null>(null);
   const previewOpenerRef = useRef<HTMLElement | null>(null);
+  const [showLegend, setShowLegend] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // The PDF library is loaded on demand so it never weighs on the initial page load.
   // Everything is built in the browser from the rows already in memory; nothing is uploaded.
-  const buildPdfBlob = useCallback(async (college?: string | null) => {
+  const buildPdfBlob = useCallback(async (college?: string | null, program?: string | null) => {
     await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
     const { renderVpaaPdfBlob } = await import('@/lib/vpaa-report/pdf');
-    const model = buildVpaaModel(rows, new Date(), college ?? undefined);
+    const model = buildVpaaModel(rows, new Date(), college ?? undefined, program ?? undefined);
     const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
     const blob = renderVpaaPdfBlob(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() });
     return {
       blob,
-      fileName: reportFileName(model.semester, model.college),
-      title: model.college ? `Report Preview — ${model.college}` : undefined,
+      fileName: reportFileName(model.semester, model.college, model.program),
+      title:
+        model.college || model.program
+          ? `Report Preview — ${[model.college, model.program].filter(Boolean).join(' · ')}`
+          : undefined,
     };
   }, [rows]);
 
-  const previewReport = useCallback(async (opener: HTMLElement | null, college?: string | null) => {
+  const previewReport = useCallback(async (opener: HTMLElement | null, college?: string | null, program?: string | null) => {
     previewOpenerRef.current = opener;
     setExporting(true);
     setExportError(null);
     try {
-      setPreview(await buildPdfBlob(college));
+      setPreview(await buildPdfBlob(college, program));
     } catch {
       setExportError('The PDF could not be generated. Re-upload the file and try again.');
     } finally {
@@ -241,11 +248,11 @@ export default function GradeReportPage() {
     }
   }, [buildPdfBlob]);
 
-  const downloadReport = useCallback(async (college?: string | null) => {
+  const downloadReport = useCallback(async (college?: string | null, program?: string | null) => {
     setExporting(true);
     setExportError(null);
     try {
-      const { blob, fileName: outName } = await buildPdfBlob(college);
+      const { blob, fileName: outName } = await buildPdfBlob(college, program);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -274,6 +281,20 @@ export default function GradeReportPage() {
       if (el && el.isConnected) el.focus();
     });
   }, []);
+
+  // Keyboard shortcuts. The drawer owns "/" and its own "p"; here "p" previews the full report when no
+  // drawer is open, and "?" toggles the legend. Off while any of the three modals is open.
+  const modalOpen = Boolean(preview) || showLetterhead || showSignatories;
+  useShortcuts(
+    {
+      p: () => {
+        if (drill || !report || exporting) return false;
+        void previewReport(document.activeElement as HTMLElement | null, null, null);
+      },
+      '?': () => setShowLegend((v) => !v),
+    },
+    !modalOpen,
+  );
 
   const handleFile = useCallback((file: File | undefined) => {
     if (!file) return;
@@ -453,6 +474,10 @@ export default function GradeReportPage() {
                 <PenLine className="w-3.5 h-3.5" aria-hidden />
                 Signatories
               </button>
+              <button type="button" onClick={() => setShowLegend((v) => !v)} className={BTN_GHOST} aria-label="Keyboard shortcuts (?)">
+                <Keyboard className="w-3.5 h-3.5" aria-hidden />
+                Shortcuts
+              </button>
               <button
                 type="button"
                 onClick={reset}
@@ -523,6 +548,7 @@ export default function GradeReportPage() {
                     <th scope="col" className="px-4 py-3 font-medium text-right">Not Yet Encoded</th>
                     <th scope="col" className="px-4 py-3 font-medium text-right">Prelim %</th>
                     <th scope="col" className="px-4 py-3 font-medium text-right">Mid Term %</th>
+                    <th scope="col" className="px-4 py-3 font-medium text-right">Final %</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -564,6 +590,9 @@ export default function GradeReportPage() {
                       <td className="px-4 py-3.5 text-right font-mono tabular-nums text-ink-2">
                         {pctCell(c.periods['MID TERM'])}
                       </td>
+                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-ink-2">
+                        {pctCell(c.periods.FINAL)}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -602,12 +631,13 @@ export default function GradeReportPage() {
         rows={rows}
         initial={drill}
         onClose={closeDrill}
-        onPreviewReport={(college, opener) => previewReport(opener, college)}
-        onDownloadReport={(college) => downloadReport(college)}
+        onPreviewReport={(college, program, opener) => previewReport(opener, college, program)}
+        onDownloadReport={(college, program) => downloadReport(college, program)}
         exporting={exporting}
-        suspended={Boolean(preview)}
+        suspended={modalOpen || showLegend}
       />
     )}
+    {showLegend && <ShortcutLegend onClose={() => setShowLegend(false)} />}
     {preview && (
       <PdfPreviewModal
         blob={preview.blob}
