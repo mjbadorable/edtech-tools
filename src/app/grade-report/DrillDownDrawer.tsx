@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Copy, Download, Eye, Loader2, Search, X } from 'lucide-react';
 import { listFaculty, listPrograms, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
+import { formatProgramLabel } from '@/lib/grade-engine/degree-titles';
 import { BTN_GHOST, BTN_PRIMARY, PILL_ACTIVE } from '@/components/buttonStyles';
 import { useShortcuts } from '@/components/useShortcuts';
 import { buildVpaaModel } from '@/lib/vpaa-report/model';
@@ -144,7 +145,7 @@ export default function DrillDownDrawer({
 
   const visible = status === 'ALL' ? searched : searched.filter((f) => f.status === status);
   const title = `${status === 'ALL' ? 'All' : STATUS_STYLE[status].label} Faculty — ${college ?? 'All Colleges'}${
-    program ? ` · ${program}` : ''
+    program ? ` · ${formatProgramLabel(program)}` : ''
   }`;
   const tabs: { key: FacultyStatus | 'ALL'; label: string }[] = [
     { key: 'ALL', label: 'All' },
@@ -311,7 +312,7 @@ export default function DrillDownDrawer({
               ))}
             </div>
             <div className="flex flex-col gap-2 sm:flex-row">
-            <label className="block sm:w-44">
+            <label className="block sm:w-56">
               <span className="sr-only">Filter by academic program</span>
               <select
                 value={program}
@@ -324,7 +325,7 @@ export default function DrillDownDrawer({
                 <option value="">All programs ({programs.length})</option>
                 {programs.map((p) => (
                   <option key={p} value={p}>
-                    {p}
+                    {formatProgramLabel(p)}
                   </option>
                 ))}
               </select>

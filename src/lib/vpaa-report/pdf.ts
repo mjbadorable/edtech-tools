@@ -1,6 +1,7 @@
 import { jsPDF } from 'jspdf';
 import autoTable, { type CellDef, type RowInput } from 'jspdf-autotable';
 import type { FacultyStatus, PeriodState } from '../grade-engine';
+import { formatProgramLabel } from '../grade-engine/degree-titles';
 import type { FacultyGroup, VpaaModel } from './model';
 import { DEFAULT_SIGNATORIES, normalizeSignatories, type ReportSignatories, type SignatoryInfo } from './signatories';
 
@@ -145,8 +146,14 @@ function drawTitle(ctx: Ctx, y: number): number {
   let nextY = y + 13.5;
   if (m.college || m.program) {
     doc.setFont('helvetica', 'bold').setFontSize(9.5).setTextColor(...INK);
-    doc.text([m.college, m.program].filter(Boolean).join(' \u00B7 '), PAGE_W / 2, nextY, { align: 'center' });
-    nextY += 5;
+    const scope = [m.college, m.program ? formatProgramLabel(m.program) : undefined]
+      .filter(Boolean)
+      .join(' \u00B7 ');
+    for (const line of doc.splitTextToSize(scope, CONTENT_W) as string[]) {
+      doc.text(line, PAGE_W / 2, nextY, { align: 'center' });
+      nextY += 4.5;
+    }
+    nextY += 0.5;
   }
   if (m.semester) {
     doc.setFont('helvetica', 'italic').setFontSize(9).setTextColor(...INK);
@@ -354,7 +361,12 @@ function rowHeight(doc: jsPDF, c: FacultyGroup['classes'][number]): number {
 function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: number, no: number): number {
   const { doc } = ctx;
   const BAR_H = 6.5;
-  const progH = summaryLine ? 6 : 0;
+  let progH = 0;
+  if (summaryLine) {
+    doc.setFont('helvetica', 'bold').setFontSize(7.5);
+    const lines = (doc.splitTextToSize(summaryLine, CONTENT_W - PAD_MM * 2) as string[]).length;
+    progH = Math.max(6, lines * LINE_MM + PAD_MM * 2);
+  }
   const rowsH = f.classes.map((c) => rowHeight(doc, c));
   const total = progH + BAR_H + rowsH.reduce((a, b) => a + b, 0);
   const minFit = progH + BAR_H + rowsH[0] + 6;
@@ -439,7 +451,7 @@ function drawDetail(ctx: Ctx) {
     for (const p of g.programs) {
       const s = p.summary;
       const line =
-        `${s.program}  |  ${s.total} faculty: ${s.counts['FULLY ENCODED']} fully, ` +
+        `${formatProgramLabel(s.program)}  |  ${s.total} faculty: ${s.counts['FULLY ENCODED']} fully, ` +
         `${s.counts['PARTIALLY ENCODED']} partial, ${s.counts['NOT YET ENCODED']} not yet  |  ` +
         `Prelim ${pct(s.prelimPct)}, Mid Term ${pct(s.midTermPct)}, Final ${pct(s.finalPct)}`;
       p.faculty.forEach((f, i) => {

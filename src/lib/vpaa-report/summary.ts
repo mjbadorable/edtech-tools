@@ -1,3 +1,4 @@
+import { formatProgramLabel, resolveDegreeTitle } from '../grade-engine/degree-titles';
 import type { VpaaModel } from './model';
 
 const pct = (p: { submitted: number; total: number; pct: number | null }) =>
@@ -8,7 +9,9 @@ const pct = (p: { submitted: number; total: number; pct: number | null }) =>
  * numbers already in the model, so it works for a whole college, one program, or the whole institution.
  */
 export function buildCollegeSummaryText(m: VpaaModel): string {
-  const scope = [m.college ?? 'All Colleges', m.program].filter(Boolean).join(' \u00B7 ');
+  const scope = [m.college ?? 'All Colleges', m.program ? formatProgramLabel(m.program) : undefined]
+    .filter(Boolean)
+    .join(' \u00B7 ');
   const k = m.kpis;
   const pending = k.partial + k.notYet;
   const lines = [
@@ -25,7 +28,11 @@ export function buildCollegeSummaryText(m: VpaaModel): string {
     .filter((p) => p.pending > 0);
   if (programs.length) {
     lines.push('', 'Pending faculty by program:');
-    for (const p of programs) lines.push(`- ${p.name}: ${p.pending} pending`);
+    for (const p of programs) {
+      const full = resolveDegreeTitle(p.name);
+      const titleSuffix = full !== p.name ? ` (${full})` : '';
+      lines.push(`- ${p.name}: ${p.pending} pending${titleSuffix}`);
+    }
   }
   lines.push('', 'Please complete the outstanding grade encoding in MasterSoft. Thank you.');
   return lines.join('\n');
