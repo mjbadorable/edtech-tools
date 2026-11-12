@@ -24,6 +24,7 @@ import {
   type RawRow,
   type Report,
 } from '@/lib/grade-engine';
+import { formatProgramLabel } from '@/lib/grade-engine/degree-titles';
 import { BTN_GHOST, BTN_PRIMARY } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
 import SignatoriesModal from '@/components/SignatoriesModal';
@@ -230,7 +231,9 @@ export default function GradeReportPage() {
       fileName: reportFileName(model.semester, model.college, model.program),
       title:
         model.college || model.program
-          ? `Report Preview — ${[model.college, model.program].filter(Boolean).join(' · ')}`
+          ? `Report Preview — ${[model.college, model.program ? formatProgramLabel(model.program) : undefined]
+              .filter(Boolean)
+              .join(' · ')}`
           : undefined,
     };
   }, [rows]);

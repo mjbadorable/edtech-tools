@@ -366,11 +366,12 @@ describe("program-scoped report", () => {
     );
   });
 
-  it("renders a PDF that names the program and omits other programs", () => {
+  it("renders a PDF that names the program (with official degree title) and omits other programs", () => {
     const doc = renderVpaaPdf(buildVpaaModel(withIt, NOW, TECH, "BS IT"));
     const page1 = runs(pagesOf(doc)[0]).map((r) => r.text).join(" ");
     const full = allText(doc).join(" ");
-    expect(page1).toContain("BS IT");
+    expect(page1).toContain("BS IT - Bachelor of Science in Information Technology");
+    expect(full).toContain("BS IT - Bachelor of Science in Information Technology");
     expect(full).toContain("WEB PERSON");
     expect(full).not.toContain("PART TWO");
     expect(full).not.toContain("MULTI CLASS");
@@ -386,13 +387,13 @@ describe("buildCollegeSummaryText", () => {
     expect(text).toMatch(/Prelim 80%/);
     expect(text).toMatch(/Mid Term 40%/);
     expect(text).toMatch(/Final 20%/);
-    expect(text).toContain("BS CpE: 2 pending");
+    expect(text).toContain("BS CpE: 2 pending (Bachelor of Science in Computer Engineering)");
   });
 
   it("mentions the program when scoped and says n/a when a period has no classes", () => {
     const m = buildVpaaModel(rows, NOW, "College of Law", "JD");
     const text = buildCollegeSummaryText(m);
-    expect(text).toContain("College of Law · JD");
+    expect(text).toContain("College of Law · JD - Juris Doctor");
     expect(text).toContain("Pending faculty: 1 of 1");
     const none = buildCollegeSummaryText({ ...m, progress: { ...m.progress, final: { submitted: 0, total: 0, pct: null } } });
     expect(none).toContain("Final n/a");

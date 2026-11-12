@@ -173,8 +173,17 @@ Next step: superseded by the 2026-11-12 grade-report polish handoff below.
 - Gates: gitleaks CLEAN on staged changes before commit; scanloop result recorded in the merge step; greploop and reviewer panel not run.
 
 Next steps:
-- Enhancement 4, degree-title mapping: waiting for the registrar table (section code to official degree title). Plan: a small lookup module with a code-normaliser and fallback to the raw code, used in the drawer program dropdown and PDF program headers.
-- Tool 03, NEO LMS Account Migration: next tool after Grade Encoding Report (shown as Planned on the hub).
+- Superseded by the 2026-11-12 degree-title mapping handoff below.
+
+## Session handoff (2026-11-12) - degree-title mapping (branch `feat/degree-title-mapping`)
+- Tests: `npm test` 121/121 pass across 6 files (was 115; 6 new unit tests in `tests/degree-titles.test.ts` + updated PDF/summary degree-title assertions in `tests/vpaa-report.test.ts`); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Lookup (`src/lib/grade-engine/degree-titles.ts`): `DEGREE_TITLES`, `resolveDegreeTitle`, `formatProgramLabel` derived directly from the user-supplied MasterSoft curriculum CSV across Business, Criminal Justice, Law, CLASE, CNND, CPMT, COT, and SHS. Case/whitespace-normalized with fallback to raw code; uses ASCII `-` (never em-dashes) so jsPDF Helvetica, `<option>`, and plain-text summaries render reliably.
+- Integration: `DrillDownDrawer.tsx` program `<select>` (widened to `sm:w-56`) and drawer title display `formatProgramLabel(program)`; `page.tsx` formats program-scoped `PdfPreviewModal` titles; `pdf.ts` uses `formatProgramLabel` in `drawTitle` (wrapped safely) and `drawDetail` program header bars, with dynamic `progH` wrapping height in `placeFaculty` to protect `SAFE_BOTTOM_MM`; `summary.ts` appends `(<full title>)` to pending program lines.
+- Not run in a browser yet; verified via unit tests, `typecheck`, and `next build`.
+
+Next steps:
+- Browser walkthrough of the drawer program dropdown & PDF program header layout with a real MasterSoft export.
+- Tool 03, NEO LMS Account Migration: next tool after Grade Encoding Report.
 - Print a real PDF on paper and review.
 
 ## Repo hygiene
