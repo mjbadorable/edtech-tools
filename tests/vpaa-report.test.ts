@@ -85,23 +85,64 @@ describe("buildVpaaModel", () => {
     expect(m.colleges.map((c) => c.college)).toEqual(["College of Law", "College of Technology"]);
     expect(m.colleges[1]).toMatchObject({ total: 3, fully: 1, partial: 2, notYet: 0 });
   });
-  it("groups outstanding classes by college, program and then FACULTY", () => {
+  it("lists EVERY program of a college and splits its faculty into three status tiers", () => {
     expect(m.groups.map((g) => g.college)).toEqual(["College of Law", "College of Technology"]);
     const cpe = m.groups[1].programs[0];
     expect(cpe.summary.program).toBe("BS CpE");
-    expect(cpe.faculty.map((f) => f.teacher)).toEqual(["MULTI CLASS", "PART TWO"]);
+    expect(cpe.notYet).toEqual([]);
+    expect(cpe.partial.map((f) => f.teacher)).toEqual(["MULTI CLASS", "PART TWO"]);
+    expect(cpe.fully).toEqual(["DONE ONE"]); // names only: strings, no class rows
+    const jd = m.groups[0].programs[0];
+    expect(jd.notYet.map((f) => f.teacher)).toEqual(["ZERO THREE"]);
+    expect(jd.partial).toEqual([]);
+    expect(jd.fully).toEqual([]);
   });
-  it("produces exactly one entry per instructor and nests all of their assignments", () => {
+  it("produces exactly one entry per instructor and nests only their pending assignments", () => {
     const cpe = m.groups[1].programs[0];
-    const multi = cpe.faculty.filter((f) => f.teacher === "MULTI CLASS");
+    const multi = cpe.partial.filter((f) => f.teacher === "MULTI CLASS");
     expect(multi).toHaveLength(1);
     expect(multi[0].classes.map((c) => c.subject)).toEqual(["Algorithms", "Databases", "Networks"]);
-    expect(cpe.faculty.reduce((n, f) => n + f.classes.length, 0)).toBe(4);
+    expect(cpe.partial.reduce((n, f) => n + f.classes.length, 0)).toBe(4);
   });
-  it("gives each faculty member their college-level status", () => {
+  it("gives each listed instructor their status within that program", () => {
     const cpe = m.groups[1].programs[0];
-    expect(cpe.faculty.every((f) => f.status === "PARTIALLY ENCODED")).toBe(true);
-    expect(m.groups[0].programs[0].faculty[0]).toMatchObject({ teacher: "ZERO THREE", status: "NOT YET ENCODED" });
+    expect(cpe.partial.every((f) => f.status === "PARTIALLY ENCODED")).toBe(true);
+    expect(m.groups[0].programs[0].notYet[0]).toMatchObject({ teacher: "ZERO THREE", status: "NOT YET ENCODED" });
+  });
+  it("exposes per-program period counts as PeriodStat, like the institutional progress", () => {
+    const cpe = m.groups[1].programs[0];
+    expect(cpe.progress.prelim).toEqual({ submitted: 4, total: 5, pct: 80 });
+    expect(cpe.progress.midTerm).toEqual({ submitted: 2, total: 5, pct: 40 });
+    expect(cpe.progress.final).toEqual({ submitted: 1, total: 5, pct: 20 });
+    expect(m.groups[0].programs[0].progress.final).toEqual({ submitted: 0, total: 1, pct: 0 });
+  });
+  it("keeps each program's KPI counts equal to the sizes of its three tiers", () => {
+    for (const g of m.groups) {
+      for (const p of g.programs) {
+        expect(p.notYet.length).toBe(p.summary.counts["NOT YET ENCODED"]);
+        expect(p.partial.length).toBe(p.summary.counts["PARTIALLY ENCODED"]);
+        expect(p.fully.length).toBe(p.summary.counts["FULLY ENCODED"]);
+      }
+    }
+  });
+  it("includes programs and colleges whose faculty are all fully encoded", () => {
+    const withDone = [
+      ...rows,
+      ...cls([true, true, true], { "Teacher Name": "All Done", "College Name": "College of Business", "Section Name": "BSA 1-A", "Subject Name": "Accounting" }),
+    ];
+    const bm = buildVpaaModel(withDone, NOW);
+    const bus = bm.groups.find((g) => g.college === "College of Business")!;
+    expect(bus.programs).toHaveLength(1);
+    expect(bus.programs[0]).toMatchObject({ notYet: [], partial: [], fully: ["ALL DONE"] });
+  });
+  it("judges a person per program: fully in one program, partial in another", () => {
+    const split = [
+      ...cls([true, true, true], { "Teacher Name": "Split", "Section Name": "BS IT 1-A", "Subject Name": "Web" }),
+      ...cls([true, false, false], { "Teacher Name": "Split", "Section Name": "BS CpE 1-A", "Subject Name": "Logic" }),
+    ];
+    const sm = buildVpaaModel(split, NOW).groups[0].programs;
+    expect(sm.find((p) => p.summary.program === "BS IT")!.fully).toEqual(["SPLIT"]);
+    expect(sm.find((p) => p.summary.program === "BS CpE")!.partial.map((f) => f.teacher)).toEqual(["SPLIT"]);
   });
   it("records excluded placeholder rows as a note", () => {
     expect(m.excludedPlaceholderRows).toBe(3);
@@ -161,13 +202,11 @@ describe("renderVpaaPdf: grouped faculty layout", () => {
     expect(texts.filter((t) => /^[0-9]+\. ZERO THREE$/.test(t))).toHaveLength(1);
     expect(texts.filter((t) => t === "MULTI CLASS")).toHaveLength(0);
   });
-  it("numbers faculty sequentially within a college and restarts at 1 for the next college", () => {
-    const heads = texts.filter((t) => /^[0-9]+\. [A-Z ]+$/.test(t) && !/^[0-9]+\. (BS|JD)/.test(t));
-    const nums = heads.map((t) => Number(t.split(".")[0]));
-    expect(nums).toEqual([1, 1, 2]); // college order as printed; each college starts again at 1
-    expect(heads).toContain("1. ZERO THREE");
+  it("numbers header bars from 1 within each status tier of each program", () => {
+    const heads = texts.filter((t) => /^[0-9]+\. (MULTI CLASS|PART TWO|ZERO THREE)$/.test(t));
+    expect(heads.sort()).toEqual(["1. MULTI CLASS", "1. ZERO THREE", "2. PART TWO"]);
   });
-  it("shows status and class count in the header and nests every assignment under it", () => {
+  it("shows status and class count in the header and nests every pending assignment under it", () => {
     expect(texts).toContain("3 classes pending");
     expect(texts).toContain("1 class pending");
     for (const subject of ["Algorithms", "Databases", "Networks", "Logic", "Torts"]) expect(texts).toContain(subject);
@@ -179,8 +218,9 @@ describe("renderVpaaPdf: grouped faculty layout", () => {
       expect(texts).toContain(col);
     }
   });
-  it("never lists a fully encoded instructor", () => {
-    expect(texts).not.toContain("DONE ONE");
+  it("lists a fully encoded instructor by name only, with no completed class rows", () => {
+    expect(texts).toContain("1. DONE ONE");
+    expect(texts).not.toContain("Circuits"); // Done One's completed class
   });
 });
 
@@ -350,7 +390,7 @@ describe("program-scoped report", () => {
     expect(m.colleges).toHaveLength(1);
     expect(m.colleges[0]).toMatchObject({ total: 2 });
     expect(m.groups.flatMap((g) => g.programs.map((p) => p.summary.program))).toEqual(["BS IT"]);
-    expect(m.groups[0].programs[0].faculty.map((f) => f.teacher)).toEqual(["WEB PERSON"]);
+    expect(m.groups[0].programs[0].notYet.map((f) => f.teacher)).toEqual(["WEB PERSON"]);
     expect(m.excludedPlaceholderRows).toBe(0); // the placeholder row belongs to BS CE, not BS IT
   });
 
@@ -402,5 +442,120 @@ describe("buildCollegeSummaryText", () => {
   it("is plain text with no markup", () => {
     const text = buildCollegeSummaryText(buildVpaaModel(rows, NOW, "College of Technology"));
     expect(text).not.toMatch(/[<>*#]/);
+  });
+});
+
+describe("renderVpaaPdf: program sections", () => {
+  const doc = renderVpaaPdf(buildVpaaModel(rows, NOW));
+  const detail = pagesOf(doc).slice(1);
+  const techPage = detail.find((p) => runs(p).some((r) => r.text === "College of Technology"))!;
+  const techText = runs(techPage).map((r) => r.text);
+
+  it("gives every program the same KPI strip and progress bars as page 1", () => {
+    expect(techText).toContain("BS CpE - Bachelor of Science in Computer Engineering");
+    for (const t of ["Program Faculty Headcount", "Fully Encoded", "Partially Encoded", "Not Yet Encoded", "EXAMINATION PROGRESS", "Prelim", "Mid Term", "Final"]) {
+      expect(techText, t).toContain(t);
+    }
+    expect(techText).toContain("80%  (4 of 5 classes)");
+    expect(techText).toContain("40%  (2 of 5 classes)");
+    expect(techText).toContain("20%  (1 of 5 classes)");
+  });
+  it("prints a colour-coded heading with the count for each non-empty status tier only", () => {
+    expect(techText).toContain("PARTIALLY ENCODED (2)");
+    expect(techText).toContain("FULLY ENCODED (1)");
+    expect(techText.some((t) => t.startsWith("NOT YET ENCODED ("))).toBe(false); // empty tier is omitted
+    const lawText = runs(detail.find((p) => runs(p).some((r) => r.text === "College of Law"))!).map((r) => r.text);
+    expect(lawText).toContain("NOT YET ENCODED (1)");
+    expect(lawText.some((t) => t.startsWith("FULLY ENCODED ("))).toBe(false);
+  });
+  /** The last colour operator set before a text run is drawn: the colour that run is printed in. */
+  const colourOf = (page: string, text: string) => {
+    const escaped = text.replace(/[()]/g, (c) => "\\" + c);
+    const at = page.indexOf("(" + escaped + ") Tj");
+    expect(at, text).toBeGreaterThan(-1);
+    const before = [...page.slice(0, at).matchAll(/([0-9.]+) ([0-9.]+) ([0-9.]+) rg/g)].pop()!;
+    return [before[1], before[2], before[3]].map((v) => Math.round(Number(v) * 255));
+  };
+  it("uses red, amber and green for the Not Yet, Partial and Fully headings", () => {
+    const law = detail.find((p) => runs(p).some((r) => r.text === "College of Law"))!;
+    expect(colourOf(law, "NOT YET ENCODED (1)")).toEqual([220, 38, 38]);
+    expect(colourOf(techPage, "PARTIALLY ENCODED (2)")).toEqual([217, 119, 6]);
+    expect(colourOf(techPage, "FULLY ENCODED (1)")).toEqual([22, 163, 74]);
+  });
+  it("renders all programs of a college even when every instructor is fully encoded", () => {
+    const withDone = [
+      ...rows,
+      ...cls([true, true, true], { "Teacher Name": "All Done", "College Name": "College of Business", "Section Name": "BSA 1-A", "Subject Name": "Accounting" }),
+    ];
+    const t = allText(renderVpaaPdf(buildVpaaModel(withDone, NOW)));
+    expect(t).toContain("College of Business");
+    expect(t).toContain("BSA - Bachelor of Science in Accountancy");
+    expect(t).toContain("1. ALL DONE");
+    expect(t).not.toContain("Accounting");
+  });
+  it("flows two small programs of one college onto the same page", () => {
+    const two = [
+      ...cls([false, false, false], { "Teacher Name": "Alpha", "Section Name": "BS IT 1-A", "Subject Name": "Web" }),
+      ...cls([true, false, false], { "Teacher Name": "Beta", "Section Name": "BS CpE 1-A", "Subject Name": "Logic" }),
+    ];
+    const d = renderVpaaPdf(buildVpaaModel(two, NOW));
+    const pages = pagesOf(d).slice(1);
+    const labelPages = pages.filter((p) => runs(p).some((r) => r.text.startsWith("BS IT")) && runs(p).some((r) => r.text.startsWith("BS CpE")));
+    expect(pages).toHaveLength(1);
+    expect(labelPages).toHaveLength(1);
+  });
+
+  describe("on a large multi-program college", () => {
+    const programs = Array.from({ length: 14 }, (_, p) => `BS P${String.fromCharCode(65 + p)}`);
+    const big = programs.flatMap((prog, p) =>
+      Array.from({ length: 22 }, (_, i) => {
+        const state: [boolean, boolean, boolean] = i % 3 === 0 ? [true, true, true] : i % 3 === 1 ? [true, false, false] : [false, false, false];
+        return cls(state, {
+          "Teacher Name": `Teacher ${p}-${i}`,
+          "Section Name": `${prog} ${(i % 4) + 1}-A`,
+          "Subject Name": `Subject ${p}-${i}`,
+        });
+      }).flat(),
+    );
+    const bigDoc = renderVpaaPdf(buildVpaaModel(big, NOW), { letterhead: { dataUrl: TINY_PNG } });
+    const bigPages = pagesOf(bigDoc);
+
+    it(`keeps every run between ${SAFE_TOP_MM}mm and ${SAFE_BOTTOM_MM}mm on every page`, () => {
+      expect(bigPages.length).toBeGreaterThan(8);
+      for (const page of bigPages) {
+        for (const r of runs(page)) {
+          if (isFooter(r.text)) continue;
+          expect(r.yMm, r.text).toBeGreaterThanOrEqual(SAFE_TOP_MM);
+          expect(r.yMm, r.text).toBeLessThanOrEqual(SAFE_BOTTOM_MM);
+        }
+      }
+    });
+    it("never leaves a program's progress block alone at the bottom of a page", () => {
+      for (const page of bigPages.slice(1)) {
+        const rs = runs(page).filter((r) => !isFooter(r.text));
+        const progress = rs.find((r) => r.text === "EXAMINATION PROGRESS");
+        if (!progress) continue;
+        const heading = rs.filter((r) => /^(NOT YET|PARTIALLY|FULLY) ENCODED \(/.test(r.text) && r.yMm > progress.yMm);
+        expect(heading.length, "a status group starts on the same page").toBeGreaterThan(0);
+      }
+    });
+    it("prints a program band directly above each KPI strip, once per program", () => {
+      const kpis = bigPages.flatMap((page) => {
+        const rs = runs(page);
+        return rs.filter((r) => r.text === "Program Faculty Headcount").map((k) => ({ k, rs }));
+      });
+      expect(kpis).toHaveLength(programs.length);
+      const labels = kpis.map(({ k, rs }) =>
+        rs.filter((r) => /^BS P[A-Z]$/.test(r.text) && r.yMm < k.yMm && k.yMm - r.yMm < 12).map((r) => r.text),
+      );
+      expect(labels.map((l) => l[l.length - 1])).toEqual(programs);
+      const t = allText(bigDoc);
+      expect(t.filter((x) => x === "EXAMINATION PROGRESS")).toHaveLength(programs.length);
+    });
+    it("lists the fully encoded names (not their classes) in a compact list", () => {
+      const t = allText(bigDoc);
+      expect(t).toContain("1. TEACHER 0-0");
+      expect(t.filter((x) => /^[0-9]+\. TEACHER 0-/.test(x)).length).toBeGreaterThan(10);
+    });
   });
 });

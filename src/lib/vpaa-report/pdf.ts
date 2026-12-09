@@ -2,7 +2,7 @@ import { jsPDF } from 'jspdf';
 import autoTable, { type CellDef, type RowInput } from 'jspdf-autotable';
 import type { FacultyStatus, PeriodState } from '../grade-engine';
 import { formatProgramLabel } from '../grade-engine/degree-titles';
-import type { FacultyGroup, VpaaModel } from './model';
+import type { FacultyGroup, ProgramSection, VpaaModel } from './model';
 import { DEFAULT_SIGNATORIES, normalizeSignatories, type ReportSignatories, type SignatoryInfo } from './signatories';
 
 export const UNIVERSITY = 'University of San Agustin, Inc.';
@@ -20,11 +20,16 @@ const CONTENT_W = PAGE_W - MX * 2;
 export { DEFAULT_SIGNATORIES };
 export type { ReportSignatories, SignatoryInfo };
 
+type RGB = [number, number, number];
+const GREEN: RGB = [22, 163, 74];
+const AMBER: RGB = [217, 119, 6];
+const RED: RGB = [220, 38, 38];
+
 /** Completion health: on track >= 90, in progress >= 70, otherwise action required. */
-export function progressColor(pct: number): [number, number, number] {
-  if (pct >= 90) return [22, 163, 74];
-  if (pct >= 70) return [217, 119, 6];
-  return [220, 38, 38];
+export function progressColor(pct: number): RGB {
+  if (pct >= 90) return GREEN;
+  if (pct >= 70) return AMBER;
+  return RED;
 }
 const BAR_TRACK: [number, number, number] = [241, 245, 249];
 
@@ -44,6 +49,12 @@ const INK: [number, number, number] = [17, 17, 17];
 const MUTED: [number, number, number] = [102, 102, 102];
 const HAIR: [number, number, number] = [200, 200, 200];
 const WASH: [number, number, number] = [243, 243, 243];
+
+const STATUS_COLOR: Record<FacultyStatus, RGB> = {
+  'FULLY ENCODED': GREEN,
+  'PARTIALLY ENCODED': AMBER,
+  'NOT YET ENCODED': RED,
+};
 
 const STATUS_LABEL: Record<FacultyStatus, string> = {
   'FULLY ENCODED': 'FULLY ENCODED',
@@ -168,9 +179,15 @@ function drawTitle(ctx: Ctx, y: number): number {
   return Math.max(y + 19, nextY + 0.5);
 }
 
-function drawKpis(ctx: Ctx, y: number): number {
-  const k = ctx.m.kpis;
-  const headLabel = ctx.m.program ? 'Program Faculty Headcount' : ctx.m.college ? 'College Faculty Headcount' : 'Institutional Faculty Headcount';
+interface Kpi {
+  headcount: number;
+  fully: number;
+  partial: number;
+  notYet: number;
+}
+
+/** The 4-column headcount box. Page 1 and every program section share this exact drawing. */
+function drawKpis(ctx: Ctx, y: number, k: Kpi, headLabel: string, gap = 7): number {
   autoTable(ctx.doc, {
     ...tableBase(ctx),
     startY: y,
@@ -192,17 +209,18 @@ function drawKpis(ctx: Ctx, y: number): number {
       }
     },
   });
-  return lastY(ctx.doc) + 7;
+  return lastY(ctx.doc) + gap;
 }
 
-function drawProgress(ctx: Ctx, y: number): number {
-  const { doc, m } = ctx;
-  heading(doc, 'Overall examination progress', y);
+/** Heading plus one horizontal bar per exam period. Shared by page 1 and every program section. */
+function drawProgress(ctx: Ctx, y: number, progress: VpaaModel['progress'], title: string, gap = 5): number {
+  const { doc } = ctx;
+  heading(doc, title, y);
   y += 4.5;
   const items = [
-    ['Prelim', m.progress.prelim],
-    ['Mid Term', m.progress.midTerm],
-    ['Final', m.progress.final],
+    ['Prelim', progress.prelim],
+    ['Mid Term', progress.midTerm],
+    ['Final', progress.final],
   ] as const;
   const barX = MX + 22;
   const barW = 84;
@@ -214,7 +232,7 @@ function drawProgress(ctx: Ctx, y: number): number {
     doc.text(`${pct(s.pct)}  (${s.submitted} of ${s.total} classes)`, barX + barW + 4, y + 2.3);
     y += 5.8;
   }
-  return y + 5;
+  return y + gap;
 }
 
 function drawColleges(ctx: Ctx, y: number): number {
@@ -330,8 +348,13 @@ function drawSignatures(doc: jsPDF, y: number, sig: ReportSignatories) {
 function drawPage1(ctx: Ctx) {
   const { doc } = ctx;
   let y = drawTitle(ctx, SAFE_TOP_MM + 4);
-  y = drawKpis(ctx, y);
-  y = drawProgress(ctx, y);
+  const headLabel = ctx.m.program
+    ? 'Program Faculty Headcount'
+    : ctx.m.college
+      ? 'College Faculty Headcount'
+      : 'Institutional Faculty Headcount';
+  y = drawKpis(ctx, y, ctx.m.kpis, headLabel);
+  y = drawProgress(ctx, y, ctx.m.progress, 'Overall examination progress');
   y = drawColleges(ctx, y);
 
   const sigTop = SAFE_BOTTOM_MM - SIG_H;
@@ -362,19 +385,36 @@ function rowHeight(doc: jsPDF, c: FacultyGroup['classes'][number]): number {
   return lines * LINE_MM + PAD_MM * 2;
 }
 
-/** One instructor: a single header bar, then every outstanding class nested beneath it. */
-function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: number, no: number): number {
-  const { doc } = ctx;
-  const BAR_H = 6.5;
-  let progH = 0;
-  if (summaryLine) {
-    doc.setFont('helvetica', 'bold').setFontSize(7.5);
-    const lines = (doc.splitTextToSize(summaryLine, CONTENT_W - PAD_MM * 2) as string[]).length;
-    progH = Math.max(6, lines * LINE_MM + PAD_MM * 2);
-  }
+const BAR_H = 6.5;
+const TIER_HEAD_H = 7.5;
+const FIRST_BLOCK_MIN = 22; // header bar + one class row + breathing room
+const PROGRAM_GAP = 4;
+// Approximate height of a one-line program band + KPI box + progress bars (about 59-61 mm when rendered).
+// It only decides when to start a new page; the keep-with-next margin below absorbs the 3-5 mm of slack,
+// and the layout tests assert that nothing is ever drawn past SAFE_BOTTOM_MM.
+const PROGRAM_BODY_H = 56;
+
+/** Room a faculty block needs before it may start on this page (mirrors the split rule in placeFaculty). */
+function facultyNeed(doc: jsPDF, f: FacultyGroup): number {
   const rowsH = f.classes.map((c) => rowHeight(doc, c));
-  const total = progH + BAR_H + rowsH.reduce((a, b) => a + b, 0);
-  const minFit = progH + BAR_H + rowsH[0] + 6;
+  const total = BAR_H + rowsH.reduce((a, b) => a + b, 0);
+  const minFit = BAR_H + (rowsH[0] ?? 0) + 6;
+  return total > 100 ? minFit : total + 6;
+}
+
+/** Start a new page unless `need` mm fit above the printable bottom. Returns the y to draw at. */
+function ensureRoom(ctx: Ctx, y: number, need: number): number {
+  if (SAFE_BOTTOM_MM - y >= need) return y;
+  ctx.addPage();
+  return SAFE_TOP_MM + 9;
+}
+
+/** One instructor: a single numbered header bar, then every pending class nested beneath it. */
+function placeFaculty(ctx: Ctx, f: FacultyGroup, y: number, no: number): number {
+  const { doc } = ctx;
+  const rowsH = f.classes.map((c) => rowHeight(doc, c));
+  const total = BAR_H + rowsH.reduce((a, b) => a + b, 0);
+  const minFit = BAR_H + (rowsH[0] ?? 0) + 6;
   const room = SAFE_BOTTOM_MM - y;
   const tall = total > 100;
 
@@ -386,12 +426,6 @@ function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: 
 
   const needHead = ctx.headerPage !== ctx.page || tall;
   const body: RowInput[] = [];
-  if (summaryLine) {
-    body.push([
-      { content: summaryLine, colSpan: 7, styles: { fontStyle: 'bold', fillColor: [255, 255, 255], minCellHeight: 6 } },
-    ]);
-  }
-  const barIdx = body.length;
   body.push([{ content: '', colSpan: 7, styles: { fillColor: WASH, minCellHeight: BAR_H } }]);
   for (const c of f.classes) {
     const st = (s: PeriodState): CellDef => ({
@@ -400,6 +434,7 @@ function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: 
     });
     body.push([c.program, c.subject, c.section, st(c.prelim), st(c.midTerm), st(c.final), c.outstanding]);
   }
+  const color = STATUS_COLOR[f.status];
 
   autoTable(doc, {
     ...tableBase(ctx),
@@ -410,24 +445,25 @@ function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: 
     rowPageBreak: 'avoid',
     columnStyles: Object.fromEntries(COL_W.map((w, i) => [i, { cellWidth: w }])),
     didDrawCell: (d) => {
-      if (d.section !== 'body' || d.row.index !== barIdx || d.column.index !== 0) return;
+      if (d.section !== 'body' || d.row.index !== 0 || d.column.index !== 0) return;
       const { x, y: cy, height } = d.cell;
       const base = cy + height / 2 + 1;
+      doc.setFillColor(...color).rect(x, cy, 1.6, height, 'F'); // status colour stripe
       doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...INK);
       const who = `${no}. ${f.teacher}`;
-      doc.text(who, x + 2, base);
-      let cx = x + 2 + doc.getTextWidth(who) + 2.5;
+      doc.text(who, x + 3.6, base);
+      let cx = x + 3.6 + doc.getTextWidth(who) + 2.5;
       doc.setFont('helvetica', 'normal');
       doc.text('-', cx, base);
       cx += doc.getTextWidth('-') + 2.5;
       const label = STATUS_LABEL[f.status];
-      doc.setFont('helvetica', 'bold').setFontSize(6.5);
+      doc.setFont('helvetica', 'bold').setFontSize(6.5).setTextColor(...color);
       const w = doc.getTextWidth(label) + 3.6;
-      doc.setDrawColor(110, 110, 110).setLineWidth(0.2);
+      doc.setDrawColor(...color).setLineWidth(0.25);
       doc.roundedRect(cx, cy + height / 2 - 2, w, 4, 0.9, 0.9, 'S');
       doc.text(label, cx + 1.8, base - 0.2);
       cx += w + 2.5;
-      doc.setFont('helvetica', 'normal').setFontSize(8);
+      doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...INK);
       doc.text('-', cx, base);
       cx += doc.getTextWidth('-') + 2.5;
       const n = f.classes.length;
@@ -437,6 +473,91 @@ function placeFaculty(ctx: Ctx, summaryLine: string | null, f: FacultyGroup, y: 
   });
   if (needHead) ctx.headerPage = ctx.page;
   return lastY(doc) + 2.5;
+}
+
+/** Coloured group heading: "NOT YET ENCODED (3)" over a rule in the same colour. */
+function drawTierHeading(doc: jsPDF, y: number, text: string, color: RGB): number {
+  doc.setFillColor(...color).rect(MX, y + 0.9, 2.4, 2.4, 'F');
+  doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...color);
+  doc.text(text, MX + 4.2, y + 3.2);
+  doc.setDrawColor(...color).setLineWidth(0.45);
+  doc.line(MX, y + 4.8, PAGE_W - MX, y + 4.8);
+  doc.setTextColor(...INK);
+  return y + TIER_HEAD_H;
+}
+
+/** Not Yet / Partially encoded: heading, then each instructor's numbered header bar and pending classes. */
+function drawFacultyTier(ctx: Ctx, y: number, status: FacultyStatus, list: FacultyGroup[]): number {
+  if (list.length === 0) return y;
+  y = ensureRoom(ctx, y, TIER_HEAD_H + facultyNeed(ctx.doc, list[0]));
+  y = drawTierHeading(ctx.doc, y, `${STATUS_LABEL[status]} (${list.length})`, STATUS_COLOR[status]);
+  list.forEach((f, i) => {
+    y = placeFaculty(ctx, f, y, i + 1);
+  });
+  return y + 1;
+}
+
+const NAME_ROW_H = 4.2;
+const NAME_COL_W = CONTENT_W / 2;
+
+function fitName(doc: jsPDF, text: string, maxW: number): string {
+  if (doc.getTextWidth(text) <= maxW) return text;
+  let t = text;
+  while (t.length > 1 && doc.getTextWidth(t + '...') > maxW) t = t.slice(0, -1);
+  return t + '...';
+}
+
+/** Fully encoded: instructor names only, numbered, in two columns that read top to bottom. */
+function drawFullyList(ctx: Ctx, y: number, names: string[]): number {
+  if (names.length === 0) return y;
+  const { doc } = ctx;
+  let done = 0;
+  while (done < names.length) {
+    const left = names.length - done;
+    y = ensureRoom(ctx, y, TIER_HEAD_H + Math.min(2, Math.ceil(left / 2)) * NAME_ROW_H + 2);
+    const label =
+      done === 0 ? `${STATUS_LABEL['FULLY ENCODED']} (${names.length})` : `${STATUS_LABEL['FULLY ENCODED']} (continued)`;
+    y = drawTierHeading(doc, y, label, GREEN);
+    const rowsAvail = Math.floor((SAFE_BOTTOM_MM - y - 1) / NAME_ROW_H);
+    const take = Math.min(left, rowsAvail * 2);
+    const rows = Math.ceil(take / 2);
+    doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...INK);
+    for (let k = 0; k < take; k++) {
+      const col = Math.floor(k / rows);
+      const row = k % rows;
+      const text = fitName(doc, `${done + k + 1}. ${names[done + k]}`, NAME_COL_W - 4);
+      doc.text(text, MX + 1.5 + col * NAME_COL_W, y + row * NAME_ROW_H + 3.2);
+    }
+    y += rows * NAME_ROW_H + 2;
+    done += take;
+  }
+  return y;
+}
+
+/** Program band: a tinted block with a dark edge and the full program label. */
+function drawProgramBand(ctx: Ctx, y: number, label: string): number {
+  const { doc } = ctx;
+  doc.setFont('helvetica', 'bold').setFontSize(9.5);
+  const lines = doc.splitTextToSize(label, CONTENT_W - 8) as string[];
+  const h = lines.length * 4.4 + 3.4;
+  doc.setFillColor(...WASH).rect(MX, y, CONTENT_W, h, 'F');
+  doc.setFillColor(...INK).rect(MX, y, 1.6, h, 'F');
+  doc.setTextColor(...INK);
+  lines.forEach((line, i) => doc.text(line, MX + 5, y + 4.6 + i * 4.4));
+  return y + h + 3;
+}
+
+function drawProgramIntro(ctx: Ctx, p: ProgramSection, y: number): number {
+  const s = p.summary;
+  y = drawProgramBand(ctx, y, formatProgramLabel(s.program));
+  y = drawKpis(
+    ctx,
+    y,
+    { headcount: s.total, fully: s.counts['FULLY ENCODED'], partial: s.counts['PARTIALLY ENCODED'], notYet: s.counts['NOT YET ENCODED'] },
+    'Program Faculty Headcount',
+    5,
+  );
+  return drawProgress(ctx, y, p.progress, 'Examination progress', 3);
 }
 
 function drawDetail(ctx: Ctx) {
@@ -449,20 +570,25 @@ function drawDetail(ctx: Ctx) {
     doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...INK);
     doc.text(g.college, MX, y);
     doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...MUTED);
-    doc.text('Outstanding faculty: Partially Encoded and Not Yet Encoded', MX, y + 5);
+    doc.text('Faculty status by program: Not Yet Encoded, Partially Encoded and Fully Encoded', MX, y + 5);
     y += 11;
 
-    let no = 0; // faculty number restarts at 1 for every college and runs on across its programs
-    for (const p of g.programs) {
-      const s = p.summary;
-      const line =
-        `${formatProgramLabel(s.program)}  |  ${s.total} faculty: ${s.counts['FULLY ENCODED']} fully, ` +
-        `${s.counts['PARTIALLY ENCODED']} partial, ${s.counts['NOT YET ENCODED']} not yet  |  ` +
-        `Prelim ${pct(s.prelimPct)}, Mid Term ${pct(s.midTermPct)}, Final ${pct(s.finalPct)}`;
-      p.faculty.forEach((f, i) => {
-        y = placeFaculty(ctx, i === 0 ? line : null, f, y, ++no);
-      });
-    }
+    g.programs.forEach((p, i) => {
+      // Programs flow on; start a new page only when the header, KPI box and bars (plus the start of
+      // the first status group, so they are never left alone at the bottom) do not fit.
+      const bandLines = (doc.splitTextToSize(formatProgramLabel(p.summary.program), CONTENT_W - 8) as string[]).length;
+      const need = bandLines * 4.4 + 3.4 + PROGRAM_BODY_H + TIER_HEAD_H + FIRST_BLOCK_MIN;
+      if (SAFE_BOTTOM_MM - y < need) {
+        ctx.addPage();
+        y = SAFE_TOP_MM + 9;
+      } else if (i > 0) {
+        y += PROGRAM_GAP;
+      }
+      y = drawProgramIntro(ctx, p, y);
+      y = drawFacultyTier(ctx, y, 'NOT YET ENCODED', p.notYet);
+      y = drawFacultyTier(ctx, y, 'PARTIALLY ENCODED', p.partial);
+      y = drawFullyList(ctx, y, p.fully);
+    });
   }
   ctx.college = null;
 }

@@ -3,7 +3,7 @@ import {
   computeReport,
   filterRowsByProgram,
   formatSemester,
-  listFaculty,
+  listFacultyByProgram,
   listOutstanding,
   type FacultyStatus,
   type OutstandingRow,
@@ -30,12 +30,26 @@ export interface CollegeRow {
   finalPct: number | null;
 }
 
-/** One instructor within one program: a single header, all outstanding classes nested under it. */
+/** One instructor within one program: a single header, all pending classes nested under it. */
 export interface FacultyGroup {
   teacher: string;
-  /** Status within the college (matches the college summary table). */
+  /** Status within this program (matches the program's KPI counts). */
   status: FacultyStatus;
+  /** Only classes that still owe grades; completed classes are never listed. */
   classes: OutstandingRow[];
+}
+
+/** One academic program of a college: its KPI counts, period progress and faculty in three status tiers. */
+export interface ProgramSection {
+  summary: ProgramSummary;
+  /** Submitted / total classes per exam period for this program, like the institutional `progress`. */
+  progress: { prelim: PeriodStat; midTerm: PeriodStat; final: PeriodStat };
+  /** NOT YET ENCODED, with their pending class rows. */
+  notYet: FacultyGroup[];
+  /** PARTIALLY ENCODED, with their pending class rows. */
+  partial: FacultyGroup[];
+  /** FULLY ENCODED: sorted instructor names only. */
+  fully: string[];
 }
 
 export interface VpaaModel {
@@ -49,10 +63,10 @@ export interface VpaaModel {
   kpis: { headcount: number; fully: number; partial: number; notYet: number };
   progress: { prelim: PeriodStat; midTerm: PeriodStat; final: PeriodStat };
   colleges: CollegeRow[];
-  /** Only classes that still owe grades, grouped college -> program -> faculty. */
+  /** Every college and every program that has faculty, grouped college -> program -> status tier. */
   groups: {
     college: string;
-    programs: { summary: ProgramSummary; faculty: FacultyGroup[] }[];
+    programs: ProgramSection[];
   }[];
   excludedPlaceholderRows: number;
 }
@@ -111,20 +125,37 @@ export function buildVpaaModel(
     finalPct: pctOf(c.periods.FINAL.submitted, c.periods.FINAL.total),
   }));
 
-  const groups = listOutstanding(scopedRows).map((g) => {
-    const summaries = computeProgramSummary(scopedRows, g.college);
-    const statusOf = new Map(listFaculty(scopedRows, g.college).map((f) => [f.teacher, f.status]));
+  // Pending class rows per "college|program", so a program's tiers can show only what is still owed.
+  const pending = new Map<string, OutstandingRow[]>();
+  for (const g of listOutstanding(scopedRows)) {
+    for (const p of g.programs) pending.set(g.college + '|' + p.program, p.rows);
+  }
+
+  const groups = report.colleges.map((c) => {
+    const facultyByProgram = listFacultyByProgram(scopedRows, c.college);
     return {
-      college: g.college,
-      programs: g.programs.map((p) => {
-        const byTeacher = new Map<string, OutstandingRow[]>();
-        for (const r of p.rows) byTeacher.set(r.teacher, [...(byTeacher.get(r.teacher) ?? []), r]);
-        const faculty: FacultyGroup[] = [...byTeacher].map(([teacher, classes]) => ({
-          teacher,
-          status: statusOf.get(teacher) ?? 'NOT YET ENCODED',
-          classes,
-        }));
-        return { summary: summaries.find((s) => s.program === p.program)!, faculty };
+      college: c.college,
+      programs: computeProgramSummary(scopedRows, c.college).map((summary): ProgramSection => {
+        const faculty = facultyByProgram.get(summary.program) ?? []; // status within this program
+        const rowsByTeacher = new Map<string, OutstandingRow[]>();
+        for (const r of pending.get(c.college + '|' + summary.program) ?? []) {
+          rowsByTeacher.set(r.teacher, [...(rowsByTeacher.get(r.teacher) ?? []), r]);
+        }
+        const tier = (status: FacultyStatus): FacultyGroup[] =>
+          faculty
+            .filter((f) => f.status === status)
+            .map((f) => ({ teacher: f.teacher, status, classes: rowsByTeacher.get(f.teacher) ?? [] }));
+        return {
+          summary,
+          progress: {
+            prelim: stat(summary.periods.PRELIM),
+            midTerm: stat(summary.periods['MID TERM']),
+            final: stat(summary.periods.FINAL),
+          },
+          notYet: tier('NOT YET ENCODED'),
+          partial: tier('PARTIALLY ENCODED'),
+          fully: faculty.filter((f) => f.status === 'FULLY ENCODED').map((f) => f.teacher),
+        };
       }),
     };
   });
