@@ -32,7 +32,7 @@ State at end of session (all committed on `master`, tree clean):
 - greploop: NOT run. No diff exists vs `master` (the auth code is in the root commit). Decision: skip, and run it on the next feature branch or PR diff.
 - ship preflight (`--first-deploy --no-ci`): FAIL / do not deploy. `Pushed` fails because no `origin` remote exists. Warnings: no `.github/workflows` CI, no Node pin, nothing live to compare. No deploy target is defined and nothing was deployed.
 - gitleaks is installed via WinGet but not on PATH; add `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gitleaks.Gitleaks_Microsoft.Winget.Source_8wekyb3d8bbwe` to PATH before running scanloop.
-- Memory policy: session memory stays in this file only. Do NOT write to the Obsidian vault for this project (user instruction).
+- Memory policy: project-level status, milestones, and decisions sync to `C:\Users\MarvinJhayAdorable\Obsidian\My Vault\Projects\EdTech Tools.md` (plus `00 Home.md` and `log.md`); granular per-branch TDD and check logs stay in this file.
 
 Next steps:
 1. Confirm or correct the assumed registration spec in `tests/auth.test.ts`.
