@@ -72,11 +72,35 @@ export interface VpaaModel {
 }
 
 const squash = (s: string) => s.trim().replace(/\s+/g, ' ');
-const slugify = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+const sanitizeFilenamePart = (s: string) =>
+  squash(s)
+    .replace(/[\\/:*?"<>|]/g, '')
+    .trim();
+
+const COLLEGE_ACRONYMS: Record<string, string> = {
+  'college of business': 'COB',
+  'college of criminal justice': 'CCJ',
+  'college of law': 'COL',
+  'college of liberal arts sciences and education': 'CLASE',
+  'college of liberal arts, sciences and education': 'CLASE',
+  'college of nursing, nutrition and dietetics': 'CNND',
+  'college of nursing nutrition and dietetics': 'CNND',
+  'college of pharmacy and medical technology': 'CPMT',
+  'college of technology': 'COT',
+  'senior high school main campus': 'SHS',
+};
+
+function collegeCode(college: string): string {
+  const clean = sanitizeFilenamePart(college);
+  return COLLEGE_ACRONYMS[clean.toLowerCase()] ?? clean;
+}
+
+function formatFileSemester(semester: string): string {
+  const clean = sanitizeFilenamePart(semester).replace(/,/g, '');
+  if (!clean) return '';
+  return clean.replace(/\bA\.?Y\.?\s*(?:20)?(\d{2})\s*-\s*(?:20)?(\d{2})\b/i, 'AY-$1-$2');
+}
+
 const pctOf = (submitted: number, total: number) => (total === 0 ? null : Math.round((submitted / total) * 100));
 const stat = (p: { submitted: number; total: number }): PeriodStat => ({ ...p, pct: pctOf(p.submitted, p.total) });
 
@@ -88,15 +112,13 @@ export function formatTimestamp(d: Date): string {
 }
 
 export function reportFileName(semester: string, college?: string, program?: string, grouping: Grouping = 'faculty'): string {
-  const parts = [
-    college ? slugify(college) : '',
-    program ? slugify(program) : '',
-    grouping === 'section' ? 'by-section' : '',
-    slugify(semester),
-  ].filter(Boolean);
-  return parts.length
-    ? `grade-encoding-status-report-${parts.join('-')}.pdf`
-    : 'grade-encoding-status-report.pdf';
+  const code = college ? collegeCode(college) : '';
+  const prog = program ? sanitizeFilenamePart(program) : '';
+  const prefix = code ? (prog ? `${code} (${prog}) - ` : `${code} - `) : prog ? `${prog} - ` : '';
+  const sem = formatFileSemester(semester);
+  const mode = grouping === 'section' ? ' (By Section)' : '';
+  const base = `${prefix}Grade Encoding Status Report${sem ? ` ${sem}` : ''}${mode}`;
+  return `${base}.pdf`;
 }
 
 /** Pure data for the VPAA report; the renderer only draws it. Optionally scoped to one college and program. */

@@ -153,12 +153,12 @@ describe('section-grouped report output', () => {
     expect(buildVpaaModel(rows, NOW).grouping).toBe('faculty');
     expect(buildVpaaModel(rewriteRowsByOwningCollege(rows), NOW, undefined, undefined, 'section').grouping).toBe('section');
   });
-  it('adds a by-section slug to the file name only in section mode', () => {
+  it('adds a (By Section) tag to the file name only in section mode', () => {
     expect(reportFileName('1st Sem, AY 2026-2027', CLASE, undefined, 'section')).toBe(
-      'grade-encoding-status-report-college-of-liberal-arts-sciences-and-education-by-section-1st-sem-ay-2026-2027.pdf',
+      'CLASE - Grade Encoding Status Report 1st Sem AY-26-27 (By Section).pdf',
     );
     expect(reportFileName('1st Sem, AY 2026-2027', CLASE, undefined, 'faculty')).toBe(
-      'grade-encoding-status-report-college-of-liberal-arts-sciences-and-education-1st-sem-ay-2026-2027.pdf',
+      'CLASE - Grade Encoding Status Report 1st Sem AY-26-27.pdf',
     );
   });
   it('notes the grouping in the PDF and the copied summary when switched', () => {

@@ -63,8 +63,8 @@ describe("formatTimestamp / reportFileName", () => {
     expect(formatTimestamp(NOW)).toBe("November 11, 2026, 3:05 PM");
   });
   it("builds a safe file name from the semester", () => {
-    expect(reportFileName("2nd Sem, AY 2025-2026")).toBe("grade-encoding-status-report-2nd-sem-ay-2025-2026.pdf");
-    expect(reportFileName("")).toBe("grade-encoding-status-report.pdf");
+    expect(reportFileName("2nd Sem, AY 2025-2026")).toBe("Grade Encoding Status Report 2nd Sem AY-25-26.pdf");
+    expect(reportFileName("")).toBe("Grade Encoding Status Report.pdf");
   });
 });
 
@@ -346,11 +346,14 @@ describe("renderVpaaPdfBlob", () => {
 });
 
 describe("per-college report", () => {
-  it("builds a file name with the college slug when a college is specified", () => {
-    expect(reportFileName("2nd Sem, AY 2025-2026", "College of Technology")).toBe(
-      "grade-encoding-status-report-college-of-technology-2nd-sem-ay-2025-2026.pdf",
+  it("builds a file name with the college acronym when a college is specified", () => {
+    expect(reportFileName("1st Sem, AY 2026-2027", "College of Criminal Justice")).toBe(
+      "CCJ - Grade Encoding Status Report 1st Sem AY-26-27.pdf",
     );
-    expect(reportFileName("", "College of Law")).toBe("grade-encoding-status-report-college-of-law.pdf");
+    expect(reportFileName("2nd Sem, AY 2025-2026", "College of Technology")).toBe(
+      "COT - Grade Encoding Status Report 2nd Sem AY-25-26.pdf",
+    );
+    expect(reportFileName("", "College of Law")).toBe("COL - Grade Encoding Status Report.pdf");
   });
 
   it("scopes KPIs, progress, summary and detail groups strictly to the selected college", () => {
@@ -400,9 +403,9 @@ describe("program-scoped report", () => {
     expect(m.groups[0].programs.map((p) => p.summary.program).sort()).toEqual(["BS CpE", "BS IT"]);
   });
 
-  it("adds the program to the file name between the college and the semester", () => {
+  it("adds the program to the file name beside the college acronym", () => {
     expect(reportFileName("2nd Sem, AY 2025-2026", TECH, "BS IT")).toBe(
-      "grade-encoding-status-report-college-of-technology-bs-it-2nd-sem-ay-2025-2026.pdf",
+      "COT (BS IT) - Grade Encoding Status Report 2nd Sem AY-25-26.pdf",
     );
   });
 
