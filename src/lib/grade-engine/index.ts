@@ -251,10 +251,25 @@ export interface FacultyDetail {
  * without it, all classes are used and the status is the university-level one.
  */
 export function listFaculty(rows: RawRow[], college?: string, program?: string): FacultyDetail[] {
-  const byTeacher = new Map<string, ClassRecord[]>();
-  for (const c of scopedClasses(rows, college, program)) {
-    byTeacher.set(c.teacher, [...(byTeacher.get(c.teacher) ?? []), c]);
+  return facultyDetails(scopedClasses(rows, college, program));
+}
+
+/**
+ * Faculty detail for every program of one college, keyed by program (sorted). Each entry equals
+ * `listFaculty(rows, college, program)` but the rows are only turned into classes once, which keeps
+ * the report fast when a college has many programs.
+ */
+export function listFacultyByProgram(rows: RawRow[], college: string): Map<string, FacultyDetail[]> {
+  const byProgram = new Map<string, ClassRecord[]>();
+  for (const c of scopedClasses(rows, college)) {
+    byProgram.set(c.program, [...(byProgram.get(c.program) ?? []), c]);
   }
+  return new Map([...byProgram].sort(([a], [b]) => cmp(a, b)).map(([program, cs]) => [program, facultyDetails(cs)]));
+}
+
+function facultyDetails(classes: ClassRecord[]): FacultyDetail[] {
+  const byTeacher = new Map<string, ClassRecord[]>();
+  for (const c of classes) byTeacher.set(c.teacher, [...(byTeacher.get(c.teacher) ?? []), c]);
   return [...byTeacher]
     .map(([teacher, cs]) => ({
       teacher,

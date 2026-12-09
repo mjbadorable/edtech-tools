@@ -7,6 +7,7 @@ import {
   computeReport,
   parseRows,
   listFaculty,
+  listFacultyByProgram,
   extractProgram,
   computeProgramSummary,
   listPrograms,
@@ -308,6 +309,11 @@ describe("program aggregation", () => {
     expect(list.map((f) => f.teacher)).toEqual(["A", "B"]);
     expect(list.find((f) => f.teacher === "A")).toMatchObject({ status: "FULLY ENCODED" });
     expect(list.every((f) => f.classes.every((c) => c.program === "BS CpE"))).toBe(true);
+  });
+  it("listFacultyByProgram returns, in one pass, what listFaculty returns for each program", () => {
+    const byProgram = listFacultyByProgram(rows, ENG);
+    expect([...byProgram.keys()]).toEqual(listPrograms(rows, ENG));
+    for (const [program, faculty] of byProgram) expect(faculty).toEqual(listFaculty(rows, ENG, program));
   });
 });
 
