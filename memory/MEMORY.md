@@ -206,3 +206,11 @@ Next steps:
 ## Repo hygiene
 - Secrets are never committed. scanloop (gitleaks required) runs before greploop.
 - Scanner outputs (`.scanloop/*`, `.greploop/*`), `node_modules/`, `dist/`, `.claude-config/`, `.idea/` and `agentic-framework-kit/` are gitignored.
+
+## Session handoff (2026-12-09) - per-program PDF KPIs, progress bars, and 3-tier status groups (branch `feat/pdf-program-sections`)
+- Tests: `npm test` 153/153 pass across 7 files (was 139; +1 in `tests/grade-report.test.ts`, +13 in `tests/vpaa-report.test.ts`); `npm run typecheck` and `npm run build` exit 0; `/` and `/grade-report` prerender static.
+- Engine (`src/lib/grade-engine/index.ts`): added `listFacultyByProgram` (Red-Green TDD) to avoid re-parsing all rows per program (model build stays ~0.6 s on 9,733-row export instead of 5.7 s).
+- Model (`src/lib/vpaa-report/model.ts`): includes every program per college (including 100% fully-encoded programs); partitions each program's faculty into `notYet`, `partial`, and `fully` (names only) using per-program status; adds per-program `progress` (`{submitted, total, pct}` for Prelim, Mid Term, Final).
+- PDF (`src/lib/vpaa-report/pdf.ts`): shared `drawKpis` and `drawProgress` helpers used on Page 1 and every program section; bold `formatProgramLabel` band + 4-column KPI box + `EXAMINATION PROGRESS` bars + color-coded groups (red Not Yet, amber Partially, green 2-column numbered Fully Encoded name list); keep-with-next margin avoids orphaned program headers; empty groups omitted; numbering restarts at 1 per group.
+- Gates: `gitleaks` CLEAN (47 commits scanned, 0 leaks); `typecheck`, `vitest`, and `next build` exit 0; merged `--no-ff` into `master` and pushed to `origin/master` (auto-deploying to `https://edtech-tools.vercel.app/`).
+- Still open: printed paper review, narrow-screen Warnings tables check, Tool 03 (NEO LMS Account Migration).
