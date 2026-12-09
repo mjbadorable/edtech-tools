@@ -50,14 +50,6 @@ export default function RootLayout({
               </span>
             </div>
             <div className="flex shrink-0 items-center gap-2.5">
-              <div
-                className="flex items-center gap-2 rounded-full border border-hair bg-surface px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-ink-2"
-                title="Local-First (Offline)"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden></span>
-                <span className="hidden sm:inline">Local-First (Offline)</span>
-                <span className="sr-only sm:hidden">Local-First (Offline)</span>
-              </div>
               <ThemeToggle />
             </div>
           </div>
