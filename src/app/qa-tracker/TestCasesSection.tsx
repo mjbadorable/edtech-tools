@@ -1,7 +1,7 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Check, ChevronDown, HelpCircle, MoreHorizontal, Plus, Search } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import {
   QA_BTN_ICON,
@@ -18,11 +18,12 @@ import { formatDisplayDate } from '@/lib/qa-tracker/calendar';
 import {
   MANUAL_QA_STATUSES,
   TEST_CASE_TYPES,
+  type QaBug,
   type QaTestCase,
   type TestCaseStatus,
   type TestCaseType,
 } from '@/lib/qa-tracker/types';
-import { splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
+import { computeModuleHealth, findLinkedBugs, splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
 
 const GUIDE: { key: TestCaseStatus; label: string; desc: string }[] = [
   { key: 'Pass', label: 'Passed', desc: 'Expected result verified cleanly.' },
@@ -44,8 +45,12 @@ const TYPE_LABEL: Record<TestCaseType, string> = {
 
 interface Props {
   testCases: QaTestCase[];
+  bugs: QaBug[];
   filter: 'All' | TestCaseStatus;
   onFilterChange: (f: 'All' | TestCaseStatus) => void;
+  externalSearch?: string;
+  onClearExternalSearch?: () => void;
+  onJumpToBug?: (query: string) => void;
   onAdd: (input: {
     module: string;
     testType: TestCaseType;
@@ -74,8 +79,12 @@ interface Props {
 
 export function TestCasesSection({
   testCases,
+  bugs,
   filter,
   onFilterChange,
+  externalSearch,
+  onClearExternalSearch,
+  onJumpToBug,
   onAdd,
   onUpdate,
   onLogDefectFromCase,
@@ -83,6 +92,7 @@ export function TestCasesSection({
   onDelete,
 }: Props) {
   const [search, setSearch] = useState('');
+  const [activeModule, setActiveModule] = useState<string | null>(null);
   const [showGuide, setShowGuide] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -102,20 +112,34 @@ export function TestCasesSection({
     notes: string;
   } | null>(null);
 
+  useEffect(() => {
+    if (externalSearch) {
+      setSearch(externalSearch);
+      setActiveModule(null);
+      onClearExternalSearch?.();
+    }
+  }, [externalSearch, onClearExternalSearch]);
+
+  const moduleHealth = useMemo(() => computeModuleHealth(testCases, bugs), [testCases, bugs]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return testCases.filter((tc) => {
       if (filter !== 'All' && tc.status !== filter) return false;
+      if (activeModule && (tc.module.trim() || 'General').toLowerCase() !== activeModule.toLowerCase()) {
+        return false;
+      }
       if (!q) return true;
       return (
         tc.code.toLowerCase().includes(q) ||
         tc.module.toLowerCase().includes(q) ||
         tc.scenario.toLowerCase().includes(q) ||
         tc.expectedResult.toLowerCase().includes(q) ||
-        (tc.actualResult ?? '').toLowerCase().includes(q)
+        (tc.actualResult ?? '').toLowerCase().includes(q) ||
+        (tc.bugTicket ?? '').toLowerCase().includes(q)
       );
     });
-  }, [testCases, filter, search]);
+  }, [testCases, filter, activeModule, search]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -289,6 +313,77 @@ export function TestCasesSection({
         </form>
       )}
 
+      {/* Module health strip (Plane-inspired scope grouping) */}
+      {moduleHealth.length > 0 && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-sm font-medium text-qa-ink2">
+              <Layers className="h-4 w-4 text-qa-ink3" aria-hidden />
+              <span>Modules</span>
+              <span className="text-qa-ink4 tabular-nums">({moduleHealth.length})</span>
+            </div>
+            {activeModule && (
+              <button
+                type="button"
+                onClick={() => setActiveModule(null)}
+                className="text-xs font-medium text-qa-link hover-fine:underline"
+              >
+                Clear module filter
+              </button>
+            )}
+          </div>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {moduleHealth.map((mh) => {
+              const selected = activeModule?.toLowerCase() === mh.module.toLowerCase();
+              return (
+                <button
+                  key={mh.module}
+                  type="button"
+                  onClick={() => setActiveModule(selected ? null : mh.module)}
+                  aria-pressed={selected}
+                  className={`flex flex-col gap-2 rounded-[16px] p-4 text-left transition-all duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                    selected ? 'bg-qa-ink text-qa-bg' : 'bg-qa-s1 text-qa-ink hover-fine:bg-qa-s2'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="truncate text-sm font-semibold">{mh.module}</span>
+                    {mh.openBugs > 0 && (
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                          selected ? 'bg-qa-bg/15 text-qa-bg' : 'bg-qa-red-b text-qa-red-t'
+                        }`}
+                      >
+                        <Bug className="h-3 w-3" aria-hidden />
+                        {mh.openBugs}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-xs tabular-nums opacity-80">
+                    <span>
+                      {mh.passed}/{mh.total} passed
+                    </span>
+                    <span>{mh.passRate}%</span>
+                  </div>
+                  <div
+                    className={`h-1.5 w-full overflow-hidden rounded-full ${
+                      selected ? 'bg-qa-bg/20' : 'bg-qa-track'
+                    }`}
+                  >
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${mh.passRate}%`,
+                        backgroundColor: selected ? 'currentColor' : '#10b981',
+                      }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Test case cards */}
       {filtered.length === 0 ? (
         <div className={`${QA_PANEL} p-10 text-center text-sm text-qa-ink3`}>No test cases match this filter.</div>
@@ -299,17 +394,34 @@ export function TestCasesSection({
             const title = steps[0] ?? tc.scenario;
             const tone = QA_STATUS_PILL(tc.status);
             const isEditing = editingId === tc.id && draft !== null;
+            const linkedBugs = findLinkedBugs(tc, bugs);
+            const jumpQuery = tc.bugTicket?.trim() || linkedBugs[0]?.testCaseCode || tc.code;
 
             return (
               <article key={tc.id} className={`${QA_PANEL} flex flex-wrap justify-between gap-6 p-6`}>
                 {/* Left content */}
                 <div className="min-w-0 flex-1 space-y-4" style={{ flexBasis: '540px' }}>
                   <div className="space-y-1">
-                    <p className="text-sm text-qa-ink3">
-                      <span className="font-mono text-xs text-qa-ink2">{tc.code}</span> · {tc.module} ·{' '}
-                      {TYPE_LABEL[tc.testType ?? 'FUNC']}
-                      {tc.roleScope ? ` · ${tc.roleScope}` : ''}
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-qa-ink3">
+                      <span className="font-mono text-xs text-qa-ink2">{tc.code}</span>
+                      <span>· {tc.module} · {TYPE_LABEL[tc.testType ?? 'FUNC']}{tc.roleScope ? ` · ${tc.roleScope}` : ''}</span>
+                      {(tc.bugTicket || linkedBugs.length > 0) && onJumpToBug && (
+                        <button
+                          type="button"
+                          onClick={() => onJumpToBug(jumpQuery)}
+                          className="inline-flex items-center gap-1 rounded-full bg-qa-red-b px-2.5 py-0.5 text-xs font-semibold text-qa-red-t transition-transform duration-150 active:scale-[0.97] hover-fine:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                          title="View linked defect in Bug log"
+                        >
+                          <Bug className="h-3 w-3" aria-hidden />
+                          <span>
+                            {tc.bugTicket
+                              ? tc.bugTicket
+                              : `${linkedBugs.length} linked ${linkedBugs.length === 1 ? 'bug' : 'bugs'}`}
+                          </span>
+                          <ArrowUpRight className="h-3 w-3" aria-hidden />
+                        </button>
+                      )}
+                    </div>
                     <h3 className="text-xl font-semibold tracking-tight text-qa-ink">{title}</h3>
                   </div>
 

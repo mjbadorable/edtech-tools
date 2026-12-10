@@ -532,7 +532,12 @@ describe('QA Tracker v2 helpers', () => {
   });
 });
 
-import { groupMilestonesByPhase } from '../src/lib/qa-tracker/v2Helpers';
+import {
+  computeModuleHealth,
+  findLinkedBugs,
+  groupMilestonesByPhase,
+  nextBugStatus,
+} from '../src/lib/qa-tracker/v2Helpers';
 
 describe('Timeline phase grouping', () => {
   it('groups milestones into Phase 1 and Phase 2 with completion counts', () => {
@@ -545,6 +550,35 @@ describe('Timeline phase grouping', () => {
     expect(groups.map((g) => ({ phase: g.phase, done: g.doneCount, total: g.totalCount, pct: g.pct }))).toEqual([
       { phase: 'Phase 1', done: 1, total: 2, pct: 50 },
       { phase: 'Phase 2', done: 1, total: 1, pct: 100 },
+    ]);
+  });
+});
+
+describe('Plane-inspired QA helpers', () => {
+  it('advances bug statuses sequentially through Kanban columns', () => {
+    expect(nextBugStatus('Open')).toBe('In Progress');
+    expect(nextBugStatus('In Progress')).toBe('Retest');
+    expect(nextBugStatus('Retest')).toBe('Closed');
+    expect(nextBugStatus('Closed')).toBeNull();
+  });
+
+  it('links bugs by exact code, ticket, or requirement prefix and computes module health', () => {
+    const cases: QaTestCase[] = [
+      { id: 't1', systemId: 's', code: 'ADM-001-01', module: 'Login Page', testType: 'UI', roleScope: 'Faculty', scenario: 'Load login', expectedResult: 'Loads', actualResult: '', bugTicket: 'BUG-123', testedBy: 'Marvin', dateTested: '', status: 'Pass', notes: '', updatedAt: 1 },
+      { id: 't2', systemId: 's', code: 'ADM-001-02', module: 'Login Page', testType: 'FUNC', roleScope: 'Faculty', scenario: 'Submit creds', expectedResult: 'Logs in', actualResult: '', bugTicket: '', testedBy: 'Marvin', dateTested: '', status: 'Pending', notes: '', updatedAt: 1 },
+      { id: 't3', systemId: 's', code: 'DEL-001-01', module: 'Deliverables', testType: 'FUNC', roleScope: 'Faculty', scenario: 'Upload PDF', expectedResult: 'Saved', actualResult: '', bugTicket: '', testedBy: 'Marvin', dateTested: '', status: 'Pass', notes: '', updatedAt: 1 },
+    ];
+    const bugs: QaBug[] = [
+      { id: 'b1', systemId: 's', title: 'Login button misaligned', severity: 'Medium', status: 'Open', testCaseCode: 'BUG-123', stepsToReproduce: '', actualResult: '', expectedResult: '', createdAt: 1, updatedAt: 1 },
+      { id: 'b2', systemId: 's', title: 'Session timeout on login', severity: 'High', status: 'In Progress', testCaseCode: 'ADM-001', stepsToReproduce: '', actualResult: '', expectedResult: '', createdAt: 1, updatedAt: 1 },
+      { id: 'b3', systemId: 's', title: 'Old login bug', severity: 'Low', status: 'Closed', testCaseCode: 'ADM-001', stepsToReproduce: '', actualResult: '', expectedResult: '', createdAt: 1, updatedAt: 1 },
+    ];
+
+    expect(findLinkedBugs(cases[0], bugs).map((b) => b.id)).toEqual(['b1', 'b2', 'b3']);
+    const health = computeModuleHealth(cases, bugs);
+    expect(health).toEqual([
+      { module: 'Login Page', total: 2, passed: 1, pending: 1, failed: 0, passRate: 50, openBugs: 2 },
+      { module: 'Deliverables', total: 1, passed: 1, pending: 0, failed: 0, passRate: 100, openBugs: 0 },
     ]);
   });
 });

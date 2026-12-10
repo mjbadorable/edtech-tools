@@ -208,3 +208,20 @@ body {
     transform: scale(0.96) translateY(-4px);
   }
 }
+
+/* Contained scroll boxes (Bug log list and board columns): thin scrollbar in the theme's tones. */
+.qa-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--qa-hov) transparent;
+  scrollbar-gutter: stable;
+}
+.qa-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.qa-scroll::-webkit-scrollbar-thumb {
+  background: var(--qa-hov);
+  border-radius: 999px;
+}
+.qa-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}

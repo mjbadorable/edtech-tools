@@ -62,6 +62,11 @@ export const qaApi = {
     { passcode: string; systemId: string; phase: SystemPhase },
     null
   >('qaTracker:updateSystemPhase'),
+  updateSystemName: makeFunctionReference<
+    'mutation',
+    { passcode: string; systemId: string; name: string },
+    null
+  >('qaTracker:updateSystemName'),
   deleteSystem: makeFunctionReference<'mutation', { passcode: string; systemId: string }, null>(
     'qaTracker:deleteSystem',
   ),
