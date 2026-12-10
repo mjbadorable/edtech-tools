@@ -11,6 +11,7 @@ import {
   FileText,
   Lock,
   MoreHorizontal,
+  Pencil,
   Plus,
   Share2,
   Unlock,
@@ -153,6 +154,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const data = useQuery(qaApi.getWorkspace, { passcode });
   const createSystem = useMutation(qaApi.createSystem);
   const updateSystemPhase = useMutation(qaApi.updateSystemPhase);
+  const updateSystemName = useMutation(qaApi.updateSystemName);
   const deleteSystem = useMutation(qaApi.deleteSystem);
   const createMilestone = useMutation(qaApi.createMilestone);
   const updateMilestoneStatus = useMutation(qaApi.updateMilestoneStatus);
@@ -179,7 +181,14 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   );
 
   const [showNewSystem, setShowNewSystem] = useState(false);
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const [savingName, setSavingName] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const editNameBtnRef = useRef<HTMLButtonElement>(null);
   const [toast, setToast] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [caseSearchJump, setCaseSearchJump] = useState<string | undefined>(undefined);
+  const [bugSearchJump, setBugSearchJump] = useState<string | undefined>(undefined);
 
   const importFileRef = useRef<HTMLInputElement>(null);
   const [importPreview, setImportPreview] = useState<{ fileName: string; result: QaImportResult } | null>(null);
@@ -192,6 +201,14 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const [sysVersion, setSysVersion] = useState('');
 
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
+
+  // Leave rename mode when switching systems; focus and select the field when it opens.
+  useEffect(() => {
+    setEditingName(false);
+  }, [selectedId]);
+  useEffect(() => {
+    if (editingName) nameInputRef.current?.select();
+  }, [editingName]);
 
   // Read initial tab & filter from URL query params
   useEffect(() => {
@@ -292,6 +309,41 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     setSysVersion('');
     setShowNewSystem(false);
     flash('ok', `Registered ${sysCode.trim().toUpperCase()}.`);
+  }
+
+  function startRename() {
+    if (!activeSystem) return;
+    setNameDraft(activeSystem.name);
+    setEditingName(true);
+  }
+
+  function cancelRename() {
+    setEditingName(false);
+    requestAnimationFrame(() => editNameBtnRef.current?.focus());
+  }
+
+  async function handleRename(e: React.FormEvent) {
+    e.preventDefault();
+    if (!activeSystem || savingName) return;
+    const next = nameDraft.replace(/\s+/g, ' ').trim();
+    if (!next) {
+      flash('error', 'System name cannot be empty.');
+      return;
+    }
+    if (next === activeSystem.name) {
+      cancelRename();
+      return;
+    }
+    setSavingName(true);
+    try {
+      await updateSystemName({ passcode, systemId: activeSystem.id, name: next });
+      flash('ok', 'System name updated.');
+      cancelRename();
+    } catch (err) {
+      flash('error', err instanceof Error ? err.message : 'Could not rename the system.');
+    } finally {
+      setSavingName(false);
+    }
   }
 
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -548,7 +600,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
 
       {/* 1. Title Row */}
       <section className="flex flex-wrap items-end justify-between gap-6">
-        <div className="min-w-0 space-y-2">
+        <div className={`min-w-0 space-y-2 ${editingName ? 'w-full' : ''}`}>
           <div className="flex items-center gap-1.5 text-sm text-qa-ink3">
             <span>QA tracker</span>
             {activeSystem && (
@@ -559,16 +611,63 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
             )}
           </div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1
-              className="font-bold text-qa-ink"
-              style={{
-                fontSize: 'clamp(26px, 3.2vw, 40px)',
-                letterSpacing: '-0.03em',
-                lineHeight: 1.05,
-              }}
-            >
-              {activeSystem ? activeSystem.name : 'QA System Tracker'}
-            </h1>
+            {editingName && activeSystem ? (
+              <form onSubmit={handleRename} className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+                <label htmlFor="qa-system-name" className="sr-only">
+                  System name
+                </label>
+                <input
+                  id="qa-system-name"
+                  ref={nameInputRef}
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      cancelRename();
+                    }
+                  }}
+                  maxLength={100}
+                  disabled={savingName}
+                  autoFocus
+                  className="min-h-[52px] min-w-0 flex-1 basis-[420px] rounded-[14px] bg-qa-s3 px-4 font-bold text-qa-ink outline-none ring-2 ring-qa-link/60 transition-shadow focus:ring-qa-link"
+                  style={{ fontSize: 'clamp(22px, 2.6vw, 32px)', letterSpacing: '-0.02em' }}
+                />
+                <button type="submit" disabled={savingName} className={QA_BTN_PRIMARY}>
+                  <Check className="h-4 w-4" aria-hidden />
+                  {savingName ? 'Saving…' : 'Save'}
+                </button>
+                <button type="button" onClick={cancelRename} disabled={savingName} className={QA_BTN_SECONDARY}>
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <>
+                <h1
+                  className="font-bold text-qa-ink"
+                  style={{
+                    fontSize: 'clamp(26px, 3.2vw, 40px)',
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1.05,
+                  }}
+                >
+                  {activeSystem ? activeSystem.name : 'QA System Tracker'}
+                </h1>
+                {activeSystem && (
+                  <button
+                    ref={editNameBtnRef}
+                    type="button"
+                    onClick={startRename}
+                    aria-label="Edit system name"
+                    title="Edit system name"
+                    className={QA_BTN_ICON}
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </button>
+                )}
+              </>
+            )}
+            {!editingName && (
             <QaMenu
               align="left"
               widthClass="w-72"
@@ -620,6 +719,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                 </div>
               )}
             </QaMenu>
+            )}
           </div>
           {activeSystem && (
             <p className="text-sm text-qa-ink3">
@@ -1028,10 +1128,19 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
               {tab === 'cases' && (
                 <TestCasesSection
                   testCases={testCases}
+                  bugs={bugs}
                   filter={casesFilter}
                   onFilterChange={(f) => {
                     setCasesFilter(f);
                     syncUrl('cases', f);
+                  }}
+                  externalSearch={caseSearchJump}
+                  onClearExternalSearch={() => setCaseSearchJump(undefined)}
+                  onJumpToBug={(query) => {
+                    setBugFilter('All');
+                    setBugSearchJump(query);
+                    setTab('bugs');
+                    syncUrl('bugs', 'All');
                   }}
                   onAdd={async ({ module, testType, roleScope, scenario, expectedResult, testedBy }) => {
                     await createTestCase({
@@ -1074,6 +1183,14 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                   onFilterChange={(f) => {
                     setBugFilter(f);
                     syncUrl('bugs', f);
+                  }}
+                  externalSearch={bugSearchJump}
+                  onClearExternalSearch={() => setBugSearchJump(undefined)}
+                  onJumpToTestCase={(code) => {
+                    setCasesFilter('All');
+                    setCaseSearchJump(code);
+                    setTab('cases');
+                    syncUrl('cases', 'All');
                   }}
                   prefill={bugPrefill}
                   onClearPrefill={() => setBugPrefill(null)}

@@ -1,6 +1,6 @@
 import { formatDisplayDate, parseIsoDate } from './calendar';
 import { computeSystemMetrics } from './metrics';
-import type { QaBug, QaMeeting, QaMilestone, QaSystem, QaTestCase } from './types';
+import type { BugStatus, QaBug, QaMeeting, QaMilestone, QaSystem, QaTestCase } from './types';
 
 export const QA_PASS_RATE_GATE = 0.95;
 
@@ -256,4 +256,81 @@ export function groupMilestonesByPhase(milestones: QaMilestone[]): MilestonePhas
       items,
     };
   });
+}
+
+const BUG_STATUS_FLOW: Record<BugStatus, BugStatus | null> = {
+  Open: 'In Progress',
+  'In Progress': 'Retest',
+  Retest: 'Closed',
+  Closed: null,
+};
+
+export function nextBugStatus(status: BugStatus): BugStatus | null {
+  return BUG_STATUS_FLOW[status] ?? null;
+}
+
+function normRef(value: string | undefined): string {
+  return (value ?? '').trim().toLowerCase();
+}
+
+export function findLinkedBugs(tc: Pick<QaTestCase, 'code' | 'bugTicket'>, bugs: QaBug[]): QaBug[] {
+  const code = normRef(tc.code);
+  const ticket = normRef(tc.bugTicket);
+  if (!code && !ticket) return [];
+  return bugs.filter((b) => {
+    const ref = normRef(b.testCaseCode);
+    if (!ref) return false;
+    if (ticket && ref === ticket) return true;
+    if (code && (ref === code || code.startsWith(`${ref}-`))) return true;
+    return false;
+  });
+}
+
+export interface ModuleHealth {
+  module: string;
+  total: number;
+  passed: number;
+  pending: number;
+  failed: number;
+  passRate: number;
+  openBugs: number;
+}
+
+export function computeModuleHealth(testCases: QaTestCase[], bugs: QaBug[]): ModuleHealth[] {
+  const groups = new Map<string, { displayName: string; cases: QaTestCase[] }>();
+  for (const tc of testCases) {
+    const raw = tc.module.trim() || 'General';
+    const key = raw.toLowerCase();
+    const existing = groups.get(key);
+    if (existing) {
+      existing.cases.push(tc);
+    } else {
+      groups.set(key, { displayName: raw, cases: [tc] });
+    }
+  }
+
+  return [...groups.values()]
+    .map(({ displayName, cases }) => {
+      const passed = cases.filter((c) => c.status === 'Pass').length;
+      const pending = cases.filter((c) => c.status === 'Pending').length;
+      const failed = cases.filter(
+        (c) => c.status !== 'Pass' && c.status !== 'Pending' && c.status !== 'Out of Scope' && c.status !== 'Deferred',
+      ).length;
+      const linkedOpenBugIds = new Set<string>();
+      for (const tc of cases) {
+        for (const bug of findLinkedBugs(tc, bugs)) {
+          if (bug.status !== 'Closed') linkedOpenBugIds.add(bug.id);
+        }
+      }
+      return {
+        module: displayName,
+        total: cases.length,
+        passed,
+        pending,
+        failed,
+        passRate: cases.length === 0 ? 0 : Math.round((passed / cases.length) * 100),
+        openBugs: linkedOpenBugIds.size,
+      };
+    })
+    .sort((a, b) => b.openBugs - a.openBugs || b.total - a.total || a.module.localeCompare(b.module));
 }

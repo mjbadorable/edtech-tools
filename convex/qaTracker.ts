@@ -2,6 +2,7 @@ import { mutation, query } from './_generated/server';
 import { v } from 'convex/values';
 import { requirePasscode } from './qaAuth';
 import { MAX_IMPORT_ITEMS, bugKey, milestoneKey, selectNewItems, testCaseKey } from './qaImportKeys';
+import { cleanSystemName } from './qaSystemName';
 import {
   bugSeverityValidator,
   bugStatusValidator,
@@ -161,6 +162,20 @@ export const updateSystemPhase = mutation({
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
     await ctx.db.patch(args.systemId, { phase: args.phase, updatedAt: Date.now() });
+  },
+});
+
+export const updateSystemName = mutation({
+  args: {
+    passcode: v.string(),
+    systemId: v.id('qaSystems'),
+    name: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const system = await ctx.db.get(args.systemId);
+    if (!system) throw new Error('System not found.');
+    await ctx.db.patch(args.systemId, { name: cleanSystemName(args.name), updatedAt: Date.now() });
   },
 });
 
