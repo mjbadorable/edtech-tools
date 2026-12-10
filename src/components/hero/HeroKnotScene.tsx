@@ -62,15 +62,17 @@ export default function HeroKnotScene() {
     const geometry = new TorusKnotGeometry(1.05, 0.3, 360, 56, 2, 3);
     // Iridescence reads best on a dark, glossy dielectric (beetle shell / oil film):
     // on a bright metal the base reflectance is already ~1 and the thin film barely shifts it.
+    // Polished gold on the crimson hero field; a thin iridescent film adds a rose shift at
+    // grazing angles. (A dielectric with tinted specular read as flat pink, so gold is the metal.)
     const material = new MeshPhysicalMaterial({
-      color: 0x15161c,
-      metalness: 0.15,
-      roughness: 0.1,
-      iridescence: 1,
-      iridescenceIOR: 1.8,
+      color: 0xf0b545,
+      metalness: 1,
+      roughness: 0.2,
+      iridescence: 0.35,
+      iridescenceIOR: 1.5,
       // Without a thickness map three.js uses the range's max as the film thickness.
-      iridescenceThicknessRange: [100, 420],
-      envMapIntensity: 1.8,
+      iridescenceThicknessRange: [100, 480],
+      envMapIntensity: 1.25,
     });
     const knot = new Mesh(geometry, material);
 

@@ -45,7 +45,7 @@ function errorText(err: unknown, fallback: string) {
 const FOCUS_RING =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
 const SMALL_INPUT = `h-9 min-w-0 rounded-full bg-qa-s3 px-3.5 text-sm text-qa-ink placeholder:text-qa-ink4 ${FOCUS_RING}`;
-const SMALL_PRIMARY = `inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#2563eb] px-3.5 text-xs font-semibold text-white hover-fine:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] transition-transform ${FOCUS_RING}`;
+const SMALL_PRIMARY = `inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-qa-accent px-3.5 text-xs font-semibold text-white hover-fine:bg-qa-accent-h disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] transition-transform ${FOCUS_RING}`;
 const SMALL_SECONDARY = `inline-flex h-9 shrink-0 items-center rounded-full bg-qa-s3 px-3.5 text-xs font-medium text-qa-ink hover-fine:bg-qa-hov ${FOCUS_RING}`;
 const TINY_ICON = `inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${FOCUS_RING}`;
 
@@ -416,7 +416,7 @@ export function QaCategoryBar({ api, items, selected, onSelectedChange, filters,
               <Tag className="h-4 w-4" aria-hidden />
               <span>Category</span>
               {active && (
-                <span className="rounded-full bg-[#2563eb] px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums">
+                <span className="rounded-full bg-qa-accent px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums">
                   {selected.length}
                 </span>
               )}

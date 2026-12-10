@@ -336,7 +336,7 @@ export function TimelineSection({
 
                   <div className="flex items-center gap-3">
                     <div className="hidden h-2 w-28 overflow-hidden rounded-full bg-qa-track sm:block">
-                      <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${pg.pct}%` }} />
+                      <div className="h-full rounded-full bg-qa-accent" style={{ width: `${pg.pct}%` }} />
                     </div>
                     <span className="text-sm font-semibold tabular-nums text-qa-ink">{pg.pct}%</span>
                   </div>

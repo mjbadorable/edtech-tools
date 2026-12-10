@@ -123,7 +123,7 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
                 aria-valuemax={100}
               >
                 <div
-                  className="qa-bar-grow h-full rounded-full bg-[#2563eb]"
+                  className="qa-bar-grow h-full rounded-full bg-qa-accent"
                   style={{ width: `${p}%` }}
                 />
               </div>
@@ -277,7 +277,7 @@ export default function GradeReportPage() {
     try {
       setPreview(await buildPdfBlob(college, program));
     } catch {
-      setExportError('The PDF could not be generated. Re-upload the file and try again.');
+      setExportError('The PDF could not be generated. Choose the file again and retry.');
     } finally {
       setExporting(false);
     }
@@ -297,7 +297,7 @@ export default function GradeReportPage() {
       a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
-      setExportError('The PDF could not be generated. Re-upload the file and try again.');
+      setExportError('The PDF could not be generated. Choose the file again and retry.');
     } finally {
       setExporting(false);
     }
@@ -335,7 +335,7 @@ export default function GradeReportPage() {
     if (!file) return;
     setError(null);
     if (!/\.xlsx?$/i.test(file.name)) {
-      setError('Unsupported file type. Please upload a MasterSoft export (.xlsx or .xls).');
+      setError('Unsupported file type. Please choose a MasterSoft export (.xlsx or .xls).');
       return;
     }
     setBusy(true);
@@ -409,7 +409,7 @@ export default function GradeReportPage() {
             MasterSoft Grade Encoding Report
           </h1>
           <p className="max-w-2xl text-sm leading-relaxed text-qa-ink3 sm:text-base">
-            Upload a MasterSoft export to review faculty encoding progress by college and exam period, then export a
+            Choose a MasterSoft export to review faculty encoding progress by college and exam period, then export a
             VPAA-ready A4 PDF.
           </p>
         </div>
@@ -421,7 +421,7 @@ export default function GradeReportPage() {
               !report ? 'bg-qa-ink text-qa-bg' : 'bg-qa-green-b text-qa-green-t'
             }`}
           >
-            <span>1. Upload export</span>
+            <span>1. Choose file</span>
           </li>
           <ChevronRight className="h-4 w-4 text-qa-ink4" aria-hidden />
           <li
@@ -465,7 +465,7 @@ export default function GradeReportPage() {
               handleFile(e.dataTransfer.files[0]);
             }}
             className={`flex flex-col items-center justify-center gap-4 rounded-[20px] px-6 py-14 text-center transition-[background-color,box-shadow] duration-150 ${
-              dragging ? 'bg-qa-blue-b ring-2 ring-qa-link' : 'bg-qa-s1'
+              dragging ? 'bg-qa-gold-soft ring-2 ring-qa-link' : 'bg-qa-s1'
             }`}
           >
             {busy ? (
@@ -495,7 +495,7 @@ export default function GradeReportPage() {
               type="file"
               accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
               className="sr-only"
-              aria-label="Upload MasterSoft Excel export"
+              aria-label="Choose MasterSoft Excel export"
               onChange={(e) => handleFile(e.target.files?.[0])}
             />
           </div>
@@ -510,7 +510,7 @@ export default function GradeReportPage() {
             </p>
           )}
 
-          {/* Report settings row before upload */}
+          {/* Report settings row before a file is chosen */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-qa-s1 px-6 py-4 text-sm">
             <p className="text-qa-ink3">
               <strong className="font-semibold text-qa-ink">Report settings:</strong> Letterhead ready (CICT default or
@@ -597,7 +597,7 @@ export default function GradeReportPage() {
                 className={BTN_GHOST}
               >
                 <X className="w-3.5 h-3.5" aria-hidden />
-                Upload another
+                Choose another file
               </button>
             </div>
           </div>

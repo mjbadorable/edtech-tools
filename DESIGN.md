@@ -1,128 +1,202 @@
-# EdTech Tools UI/UX Master Design System Specification (DESIGN.md)
-# Framework: UI-UX-Pro-Max (data-dense-dashboard + dark-mode-oled) & VoltAgent/official-design-md (Linear/Vercel standard)
-# Updated: dual theme (light "Swiss paper" / dark OLED) and the BrewedOps-inspired electric-blue accent (sections 7-8).
-# The hex values in sections 2-4 describe the DARK theme. The live tokens for both themes are CSS variables in
-# src/app/globals.css, exposed as semantic Tailwind colours (bg-surface, text-ink, border-hair, bg-accent ...).
-
-## 1. Visual Vibe & Philosophy
-- **Aesthetic:** High-Density Executive Terminal (Linear / Vercel software-craft).
-- **Zero AI Slop:** No random purple/violet glow, no colored border outlines on cards, no generic floating bubbly boxes, no gradient soup. Colour is limited to the status signals and the single restrained blue accent (section 8).
-- **Micro-Elevation Hierarchy:** Depth is created exclusively via a **Surface Tone Ladder** and crisp **hairline borders (`border-white/[0.08]`)**, never blurred colored drop-shadows.
-
-## 2. Color Palette & Surface Ladder
-```css
-/* Surface Tone Ladder */
---bg-void:        #000000;       /* 100% OLED Canvas ground */
---surface-subtle:  #08090a;       /* Section backgrounds / table headers */
---surface-base:    #0f1011;       /* KPI Cards / Drawer surfaces */
---surface-hover:   #16181a;       /* Row spotlight hover state */
---surface-active:  #1e2023;       /* Active tab / clicked state */
-
-/* Borders & Dividers */
---border-hairline: rgba(255, 255, 255, 0.08); /* 1px crisp borders */
---border-subtle:   rgba(255, 255, 255, 0.04); /* Sub-row divider */
---border-focus:    rgba(255, 255, 255, 0.25); /* Focus rings / active cards */
-
-/* Text Contrast Ladder */
---text-primary:    #f7f8f8;       /* 100% crisp white headers and display metrics */
---text-secondary:  #8a8f98;       /* Calm mid-gray body copy and table cell text */
---text-tertiary:   #7c818c;       /* Technical labels, table headers, captions. 4.5:1+ on every surface above (4.56 on --surface-hover) */
-
-/* Functional Semantic Signals (Used ONLY on status badges & dots, NEVER as card backgrounds) */
---signal-submitted: #10b981;      /* Emerald Green (Fully Encoded / Submitted) */
---signal-pending:   #f59e0b;      /* Warm Amber Gold (Partially Encoded / Pending) */
---signal-unencoded: #f43f5e;      /* Subdued Rose (Not Yet Encoded) */
---signal-muted:     #4b5563;      /* Muted Slate (N/A / Graduate Studies / Single-Exam) */
-```
-
-## 3. Typographic Scale & Rhythm (Scale Ratio: 1.25)
-- **Display Metrics:** `text-3xl font-semibold tracking-tight text-[#f7f8f8] font-mono tabular-nums` (30px)
-- **Page Titles / H1:** `text-xl font-medium tracking-tight text-[#f7f8f8]` (20px)
-- **Section Headers / H2:** `text-base font-medium text-[#f7f8f8]` (16px)
-- **Table & Body Text:** `text-sm text-[#8a8f98] leading-relaxed` (14px)
-- **Technical Labels / Column Headers:** `text-[11px] font-mono uppercase tracking-wider text-[#7c818c]` (11px)
-
-## 4. Component Craft Rules (UI-UX-Pro-Max Checklist)
-
-### A. KPI Metric Blocks (Executive Analytics)
-- Flat, dense cards: `bg-[#0f1011] border border-white/[0.08] p-5 rounded-lg`.
-- Top row: 11px uppercase mono label (`text-[#7c818c]`) with clean hairline icon.
-- Metric row: Crisp white 30px tabular number (`text-[#f7f8f8] font-mono tabular-nums font-semibold`).
-- Bottom row: Subtle count context (`text-xs text-[#8a8f98] font-mono tabular-nums`).
-- Interactive state: `hover:border-white/20 hover:bg-[#131416] transition cursor-pointer`.
-
-### B. High-Density Data Tables
-- Table Container: `border border-white/[0.08] rounded-lg overflow-hidden bg-[#08090a]`.
-- Table Header: `bg-[#0c0d0e] border-b border-white/[0.08] text-[11px] font-mono uppercase tracking-wider text-[#7c818c] py-3 px-4 text-left`.
-- Table Rows: `border-b border-white/[0.04] py-3.5 px-4 text-sm text-[#8a8f98] hover:bg-[#16181a] transition-colors`.
-- Numeric Cells: `font-mono tabular-nums text-right`.
-
-### C. Slide-Over DrillDown Drawer
-- Overlay: `fixed inset-0 bg-black/80 backdrop-blur-sm z-50`.
-- Drawer Body: `bg-[#08090a] border-l border-white/[0.08] shadow-2xl`.
-- Filter Pills: `text-xs px-3 py-1.5 rounded border border-white/[0.08] bg-[#0f1011] text-[#8a8f98] hover:text-[#f7f8f8]`.
-- Active Pill: `bg-white/[0.10] border-white/30 text-[#f7f8f8] font-medium`.
-- Search Bar: `bg-[#0f1011] border border-white/[0.08] text-[#f7f8f8] placeholder-[#7c818c] focus:border-white/30 rounded px-3 py-2 text-sm`.
-
-### D. Primary CTA Button (Tactile Hardware Feel)
-- Crisp contrast button: `bg-white text-black font-medium hover:bg-zinc-200 px-4 py-2 rounded-md transition shadow-none active:scale-[0.98]`.
-- Secondary Button: `bg-transparent border border-white/[0.08] text-[#f7f8f8] hover:bg-white/[0.04] px-4 py-2 rounded-md transition`.
-
-## 7. Theme Tokens (live values in `src/app/globals.css`)
-Light is the `:root` default; `.dark` on `<html>` switches theme (pre-paint script + `ThemeToggle`, key `edtech-tools-theme`).
-
-| Token | Light (Swiss paper) | Dark (OLED) | Tailwind |
-|---|---|---|---|
-| canvas | `#fafafa` | `#000000` | `bg-canvas` |
-| surface (cards, inputs) | `#ffffff` | `#0f1011` | `bg-surface` |
-| panel (tables, drawer) | `#ffffff` | `#08090a` | `bg-panel` |
-| table header | `#fafafa` | `#0c0d0e` | `bg-thead` |
-| row hover | zinc-100 at 70% | `#16181a` | `hover:bg-rowhover` |
-| hairline border | `rgba(0,0,0,.08)` | `rgba(255,255,255,.08)` | `border-hair` |
-| text primary / secondary | `#09090b` / `#52525b` | `#f7f8f8` / `#8a8f98` | `text-ink` / `text-ink-2` |
-| text labels | `#71717a` | `#7c818c` | `text-ink-3` |
-
-Contrast: light labels are 4.63:1 on the canvas and 4.83:1 on white (the table header stays `#fafafa` so labels never sit on a darker tone). Dark labels use `#858a94` (4.97:1 on `#1a1a1a`); the earlier `#7c818c` is only 4.46:1 there and `#717682` only 4.19:1.
-
-## 8. Accent & Primary Actions (BrewedOps-inspired, restrained)
-- **Accent:** `--accent` is `#2563eb` in light and `#3b82f6` in dark (`bg-accent`, `text-accent`). Used only for primary actions, active pills, the progress fill, focus rings and dropzone hover. Never as a card background or card outline.
-- **Primary button:** `bg-blue-600 text-white hover:bg-blue-700 rounded-lg active:scale-[0.98]`; in dark the hover is `#2e6fef` (4.53:1 with white text). Tailwind's `blue-500` hover would be only 3.68:1, so it is not used for text-bearing buttons. Shared as `BTN_PRIMARY` in `src/components/buttonStyles.ts`.
-- **Active pill:** `border border-accent-line bg-accent-soft text-blue-600 dark:text-blue-400` (`PILL_ACTIVE`).
-- **Dropzone:** `border-dashed border-hair hover:border-blue-500/50`.
-
-## 9. Ambient Dotted Grid & Floating Capsule Nav
-- `.bg-grid-dots` is a fixed, static layer (`pointer-events-none`, behind content) with a radial mask so the dots fade toward the page edges. Dots are `rgba(0,0,0,.07)` in light and `rgba(255,255,255,.08)` in dark. No animation.
-- The header is a floating capsule: `sticky top-4 z-50 max-w-4xl`, `rounded-full`, hairline border, translucent surface with `backdrop-blur-md`. It holds the logo, `EdTech Tools`, a `v1.0` pill, the Local-First pill and the theme toggle.
-- Motion: interactions are 100-200 ms and respect `prefers-reduced-motion` (global safety net in `globals.css`).
-
-## 10. BreakPointLabs-inspired Premium Dark (hub and workspace)
-- **Dark palette:** canvas `#0a0a0a`, surface `#141414`, surface-hover and row hover `#1a1a1a`, panel `#101010`, table head `#111111`, borders `#262626` (soft `#1c1c1c`, strong `#3a3a3a`), ink `#f5f5f5`, ink-2 `#8a8f98` (5.6:1 on cards), ink-3 `#858a94`. These replace the earlier near-black Linear values in section 7. The light theme is unchanged.
-- **Brand blue:** `--brand` / `text-brand` is `#3984f6` in dark (5.1:1 on `#141414`) and `#2563eb` in light. It is for text, links and highlighted keywords only. Button fills stay `#2563eb` (white text 5.17:1) because white on `#3984f6` is only about 3.6:1.
-- **Capsule:** its fill is the `bg-capsule` token (`rgba(255,255,255,.9)` light, `rgba(10,10,10,.85)` dark), so it follows the canvas.
-- **Hero glow:** `.hero-glow` is one static blue radial (8% light, 10% dark) behind the centred hero. No animation.
-- **Radii:** cards `rounded-xl` (12px), buttons `rounded-lg`, pills and the capsule full. Icon badges are 40px `rounded-lg` on `bg-panel`; the flagship badge uses the accent tint.
-- **Buttons:** `BTN_PRIMARY`, `BTN_PRIMARY_LG` (hero), `BTN_GHOST` (card surface, lifts a level on hover; `BTN_SECONDARY` is an alias). `PILL_ACTIVE` marks live modules, `PILL_PLANNED` marks modules not yet available.
-- **Hub layout:** centred hero (eyebrow pill, H1 with the keyword phrase in brand blue, two calls to action, trust line); a 3-column tools grid where Tool 02 spans two columns and two rows beside the two planned modules; a 3-column "Built so student data stays put" section. Every claim there must stay true: parsing is in memory, the letterhead is in IndexedDB, signatories and theme are in localStorage, and there is no analytics.
-- **Workspace:** one toolbar card holds the file name and the Preview, Letterhead, Signatories and Upload actions; KPI cards, the period progress card, the table and the notes card share the 12px radius and `border-hair`.
-
+---
+name: EdTech Tools
+description: Local-first academic operations tools in crimson and gold.
+colors:
+  crimson: "#a3132b"
+  crimson-deep: "#87101f"
+  crimson-dark-theme: "#b8182f"
+  crimson-dark-theme-hover: "#cc2239"
+  hero-from: "#a3172f"
+  hero-to: "#6e0c1d"
+  hero-from-dark: "#8a1428"
+  hero-to-dark: "#4e0b17"
+  gold: "#f3c14e"
+  gold-on-crimson: "#f7c64f"
+  gold-light-fill: "#e8a317"
+  gold-ink-light: "#8a5300"
+  gold-soft: "#fdf0d2"
+  cream: "#fff4e6"
+  paper: "#faf6f1"
+  paper-raised: "#ffffff"
+  paper-s2: "#f6efe7"
+  paper-s3: "#eee5da"
+  paper-track: "#e6dacd"
+  ink: "#1d1113"
+  ink-2: "#47383a"
+  ink-3: "#5b4a4c"
+  ink-4: "#73605f"
+  maroon-black: "#0f0a0b"
+  maroon-s1: "#1a1213"
+  maroon-s2: "#211617"
+  maroon-s3: "#291c1e"
+  maroon-track: "#352527"
+  ink-dark: "#f7f1ee"
+  ink-dark-2: "#ddd0cd"
+  ink-dark-3: "#b5a4a2"
+  ink-dark-4: "#9a8886"
+  status-live: "#10b981"
+  status-in-progress: "#3b82f6"
+typography:
+  display:
+    fontFamily: "Manrope, Inter, system-ui, sans-serif"
+    fontSize: "3.5rem"
+    fontWeight: 800
+    lineHeight: 1.04
+    letterSpacing: "-0.03em"
+  headline:
+    fontFamily: "Manrope, Inter, system-ui, sans-serif"
+    fontSize: "1.75rem"
+    fontWeight: 700
+    lineHeight: 1.2
+    letterSpacing: "-0.02em"
+  title:
+    fontFamily: "Manrope, Inter, system-ui, sans-serif"
+    fontSize: "1.25rem"
+    fontWeight: 700
+    lineHeight: 1.3
+    letterSpacing: "-0.01em"
+  body:
+    fontFamily: "Inter, -apple-system, Segoe UI, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.65
+  label:
+    fontFamily: "Inter, -apple-system, Segoe UI, sans-serif"
+    fontSize: "0.75rem"
+    fontWeight: 600
+    lineHeight: 1.4
+rounded:
+  hero: "28px"
+  card: "20px"
+  tile: "14px"
+  pill: "9999px"
+spacing:
+  xs: "8px"
+  sm: "12px"
+  md: "20px"
+  lg: "28px"
+  section: "64px"
+components:
+  button-primary:
+    backgroundColor: "{colors.crimson}"
+    textColor: "{colors.paper-raised}"
+    rounded: "{rounded.pill}"
+    height: "44px"
+    padding: "0 20px"
+  button-primary-hover:
+    backgroundColor: "{colors.crimson-deep}"
+  button-hero:
+    backgroundColor: "{colors.cream}"
+    textColor: "{colors.hero-to}"
+    rounded: "{rounded.pill}"
+    height: "48px"
+    padding: "0 24px"
+  button-secondary:
+    backgroundColor: "{colors.paper-s3}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+    height: "36px"
+    padding: "0 14px"
+  card-tool:
+    backgroundColor: "{colors.paper-raised}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.card}"
+    padding: "28px"
+  badge-planned:
+    backgroundColor: "{colors.gold-soft}"
+    textColor: "{colors.gold-ink-light}"
+    rounded: "{rounded.pill}"
+    padding: "4px 12px"
 ---
 
-## 11. QA Tracker (v2)
+# Design System: EdTech Tools
 
-The `/qa-tracker` route uses a dedicated tonal design system (`--qa-*` tokens in `src/app/globals.css`, exposed as `qa-*` in `tailwind.config.ts`, shared classes in `src/components/qa/styles.ts`) supporting both Light (`:root`, `#f7f7f5` canvas, white panels) and Dark (`.dark`, `#0a0a0a` canvas, `#121212` panels):
+## Overview
 
-- **Typography:** Inter via `next/font/google` (`--font-inter`), sentence-case labels (13–15px), `tabular-nums` on all metrics/dates, monospace reserved strictly for IDs/codes.
-- **Surface Separation:** No 1px bordered cards/buttons; hierarchy is expressed via tonal steps (`qa-bg` → `qa-s1` → `qa-s2` → `qa-s3` / `qa-s3b`), with subtle hairlines only between timeline table rows.
-- **Shape & Targets:** `rounded-full` for buttons, chips, inputs, status pills, and segmented controls (`>= 44px` primary, `>= 40px` chips/rows); `rounded-[20px]` panels; `rounded-[14px]` inner tiles.
-- **Motion:** Only `transform` and `opacity` (plus hover colour behind `hover-fine` `@media (hover:hover) and (pointer:fine)`): `active:scale-[0.97]` press feedback, 180ms menu entrance (`@starting-style`), 260ms sliding tab indicator, 700ms `scaleX(0→1)` progress bar grow, and global `prefers-reduced-motion` safety net.
+**Creative North Star: "The Crimson Hall"**
 
----
+An institutional crimson-and-gold home for academic tools, where the privacy promise is the hero rather than decoration. The homepage leads with a single deep-crimson field holding the headline and a polished gold torus knot. Everything below it sits on calm, warm-tinted surfaces: warm paper in light mode, maroon-black in dark. The tools (Grade report, QA tracker) are Operate surfaces. They inherit the palette as precision rather than spectacle: crimson for the one primary action, gold sparingly, and status colors kept purely functional.
 
-## 12. Site-Wide v2 Unification (Hub, Grade Report, 404)
+The world rejects the generic SaaS hero: no ribbons, glows, stock device art or eyebrow badges. Claims stay truthful. There's no "upload" language for grade files and no sign-in or avatar chrome, because the product has no accounts.
 
-The v2 tonal design language now applies site-wide across `/`, `/grade-report`, `/qa-tracker`, and `not-found.tsx` (superseding the earlier floating glass capsule nav and 10–11px monospace uppercase labels in sections 3, 4, and 9):
+**Key Characteristics:**
+- One committed crimson field per page at most (the homepage hero); elsewhere crimson marks only primary actions and progress.
+- Gold is the rare voice: the word "never", check marks, the knot, focus rings and links in dark mode.
+- Warm-tinted neutrals in both themes; nothing is pure gray.
+- Manrope headings over Inter body; flat surfaces separated by tone and hairlines.
 
-- **Header & Footer (`AppChrome.tsx`):** Full-width 60px `bg-qa-bar` bar with `EdTech Tools` wordmark, direct `"Grade report"` and `"QA tracker"` links (`aria-current="page"`), and a 44×44 round `ThemeToggle`. Footer shows wordmark, plain privacy sentence, hub link, and `"Version 1.0"` in 14px sentence case.
-- **Hub (`/`):** Single-colour headline, 3 check-icon trust points, tonal Live cards for Grade Encoding Report & QA System Tracker, quiet Planned card for NEO LMS Account Migration, and a single 3-column privacy panel.
-- **Grade Report (`/grade-report`):** 14px breadcrumb (`Tools › Grade report`), 32px bold H1, 3-step progress row (`1. Upload export → 2. Review progress → 3. Export VPAA PDF`), filled tonal dropzone with Report settings row underneath, 2-column `"How classes are counted"` panel with status dots, and 44px KPI figures.
-- **404 (`not-found.tsx`):** Custom `"This page isn't here"` panel with `"Back to the hub"` and `"Open Grade report"` pill buttons.
+## Colors
+
+A crimson-and-gold institutional palette over warm paper (light) or maroon-black (dark), with status hues kept separate from the brand.
+
+### Primary
+- **Crimson** (#a3132b light / #b8182f dark): primary buttons, active progress bars, completed phase steps, tool icon discs, and links in light mode. White text on it is 7.8:1 (light) and 6.5:1 (dark).
+- **Crimson Deep** (#87101f light / #cc2239 dark): hover state of primary actions.
+- **Hero Field** (radial #a3172f → #6e0c1d light; #8a1428 → #4e0b17 dark): the homepage hero background only.
+
+### Secondary
+- **Gold** (#f3c14e; #f7c64f on crimson): emphasis word, trust checks, the 3D knot, focus rings, links and gold-ink text in dark mode (11:1 on maroon surfaces). Use gold as *text* only on dark or crimson grounds.
+- **Gold Ink** (#8a5300 on light): gold-colored text on light surfaces (5.9:1). **Gold Soft** (#fdf0d2 light / #3a2a0c dark) is its badge and highlight fill.
+- **Cream** (#fff4e6): the hero's primary button fill, with crimson text (8.5:1).
+
+### Neutral
+- **Warm Paper** (#faf6f1) page background, with **raised** (#ffffff), **s2** (#f6efe7), **s3** (#eee5da) and **track** (#e6dacd) surfaces.
+- **Maroon-Black** (#0f0a0b) dark background, with **s1** (#1a1213), **s2** (#211617), **s3** (#291c1e) and **track** (#352527).
+- **Ink ladder, light:** #1d1113, #47383a, #5b4a4c, #73605f (the lightest is 5.5:1 on paper). **Dark:** #f7f1ee, #ddd0cd, #b5a4a2, #9a8886 (the lightest is 5.5:1 on s1).
+
+### Named Rules
+**The Status Is Not Brand Rule.** Status colors (green "Live" and "Done", blue "In progress", rose for "Open" and errors) never take on brand crimson or gold, and brand colors never signal status.
+
+**The Gold Scarcity Rule.** Gold appears in only a few small places per screen. It never fills large areas and is never used as text on light backgrounds (use Gold Ink).
+
+## Typography
+
+**Display Font:** Manrope (600, 700, 800; self-hosted by next/font), falling back to Inter.
+**Body Font:** Inter, with system fallbacks.
+
+**Character:** Manrope's rounded geometric weight gives headings an institutional confidence; Inter carries every label, table and form.
+
+### Hierarchy
+- **Display** (800, 2.5rem → 3.5rem, line-height 1.04, -0.03em): the homepage hero headline only.
+- **Headline** (700, 1.5–1.75rem, -0.02em): section headings ("Tools", page titles).
+- **Title** (700, 1.25rem): card and panel headings. All h1–h3 use Manrope globally.
+- **Body** (400, 14–16px, line-height 1.6–1.7): descriptions and guarantees, capped around 65ch.
+- **Label** (600, 12px): badges and meta lines. Never below 12px.
+
+## Layout
+
+A centered column up to 1240px with 24px gutters (16px on phones). The homepage stacks a hero, tools and "About your data" with 56–64px between sections. Tool cards sit in a 1 → 2 → 3 column grid with 20px gaps. The hero is two columns at 1024px and wider (text 1.15fr, knot 0.85fr) and a single centered column below that. The 3D knot loads only at 1024px and wider. The QA tracker uses one 36px toolbar row above each list, with the status filter inside the list box header.
+
+## Elevation & Depth
+
+Depth comes from tone, not shadow. Surfaces step up the warm neutral ladder and separate with 1px warm hairlines (`ring-inset` at `--hair`). The few shadows are functional: menus (`0 20px 48px var(--qa-shadow)`), the hero's cream button (`0 8px 24px -12px rgb(0 0 0 / .5)`), and the hero's inner bevel (`inset 0 1px 0 rgb(255 255 255 / .08)`).
+
+### Named Rules
+**The Flat Card Rule.** Cards are flat tonal panels with a hairline. No drop shadows at rest and no nested cards.
+
+## Shapes
+
+Generous, friendly radii on a strict ladder: hero 28px, cards 20px, tiles and inner panels 14px, and pills (buttons, badges, segmented controls) fully rounded. Icon discs are circles: 48px on homepage cards, 44px for icon buttons.
+
+## Components
+
+- **Primary button:** a crimson pill, 44px tall (36px in compact toolbars), white label; hover deepens; press scales to 0.97.
+- **Hero button:** a cream pill with crimson text, 48px; the secondary hero action is a ghost pill with a white 35% inset ring.
+- **Tool card:** a flat raised panel with a crimson icon disc, a Manrope title, gold-ink check bullets, and an "Open tool" pill that fills crimson on card hover. Planned tools use the s2 surface, a muted disc and a gold-soft "Coming next" badge, with no link.
+- **Badges:** "Live" is a green dot on s2 with ink-2 text; "Coming next" is gold-soft with gold ink.
+- **QA toolbar:** segmented controls (s3 track with a raised selected segment), the Category dropdown, search, view switch, and a primary action; focus rings use `--qa-link` (crimson in light, gold in dark).
+- **Hero knot:** a polished gold metal torus knot (metalness 1, roughness 0.2, light iridescence) lit by RoomEnvironment. It floats, turns toward the pointer, and draws a still frame under reduced motion.
+
+## Do's and Don'ts
+
+**Do**
+- Use crimson for the single primary action in a region, and for progress.
+- Keep gold rare: one emphasis word, checks, focus, and the knot.
+- Check every text pair at 4.5:1 or better, in both themes.
+- Keep claims truthful: "Open Grade report", "read in your browser", and "Coming next" for unreleased tools.
+
+**Don't**
+- Don't add ribbons, glows, gradient text, stock device art, or eyebrow badges above headings.
+- Don't show avatars, sign-in states or "online" indicators; there are no accounts.
+- Don't use "Upload" in grade-file marketing copy, or link to destinations that don't exist (Quick Access, Contact).
+- Don't recolor status pills with brand crimson or gold.

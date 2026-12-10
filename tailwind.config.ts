@@ -11,6 +11,9 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      fontFamily: {
+        display: ['var(--font-display)', 'var(--font-inter)', 'system-ui', 'sans-serif'],
+      },
       colors: {
         canvas: 'var(--canvas)',
         surface: 'var(--surface)',
@@ -59,6 +62,11 @@ const config: Config = {
         'qa-violet-t': 'var(--qa-violet-t)',
         'qa-violet-b': 'var(--qa-violet-b)',
         'qa-amber-t': 'var(--qa-amber-t)',
+        'qa-accent': 'var(--qa-accent)',
+        'qa-accent-h': 'var(--qa-accent-h)',
+        'qa-gold': 'var(--qa-gold)',
+        'qa-gold-ink': 'var(--qa-gold-ink)',
+        'qa-gold-soft': 'var(--qa-gold-soft)',
       },
     },
   },

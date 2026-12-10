@@ -5,56 +5,56 @@
 @tailwind utilities;
 
 /*
-  Theme tokens (see DESIGN.md). Light is the :root default ("Swiss editorial paper");
-  `.dark` on <html> switches to the Linear/Vercel dark standard. Components use the semantic
+  Theme tokens (see DESIGN.md / PRODUCT.md). Crimson + gold in both themes: light is warm paper,
+  `.dark` on <html> is maroon-black. Components use the semantic
   Tailwind colours (bg-surface, text-ink, border-hair ...) so they never need per-theme classes.
   Colour beyond these tokens is reserved for functional status badges and dots.
 */
 :root {
   color-scheme: light;
-  --canvas: #fafafa;
+  --canvas: #faf6f1;
   --surface: #ffffff;
-  --surface-hover: #fafafa;
+  --surface-hover: #fbf7f2;
   --panel: #ffffff; /* tables, drawer */
-  --thead: #fafafa; /* kept at #fafafa so 11px labels stay >= 4.5:1 */
-  --rowhover: rgb(244 244 245 / 0.7); /* zinc-100/70 */
-  --hair: rgba(0, 0, 0, 0.08);
-  --hair-soft: rgba(0, 0, 0, 0.05);
-  --hair-strong: rgba(0, 0, 0, 0.2);
+  --thead: #faf6f1; /* kept at #fafafa so 11px labels stay >= 4.5:1 */
+  --rowhover: rgb(238 229 218 / 0.6); /* zinc-100/70 */
+  --hair: rgba(60, 20, 24, 0.09);
+  --hair-soft: rgba(60, 20, 24, 0.05);
+  --hair-strong: rgba(60, 20, 24, 0.2);
   --edge-focus: rgba(0, 0, 0, 0.4);
-  --focusring: rgba(37, 99, 235, 0.75);
-  --accent: #2563eb; /* restrained electric blue: primary actions, active pills, progress */
-  --accent-soft: rgba(59, 130, 246, 0.1);
-  --accent-line: rgba(59, 130, 246, 0.2);
-  --brand: #2563eb; /* brand blue for text, links and highlights (5.17:1 on white) */
+  --focusring: rgba(163, 19, 43, 0.7);
+  --accent: #a3132b; /* crimson: primary actions, active pills, progress */
+  --accent-soft: rgba(163, 19, 43, 0.08);
+  --accent-line: rgba(163, 19, 43, 0.2);
+  --brand: #a3132b; /* brand blue for text, links and highlights (5.17:1 on white) */
   --capsule: rgba(255, 255, 255, 0.9);
-  --glow: rgba(37, 99, 235, 0.08);
+  --glow: rgba(163, 19, 43, 0.08);
   --wash: rgba(0, 0, 0, 0.04);
   --wash-strong: rgba(0, 0, 0, 0.07);
   --scrim: rgba(9, 9, 11, 0.4);
-  --ink: #09090b; /* primary */
-  --ink-2: #52525b; /* secondary */
-  --ink-3: #71717a; /* technical labels */
+  --ink: #1d1113; /* primary */
+  --ink-2: #4c3d3f; /* secondary */
+  --ink-3: #6f5d5e; /* technical labels */
   --foreground: var(--ink); /* used by typeset.css headings */
 
   /* QA Tracker v2 tokens (light) */
-  --qa-bg: #f7f7f5;
+  --qa-bg: #faf6f1;
   --qa-bar: #ffffff;
   --qa-s1: #ffffff;
-  --qa-s2: #f4f4f5;
-  --qa-s3: #ececee;
-  --qa-s3b: #ececee;
-  --qa-hov: #e2e2e6;
-  --qa-rowh: #f7f7f8;
-  --qa-track: #e4e4e7;
+  --qa-s2: #f6efe7;
+  --qa-s3: #eee5da;
+  --qa-s3b: #ebe1d5;
+  --qa-hov: #e2d5c6;
+  --qa-rowh: #fbf7f2;
+  --qa-track: #e6dacd;
   --qa-seg: #ffffff;
   --qa-menu: #ffffff;
-  --qa-shadow: rgba(15, 15, 20, 0.14);
-  --qa-ink: #09090b;
-  --qa-ink2: #3f3f46;
-  --qa-ink3: #52525b;
-  --qa-ink4: #71717a;
-  --qa-link: #2563eb;
+  --qa-shadow: rgba(60, 20, 24, 0.14);
+  --qa-ink: #1d1113;
+  --qa-ink2: #47383a;
+  --qa-ink3: #5b4a4c;
+  --qa-ink4: #73605f;
+  --qa-link: #a3132b;
   --qa-blue-t: #1d4ed8;
   --qa-blue-b: #dbeafe;
   --qa-green-t: #047857;
@@ -66,50 +66,59 @@
   --qa-amber-t: #b45309;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* Brand: crimson + gold (PRODUCT.md). accent = primary actions; gold = sparing emphasis. */
+  --qa-accent: #a3132b; /* white text 7.8:1 */
+  --qa-accent-h: #87101f;
+  --qa-gold: #e8a317; /* fills/dots only on light */
+  --qa-gold-ink: #8a5300; /* gold as text on light: 5.9:1 */
+  --qa-gold-soft: #fdf0d2;
+  --hero-from: #a3172f; /* crimson hero field */
+  --hero-to: #6e0c1d;
 }
 
 .dark {
   color-scheme: dark;
-  --canvas: #0a0a0a;
-  --surface: #141414;
-  --surface-hover: #1a1a1a;
-  --panel: #101010;
-  --thead: #111111;
-  --rowhover: #1a1a1a;
-  --hair: #262626;
-  --hair-soft: #1c1c1c;
-  --hair-strong: #3a3a3a;
+  --canvas: #0f0a0b;
+  --surface: #1a1213;
+  --surface-hover: #211617;
+  --panel: #150e0f;
+  --thead: #171011;
+  --rowhover: #211617;
+  --hair: #2f2224;
+  --hair-soft: #231819;
+  --hair-strong: #45302f;
   --edge-focus: rgba(255, 255, 255, 0.3);
-  --focusring: rgba(96, 165, 250, 0.85);
-  --accent: #3b82f6;
-  --brand: #3984f6; /* 5.1:1 on #141414 */
+  --focusring: rgba(243, 193, 78, 0.85);
+  --accent: #b8182f;
+  --brand: #f3c14e; /* 5.1:1 on #141414 */
   --capsule: rgba(10, 10, 10, 0.85);
-  --glow: rgba(57, 132, 246, 0.1);
+  --glow: rgba(184, 24, 47, 0.12);
   --wash: rgba(255, 255, 255, 0.04);
   --wash-strong: rgba(255, 255, 255, 0.1);
   --scrim: rgba(0, 0, 0, 0.8);
-  --ink: #f5f5f5;
-  --ink-2: #8a8f98; /* 5.6:1 on cards */
-  --ink-3: #858a94; /* 4.97:1 on #1a1a1a (the previous #7c818c is only 4.46:1 there) */
+  --ink: #f7f1ee;
+  --ink-2: #a8979a; /* 5.6:1 on cards */
+  --ink-3: #9d8c8f; /* 4.97:1 on #1a1a1a (the previous #7c818c is only 4.46:1 there) */
 
   /* QA Tracker v2 tokens (dark) */
-  --qa-bg: #0a0a0a;
-  --qa-bar: #111111;
-  --qa-s1: #121212;
-  --qa-s2: #181818;
-  --qa-s3: #1a1a1a;
-  --qa-s3b: #1f1f1f;
-  --qa-hov: #262626;
-  --qa-rowh: #161616;
-  --qa-track: #232323;
-  --qa-seg: #2e2e2e;
-  --qa-menu: #1c1c1c;
+  --qa-bg: #0f0a0b;
+  --qa-bar: #140d0e;
+  --qa-s1: #1a1213;
+  --qa-s2: #211617;
+  --qa-s3: #291c1e;
+  --qa-s3b: #2e2022;
+  --qa-hov: #3b2729;
+  --qa-rowh: #1e1516;
+  --qa-track: #352527;
+  --qa-seg: #43292c;
+  --qa-menu: #251819;
   --qa-shadow: rgba(0, 0, 0, 0.6);
-  --qa-ink: #f5f5f5;
-  --qa-ink2: #d4d4d8;
-  --qa-ink3: #a1a1aa;
-  --qa-ink4: #8a8a93;
-  --qa-link: #60a5fa;
+  --qa-ink: #f7f1ee;
+  --qa-ink2: #ddd0cd;
+  --qa-ink3: #b5a4a2;
+  --qa-ink4: #9a8886;
+  --qa-link: #f3c14e;
   --qa-blue-t: #93c5fd;
   --qa-blue-b: #0f1f3d;
   --qa-green-t: #6ee7b7;
@@ -119,6 +128,14 @@
   --qa-violet-t: #c4b5fd;
   --qa-violet-b: #1f1638;
   --qa-amber-t: #fcd34d;
+
+  --qa-accent: #b8182f; /* white text 6.5:1 */
+  --qa-accent-h: #cc2239;
+  --qa-gold: #f3c14e;
+  --qa-gold-ink: #f3c14e; /* 11:1 on surfaces */
+  --qa-gold-soft: #3a2a0c;
+  --hero-from: #8a1428;
+  --hero-to: #4e0b17;
 }
 
 body {
@@ -126,10 +143,12 @@ body {
   background: var(--canvas);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
+  accent-color: var(--qa-accent); /* native checkboxes, radios, range */
+  caret-color: var(--qa-accent);
 }
 
 ::selection {
-  background: var(--wash-strong);
+  background: color-mix(in srgb, var(--qa-gold) 38%, transparent);
   color: var(--ink);
 }
 
@@ -242,4 +261,11 @@ body {
   .qa-jump {
     transition: none;
   }
+}
+
+/* Headings use the display face (Manrope); body and UI stay on Inter. */
+h1,
+h2,
+h3 {
+  font-family: var(--font-display), var(--font-inter), system-ui, sans-serif;
 }

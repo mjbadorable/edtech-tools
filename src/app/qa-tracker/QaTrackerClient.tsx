@@ -937,7 +937,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                 >
                   <div
                     className={`h-1.5 w-full rounded-full transition-colors duration-200 ${
-                      isPast ? 'bg-[#2563eb]' : isCurrent ? 'bg-qa-link' : 'bg-qa-track'
+                      isPast ? 'bg-qa-accent' : isCurrent ? 'bg-qa-gold' : 'bg-qa-track'
                     }`}
                   />
                   <span
@@ -1042,7 +1042,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                 </p>
                 <div className="h-2 w-full overflow-hidden rounded-full bg-qa-track">
                   <div
-                    className="qa-bar-grow h-full rounded-full bg-[#3b82f6]"
+                    className="qa-bar-grow h-full rounded-full bg-qa-accent"
                     style={{ width: `${metrics.milestoneCounts.pct ?? 0}%` }}
                   />
                 </div>

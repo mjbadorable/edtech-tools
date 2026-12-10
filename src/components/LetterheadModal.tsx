@@ -188,7 +188,7 @@ export default function LetterheadModal({ onClose }: { onClose: () => void }) {
                 choose(e.dataTransfer.files[0]);
               }}
               className={`flex flex-col items-center gap-2 rounded-lg border border-dashed px-4 py-8 text-center transition-colors duration-150 ${
-                dragging ? 'border-blue-500/50 bg-accent-soft' : 'border-hair bg-surface hover:border-blue-500/50'
+                dragging ? 'border-accent-line bg-accent-soft' : 'border-hair bg-surface hover:border-accent-line'
               }`}
             >
               {busy === 'read' ? (
@@ -213,7 +213,7 @@ export default function LetterheadModal({ onClose }: { onClose: () => void }) {
                 type="file"
                 accept=".png,.jpg,.jpeg,.pdf,image/png,image/jpeg,application/pdf"
                 className="sr-only"
-                aria-label="Upload letterhead file"
+                aria-label="Choose letterhead file"
                 onChange={(e) => choose(e.target.files?.[0])}
               />
             </div>

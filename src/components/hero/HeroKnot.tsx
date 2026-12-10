@@ -32,7 +32,7 @@ export function HeroKnot() {
   return (
     <div aria-hidden="true" className="relative hidden aspect-square w-full max-w-[460px] justify-self-center lg:block">
       {/* Soft floor shadow grounds the floating knot. */}
-      <div className="absolute bottom-[9%] left-1/2 h-[7%] w-[46%] -translate-x-1/2 rounded-[50%] bg-qa-ink/10 blur-xl" />
+      <div className="absolute bottom-[9%] left-1/2 h-[7%] w-[46%] -translate-x-1/2 rounded-[50%] bg-black/35 blur-xl" />
       {Scene && <Scene />}
     </div>
   );
