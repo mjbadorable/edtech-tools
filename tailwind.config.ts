@@ -12,7 +12,9 @@ const config: Config = {
   theme: {
     extend: {
       fontFamily: {
-        display: ['var(--font-display)', 'var(--font-inter)', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-geist-sans)', 'system-ui', '-apple-system', 'sans-serif'],
+        display: ['var(--font-geist-sans)', 'system-ui', '-apple-system', 'sans-serif'],
+        mono: ['var(--font-geist-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
         canvas: 'var(--canvas)',
@@ -64,6 +66,8 @@ const config: Config = {
         'qa-amber-t': 'var(--qa-amber-t)',
         'qa-accent': 'var(--qa-accent)',
         'qa-accent-h': 'var(--qa-accent-h)',
+        'qa-primary-fg': 'var(--qa-primary-fg)',
+        'qa-brand': 'var(--qa-brand)',
         'qa-gold': 'var(--qa-gold)',
         'qa-gold-ink': 'var(--qa-gold-ink)',
         'qa-gold-soft': 'var(--qa-gold-soft)',

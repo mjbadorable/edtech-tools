@@ -11,7 +11,7 @@ export function QaConvexProvider({ children }: { children: React.ReactNode }) {
     return (
       <div className="rounded-xl border border-hair bg-surface p-6 space-y-4">
         <div className="space-y-1">
-          <p className="font-mono text-[11px] uppercase tracking-wider text-ink-3">Convex Setup Required</p>
+          <p className="font-mono text-xs uppercase tracking-wider text-ink-3">Convex Setup Required</p>
           <h2 className="text-lg font-semibold text-ink">Connect your Convex deployment to activate QA Tracker</h2>
         </div>
         <p className="text-sm text-ink-2">

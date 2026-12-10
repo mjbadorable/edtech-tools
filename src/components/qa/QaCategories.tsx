@@ -44,10 +44,10 @@ function errorText(err: unknown, fallback: string) {
 
 const FOCUS_RING =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
-const SMALL_INPUT = `h-9 min-w-0 rounded-full bg-qa-s3 px-3.5 text-sm text-qa-ink placeholder:text-qa-ink4 ${FOCUS_RING}`;
-const SMALL_PRIMARY = `inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-qa-accent px-3.5 text-xs font-semibold text-white hover-fine:bg-qa-accent-h disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.97] transition-transform ${FOCUS_RING}`;
-const SMALL_SECONDARY = `inline-flex h-9 shrink-0 items-center rounded-full bg-qa-s3 px-3.5 text-xs font-medium text-qa-ink hover-fine:bg-qa-hov ${FOCUS_RING}`;
-const TINY_ICON = `inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${FOCUS_RING}`;
+const SMALL_INPUT = `h-9 min-w-0 rounded-md bg-qa-s3 px-3.5 text-sm text-qa-ink placeholder:text-qa-ink4 ${FOCUS_RING}`;
+const SMALL_PRIMARY = `inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-qa-accent px-3.5 text-xs font-semibold text-qa-primary-fg hover-fine:bg-qa-accent-h disabled:cursor-not-allowed disabled:opacity-45 active:scale-[0.98] transition-transform ${FOCUS_RING}`;
+const SMALL_SECONDARY = `inline-flex h-9 shrink-0 items-center rounded-md bg-qa-s3 px-3.5 text-xs font-medium text-qa-ink hover-fine:bg-qa-hov ${FOCUS_RING}`;
+const TINY_ICON = `inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md ${FOCUS_RING}`;
 
 function Swatches({ value, onChange, label }: { value: string; onChange: (c: string) => void; label: string }) {
   return (
@@ -139,7 +139,7 @@ function CategoryManager({ api, onClose }: { api: CategoryApi; onClose: () => vo
             return (
               <li
                 key={c.id}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full pl-3 pr-1 text-xs font-medium text-qa-ink ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-md pl-3 pr-1 text-xs font-medium text-qa-ink ${
                   isEditing ? 'bg-qa-ink/10 ring-1 ring-qa-ink/30' : 'bg-qa-s2'
                 }`}
               >
@@ -179,7 +179,7 @@ function CategoryManager({ api, onClose }: { api: CategoryApi; onClose: () => vo
       )}
 
       {editing ? (
-        <form onSubmit={handleSaveEdit} className="flex flex-wrap items-center gap-2 rounded-[14px] bg-qa-s2 p-2">
+        <form onSubmit={handleSaveEdit} className="flex flex-wrap items-center gap-2 rounded-lg bg-qa-s2 p-2">
           <input
             aria-label={`New name for ${editing.name}`}
             value={editName}
@@ -288,7 +288,7 @@ function AutoCategorizePanel({
       </div>
 
       {result ? (
-        <p role="status" className="rounded-[14px] bg-qa-green-b px-4 py-3 text-sm font-medium text-qa-green-t">
+        <p role="status" className="rounded-lg bg-qa-green-b px-4 py-3 text-sm font-medium text-qa-green-t">
           Done: created {result.created} {result.created === 1 ? 'category' : 'categories'} and tagged {result.tagged}{' '}
           {result.tagged === 1 ? 'item' : 'items'}.
         </p>
@@ -409,14 +409,14 @@ export function QaCategoryBar({ api, items, selected, onSelectedChange, filters,
               aria-haspopup="menu"
               aria-expanded={open}
               onClick={toggleMenu}
-              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 ${FOCUS_RING} ${
+              className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md px-3.5 text-sm font-medium transition-colors duration-150 ${FOCUS_RING} ${
                 open || active ? 'bg-qa-ink text-qa-bg' : 'bg-qa-s3 text-qa-ink hover-fine:bg-qa-hov'
               }`}
             >
               <Tag className="h-4 w-4" aria-hidden />
               <span>Category</span>
               {active && (
-                <span className="rounded-full bg-qa-accent px-1.5 text-[11px] font-semibold leading-5 text-white tabular-nums">
+                <span className="rounded bg-qa-accent px-1.5 font-mono text-xs font-semibold leading-5 text-qa-primary-fg tabular-nums">
                   {selected.length}
                 </span>
               )}
@@ -511,7 +511,7 @@ export function QaCategoryBar({ api, items, selected, onSelectedChange, filters,
           return (
             <span
               key={id}
-              className="inline-flex h-8 items-center gap-1.5 rounded-full bg-qa-s3 pl-3 pr-1 text-xs font-medium text-qa-ink"
+              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-qa-s3 pl-3 pr-1 text-xs font-medium text-qa-ink"
             >
               {c ? (
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} aria-hidden />
@@ -523,7 +523,7 @@ export function QaCategoryBar({ api, items, selected, onSelectedChange, filters,
                 type="button"
                 onClick={() => toggle(id)}
                 aria-label={`Remove ${name} filter`}
-                className="inline-flex h-6 w-6 items-center justify-center rounded-full text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-qa-link"
+                className="inline-flex h-6 w-6 items-center justify-center rounded-md text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-qa-link"
               >
                 <X className="h-3 w-3" aria-hidden />
               </button>
@@ -568,7 +568,7 @@ export function QaCategoryPicker({ api, itemId, itemLabel, value = [] }: QaCateg
       {assigned.map((c) => (
         <span
           key={c.id}
-          className="inline-flex items-center gap-1.5 rounded-full bg-qa-s3 px-2.5 py-0.5 text-xs font-medium text-qa-ink2"
+          className="inline-flex items-center gap-1.5 rounded-md bg-qa-s3 px-2.5 py-0.5 text-xs font-medium text-qa-ink2"
         >
           <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: c.color }} aria-hidden />
           {c.name}
@@ -585,7 +585,7 @@ export function QaCategoryPicker({ api, itemId, itemLabel, value = [] }: QaCateg
             aria-expanded={open}
             aria-label={`Set categories for ${itemLabel}`}
             onClick={toggleMenu}
-            className={`inline-flex min-h-[28px] items-center gap-1 rounded-full px-2 text-xs font-medium text-qa-ink3 ${assigned.length === 0 ? '-ml-2' : ''} hover-fine:bg-qa-hov hover-fine:text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link`}
+            className={`inline-flex min-h-[28px] items-center gap-1 rounded-md px-2 text-xs font-medium text-qa-ink3 ${assigned.length === 0 ? '-ml-2' : ''} hover-fine:bg-qa-hov hover-fine:text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link`}
           >
             <Tag className="h-3.5 w-3.5" aria-hidden />
             {assigned.length === 0 ? 'Add category' : 'Edit'}

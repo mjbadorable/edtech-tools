@@ -1,17 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus, Search } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
 import { QaScrollArea, QaScrollBox } from '@/components/qa/QaScrollBox';
+import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
+import { QaSearchInput } from '@/components/qa/QaSearchInput';
+
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
   QA_BTN_PRIMARY_SM,
   QA_BTN_SECONDARY,
   QA_INPUT,
-  QA_INPUT_SM,
   QA_PANEL,
   QA_SEGMENT,
   QA_SEGMENT_COUNT,
@@ -66,6 +68,12 @@ export function BugsSection({
   const [showAdd, setShowAdd] = useState(false);
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(bugs, cat.selected), [bugs, cat.selected]);
+  const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All';
+  function clearFilters() {
+    setSearch('');
+    cat.setSelected([]);
+    onFilterChange('All');
+  }
 
   const [bugTitle, setBugTitle] = useState('');
   const [bugSeverity, setBugSeverity] = useState<BugSeverity>('Medium');
@@ -172,22 +180,7 @@ export function BugsSection({
         filters={view === 'board' ? statusFilter : undefined}
         actions={
           <>
-            <div className="relative w-44 sm:w-52">
-              <label htmlFor="qa-bugs-search" className="sr-only">
-                Search defects
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
-                aria-hidden
-              />
-              <input
-                id="qa-bugs-search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search"
-                className={`${QA_INPUT_SM} pl-10`}
-              />
-            </div>
+            <QaSearchInput id="qa-bugs-search" label="Search defects" value={search} onChange={setSearch} />
             <div className={QA_VIEW_WRAP} role="group" aria-label="Defect view">
               <button
                 type="button"
@@ -278,26 +271,31 @@ export function BugsSection({
       )}
 
       {view === 'board' && filtered.length === 0 ? (
-        <div className={`${QA_PANEL} p-10 text-center text-sm text-qa-ink3`}>No defects match this filter.</div>
+        <div className={QA_PANEL}>
+          <QaFilteredEmpty
+            message={filtersActive ? 'No defects match these filters.' : 'No defects logged yet.'}
+            onClear={filtersActive ? clearFilters : undefined}
+          />
+        </div>
       ) : view === 'board' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {BUG_STATUSES.map((colStatus) => {
             const colTone = QA_STATUS_PILL(colStatus);
             const colBugs = filtered.filter((b) => b.status === colStatus);
             return (
-              <section key={colStatus} className="flex flex-col rounded-[20px] bg-qa-s2 p-3.5">
+              <section key={colStatus} className="flex flex-col rounded-xl bg-qa-s2 p-3.5">
                 <header className="mb-3 flex items-center justify-between gap-2 px-1.5">
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colTone.dot }} aria-hidden />
                     <h3 className="text-sm font-semibold text-qa-ink">{colStatus}</h3>
                   </div>
-                  <span className="rounded-full bg-qa-s3b px-2.5 py-0.5 text-xs font-medium text-qa-ink2 tabular-nums">
+                  <span className="rounded-md bg-qa-s3b px-2.5 py-0.5 text-xs font-medium text-qa-ink2 tabular-nums">
                     {colBugs.length}
                   </span>
                 </header>
 
                 {colBugs.length === 0 ? (
-                  <p className="rounded-[14px] bg-qa-s1/60 px-4 py-6 text-center text-xs text-qa-ink4">
+                  <p className="rounded-lg bg-qa-s1/60 px-4 py-6 text-center text-xs text-qa-ink4">
                     No defects here
                   </p>
                 ) : (
@@ -309,21 +307,21 @@ export function BugsSection({
                       const next = nextBugStatus(b.status);
                       const { qaNote } = parseBugRemarks(b.actualResult, b.expectedResult);
                       return (
-                        <article key={b.id} className="space-y-3 rounded-[16px] bg-qa-s1 p-4">
+                        <article key={b.id} className="space-y-3 rounded-lg bg-qa-s1 p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             {b.testCaseCode ? (
                               onJumpToTestCase ? (
                                 <button
                                   type="button"
                                   onClick={() => onJumpToTestCase(b.testCaseCode)}
-                                  className="inline-flex items-center gap-1 rounded-full bg-qa-s2 px-2.5 py-1 font-mono text-[11px] font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                  className="inline-flex items-center gap-1 rounded-md bg-qa-s2 px-2.5 py-1 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                                   title="Open linked test case"
                                 >
                                   <span>{b.testCaseCode}</span>
                                   <ArrowUpRight className="h-3 w-3" aria-hidden />
                                 </button>
                               ) : (
-                                <span className="font-mono text-[11px] text-qa-ink2">{b.testCaseCode}</span>
+                                <span className="font-mono text-xs text-qa-ink2">{b.testCaseCode}</span>
                               )
                             ) : (
                               <span />
@@ -342,7 +340,7 @@ export function BugsSection({
                               <button
                                 type="button"
                                 onClick={() => void onStatusChange(b.id, next)}
-                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-full bg-qa-s3 px-3 text-xs font-medium text-qa-ink transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.97] hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md bg-qa-s3 px-3 text-xs font-medium text-qa-ink transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.97] hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                               >
                                 <span>Move to {next}</span>
                                 <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -360,7 +358,7 @@ export function BugsSection({
                                   aria-haspopup="menu"
                                   aria-expanded={open}
                                   onClick={toggle}
-                                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-qa-s3 text-qa-ink2 transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-qa-s3 text-qa-ink2 transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                                 >
                                   <MoreHorizontal className="h-4 w-4" aria-hidden />
                                 </button>
@@ -411,7 +409,10 @@ export function BugsSection({
       ) : (
         <QaScrollBox count={filtered.length} noun={['defect', 'defects']} label="Defect list" leading={statusFilter}>
           {filtered.length === 0 && (
-            <p className="px-4 py-12 text-center text-sm text-qa-ink3">No defects match this filter.</p>
+            <QaFilteredEmpty
+              message={filtersActive ? 'No defects match these filters.' : 'No defects logged yet.'}
+              onClear={filtersActive ? clearFilters : undefined}
+            />
           )}
           {filtered.map((b) => {
             const { qaNote, devNote } = parseBugRemarks(b.actualResult, b.expectedResult);
@@ -419,7 +420,7 @@ export function BugsSection({
             return (
               <article
                 key={b.id}
-                className="flex flex-wrap items-start justify-between gap-4 rounded-[16px] bg-qa-s1 p-5 transition-colors duration-200"
+                className="flex flex-wrap items-start justify-between gap-4 rounded-lg bg-qa-s1 p-5 transition-colors duration-200"
               >
                 <div className="min-w-0 flex-1 space-y-2.5" style={{ flexBasis: '480px' }}>
                   <div className="flex flex-wrap items-center gap-2 text-sm text-qa-ink3">
@@ -428,7 +429,7 @@ export function BugsSection({
                         <button
                           type="button"
                           onClick={() => onJumpToTestCase(b.testCaseCode)}
-                          className="inline-flex items-center gap-1 rounded-full bg-qa-s2 px-2.5 py-0.5 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                          className="inline-flex items-center gap-1 rounded-md bg-qa-s2 px-2.5 py-0.5 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                           title="Jump to linked test case"
                         >
                           <span>{b.testCaseCode}</span>

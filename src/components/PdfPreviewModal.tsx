@@ -1,11 +1,11 @@
 'use client';
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { Download, Loader2, X } from 'lucide-react';
-import { BTN_PRIMARY } from '@/components/buttonStyles';
+import { Download, FileImage, Info, Loader2, X } from 'lucide-react';
+import { BTN_GHOST, BTN_PRIMARY } from '@/components/buttonStyles';
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
-const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring';
+const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
 
 /**
  * Shows a generated PDF in an embedded viewer before it is saved. The blob never leaves the browser:
@@ -15,11 +15,16 @@ export default function PdfPreviewModal({
   blob,
   fileName,
   title = 'Report Preview — Grade Encoding Status Report',
+  letterheadNudge = false,
+  onSetLetterhead,
   onClose,
 }: {
   blob: Blob;
   fileName: string;
   title?: string;
+  /** True when no custom letterhead is saved yet (the bundled CICT default is in use). */
+  letterheadNudge?: boolean;
+  onSetLetterhead?: () => void;
   onClose: () => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
@@ -74,7 +79,7 @@ export default function PdfPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm md:p-6"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 p-4 md:p-6"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pdf-preview-title"
@@ -84,20 +89,20 @@ export default function PdfPreviewModal({
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-5xl flex-col gap-3 rounded-lg border border-hair bg-panel p-4 shadow-2xl"
+        className="flex w-full max-w-5xl flex-col gap-3 rounded-xl border border-hair bg-qa-s1 p-4 shadow-2xl sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <h3 id="pdf-preview-title" className="text-base font-medium tracking-tight text-ink">
+            <h3 id="pdf-preview-title" className="text-base font-bold tracking-tight text-qa-ink">
               {title}
             </h3>
-            <span className="mt-1 inline-block rounded-full border border-hair bg-surface px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider text-ink-3">
-              A4 Portrait · Client-Side Vector Render
+            <span className="mt-1 inline-block rounded-md bg-qa-s3 px-2.5 py-0.5 text-xs font-medium text-qa-ink3">
+              A4 portrait · built in your browser
             </span>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={download} disabled={!url} className={BTN_PRIMARY}>
-              <Download className="h-3.5 w-3.5" aria-hidden />
+              <Download className="h-4 w-4" aria-hidden />
               Download PDF
             </button>
             <button
@@ -105,20 +110,35 @@ export default function PdfPreviewModal({
               type="button"
               onClick={onClose}
               aria-label="Close preview (Esc)"
-              className={`rounded-md p-1.5 text-ink-2 transition duration-100 hover:bg-wash hover:text-ink active:scale-[0.98] ${RING}`}
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-md bg-qa-s3 text-qa-ink2 transition-colors duration-150 hover-fine:bg-qa-hov hover-fine:text-qa-ink active:scale-[0.97] ${RING}`}
             >
               <X className="h-4 w-4" aria-hidden />
             </button>
           </div>
         </div>
 
+        {letterheadNudge && onSetLetterhead && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-qa-gold-soft px-4 py-2.5 text-sm text-qa-ink2">
+            <p className="flex min-w-0 items-start gap-2">
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-qa-gold-ink" aria-hidden />
+              <span>
+                This report uses the default CICT letterhead. Set your own and it&apos;s saved in this browser only.
+              </span>
+            </p>
+            <button type="button" onClick={onSetLetterhead} className={`${BTN_GHOST} min-h-[36px] bg-qa-s1`}>
+              <FileImage className="h-4 w-4" aria-hidden />
+              Set letterhead
+            </button>
+          </div>
+        )}
+
         <div className="relative">
           {!loaded && (
             <div
-              className="absolute inset-0 flex items-center justify-center rounded-md border border-hair bg-surface"
+              className="absolute inset-0 flex items-center justify-center rounded-lg bg-qa-s2"
               role="status"
             >
-              <Loader2 className="h-6 w-6 animate-spin text-ink-3 motion-reduce:animate-none" aria-hidden />
+              <Loader2 className="h-6 w-6 animate-spin text-qa-ink3 motion-reduce:animate-none" aria-hidden />
               <span className="sr-only">Loading preview</span>
             </div>
           )}
@@ -127,11 +147,11 @@ export default function PdfPreviewModal({
               src={`${url}#toolbar=0`}
               title="VPAA report preview"
               onLoad={() => setLoaded(true)}
-              className="h-[75vh] w-full rounded-md border border-hair bg-white md:h-[82vh]"
+              className="h-[70vh] w-full rounded-lg bg-white md:h-[78vh]"
             />
           )}
         </div>
-        <p className="text-[11px] text-ink-3">
+        <p className="text-xs text-qa-ink3">
           Not showing? Some phone browsers cannot display PDFs inside a page. Use Download PDF instead.
         </p>
       </div>

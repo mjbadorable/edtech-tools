@@ -14,7 +14,7 @@ import {
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring';
-const LABEL = 'text-[11px] font-mono uppercase tracking-wider text-ink-3';
+const LABEL = 'text-xs font-mono uppercase tracking-wider text-ink-3';
 const INPUT =
   'mt-1 w-full rounded border border-hair bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-3 focus:border-edge-focus focus:outline-none';
 

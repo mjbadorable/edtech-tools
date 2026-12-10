@@ -7,7 +7,8 @@
 web
 
 ## Users
-- **EdTech office staff** at a university who turn MasterSoft gradebook Excel exports into reports, and who QA-test the school's internal systems (e.g. WFDMS). They are the people opening these tools day to day.
+- **Primary user: the EdTech office operator (the owner of this tool)**, who turns MasterSoft gradebook Excel exports into reports and QA-tests the school's internal systems. They open these tools day to day and know the privacy model already (user-confirmed 2026-12-10).
+- Other EdTech staff may open the tools occasionally.
 - **Readers of the outputs**: the VPAA and college deans receive the A4 grade-encoding PDFs; developers and the EdTech team read the QA tracker (milestones, test cases, defects, meeting minutes).
 - _Inferred_: users work on office desktops and laptops, sometimes on phones; not all are technical.
 
@@ -26,11 +27,12 @@ Local-first is the architecture, not a setting: grade files are parsed in the br
 - Grade data never leaves the browser. The QA tracker is the one tool that stores data on a server (Convex), behind a passcode.
 - There are **no user accounts**. Never show avatars, sign-in states, or "online" indicators.
 - The NEO LMS Account Migration tool is planned, not released.
-- Light and dark themes are both supported (user-confirmed 2026-12-10).
+- Dark (carbon) is the default theme; light is also supported (user-confirmed 2026-12-10).
+- Internal system codes and infrastructure names (system names under QA, Convex deployment names) are shown only after the QA tracker's passcode is entered.
 
 ## Brand Commitments
 - Name: **EdTech Tools**.
-- Colors: **crimson and gold**, the official institutional colors of the University of San Agustin (user-confirmed 2026-12-10).
+- Visual system: a **Paradev-style IDE shell**, with carbon monochrome (#111111 / #171717), a burnt-orange #d25611 position mark, and Geist Sans + Geist Mono. This replaces the earlier crimson and gold (user-confirmed 2026-12-10). DESIGN.md holds the tokens.
 - Voice: plain, factual, and reassuring about privacy. Claims stay truthful: no "Upload" language for grade files.
 
 ## Evidence on Hand
@@ -39,7 +41,7 @@ Local-first is the architecture, not a setting: grade files are parsed in the br
 - **Absent, never fabricate**: testimonials, usage numbers, a support contact or help desk, product screenshots for marketing, and a laptop or device illustration.
 
 ## Product Principles
-1. Privacy is shown, not just claimed: say where data lives, in plain words, right where people decide.
+1. Privacy is shown, not just claimed, and stated concisely where the work happens. The status bar line ("Local-first grade engine · files never uploaded" / "Shared QA workspace · passcode protected"), the homepage tool specs ("LOCAL-FIRST · A4 VPAA PDF · 0 UPLOADS", "Runs locally in browser") and the Grade report pipeline note ("In-memory", "Client-side") satisfy this. A long-form privacy section isn't required for the primary user (user-confirmed 2026-12-10).
 2. Every link goes somewhere real; planned features are labeled as planned.
 3. Tools first: the homepage gets people into a tool in one click.
 4. Readable by everyone on campus: contrast and size suit older eyes and office monitors.

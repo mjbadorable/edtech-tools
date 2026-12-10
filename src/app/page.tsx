@@ -1,25 +1,20 @@
 import Link from 'next/link';
 import {
   ArrowRight,
-  Ban,
-  Check,
+  Bug,
+  Calendar,
   ClipboardCheck,
   FileSpreadsheet,
-  Laptop,
+  FileText,
+  ListChecks,
   Lock,
-  ShieldCheck,
   UsersRound,
 } from 'lucide-react';
-import { HeroKnot } from '@/components/hero/HeroKnot';
 
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
-const FOCUS_ON_CRIMSON =
-  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f7c64f]';
 const PRESS =
-  'transition-[transform,background-color,color,box-shadow] duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.97]';
-
-const TRUST = ['No uploads', 'No accounts', 'Zero telemetry'];
+  'transition-[transform,background-color,color,border-color] duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.98]';
 
 const TOOLS = [
   {
@@ -27,223 +22,219 @@ const TOOLS = [
     icon: FileSpreadsheet,
     status: 'live' as const,
     title: 'MasterSoft Grade Encoding Report',
-    body: 'Read raw MasterSoft gradebook exports and generate executive A4 PDF reports for the VPAA.',
-    points: [
-      'Track faculty and college completion',
-      'Preview the PDF before you download it',
-      'Institutional letterhead and custom signatories',
-    ],
-    meta: 'Runs in your browser',
+    specs: 'LOCAL-FIRST · A4 VPAA PDF · 0 UPLOADS',
+    body: 'Read raw MasterSoft gradebook exports in your browser and generate executive A4 PDF reports with per-program KPIs and college alignment audits.',
   },
   {
     href: '/qa-tracker',
     icon: ClipboardCheck,
     status: 'live' as const,
     title: 'QA System Tracker & Timeline',
-    body: 'Track milestones, manual QA test matrices, defects, and meeting minutes across every system you test.',
-    points: ['Timeline with phases and target dates', 'Test cases linked to the defects they found'],
-    meta: 'Shared with your team · passcode protected',
+    specs: 'PHASES · TEST CASES · KANBAN · MINUTES',
+    body: 'Track phased milestones, manual QA test matrices, Kanban defect boards, and date-stamped meeting minutes across every system you test.',
   },
   {
     href: null,
     icon: UsersRound,
     status: 'planned' as const,
     title: 'NEO LMS Account Migration',
+    specs: 'OTR MASTER RECORDS · CSV VALIDATOR',
     body: 'Prepare and validate student roster CSV migration files directly from OTR master records.',
-    points: [],
-    meta: null,
   },
 ];
 
-const GUARANTEES = [
-  {
-    icon: Laptop,
-    title: 'Parsed in your browser',
-    body: 'Excel and CSV files are read in memory by your browser. No student records, grades or faculty identifiers are sent to a server.',
-  },
-  {
-    icon: Lock,
-    title: 'Stored on this device only',
-    body: "Your letterhead lives in this browser's IndexedDB, and signatories and theme in localStorage. Clearing site data removes them.",
-  },
-  {
-    icon: Ban,
-    title: 'No telemetry',
-    body: 'No analytics, no tracking and no accounts. Reports are built into PDFs right here in the browser.',
-  },
+const QA_SHORTCUTS = [
+  { href: '/qa-tracker?tab=timeline', label: 'Timeline', meta: 'Phase 1 / 2 / 3', icon: Calendar },
+  { href: '/qa-tracker?tab=cases', label: 'Test Cases', meta: 'Manual QA Matrix', icon: ListChecks },
+  { href: '/qa-tracker?tab=bugs', label: 'Bug Log', meta: 'List & Kanban Board', icon: Bug },
+  { href: '/qa-tracker?tab=meetings', label: 'Minutes', meta: 'MOM PDFs & Notes', icon: FileText },
 ];
 
 export default function HomePage() {
   return (
-    <div className="space-y-14 sm:space-y-16">
-      {/* Hero: one crimson field; the privacy promise is the headline. */}
+    <div className="space-y-6">
+      {/* Compact IDE Command Header with subtle architectural grid */}
       <section
         aria-labelledby="hero-title"
-        className="relative isolate overflow-hidden rounded-[28px] px-7 py-10 text-[#fff7f2] sm:px-12 sm:py-14 lg:px-14"
-        style={{
-          background:
-            'radial-gradient(120% 90% at 85% 15%, var(--hero-from) 0%, var(--hero-to) 70%)',
-          boxShadow: 'inset 0 1px 0 rgb(255 255 255 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.04)',
-        }}
+        className="ide-grid-bg overflow-hidden rounded-xl border border-hair bg-qa-s1 px-6 py-7 sm:px-8 sm:py-9"
       >
-        <div className="grid items-center gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:gap-6">
-          <div className="space-y-7 text-center lg:text-left">
+        <div className="flex flex-col justify-between gap-6 lg:flex-row lg:items-center">
+          <div className="max-w-2xl space-y-2.5">
+            <div className="inline-flex items-center gap-2 font-mono text-xs text-qa-ink3">
+              <span className="h-2 w-2 rounded-full bg-qa-brand" aria-hidden />
+              <span>edtech-tools / overview.hub</span>
+            </div>
             <h1
               id="hero-title"
-              className="text-balance font-display text-[2.5rem] font-extrabold leading-[1.04] tracking-[-0.03em] sm:text-5xl lg:text-[3.5rem]"
+              className="text-2xl font-bold tracking-[-0.03em] text-qa-ink sm:text-3xl lg:text-[2.15rem]"
             >
-              Academic reporting tools that <span className="text-[#f7c64f]">never</span> leave your browser.
+              Academic Operations Command Center
             </h1>
-            <p className="mx-auto max-w-xl text-base leading-relaxed text-[#f5d9d4] sm:text-lg lg:mx-0">
-              Turn MasterSoft exports into VPAA-ready reports. Files are read in your browser and never uploaded.
+            <p className="text-sm leading-relaxed text-qa-ink3 sm:text-base">
+              Local-first MasterSoft grade reporting and Convex-backed QA tracking in one workspace.
             </p>
-            <div className="flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
-              <Link
-                href="/grade-report"
-                className={`inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#fff4e6] px-6 text-sm font-semibold text-[#8f1026] shadow-[0_8px_24px_-12px_rgb(0_0_0/0.5)] hover-fine:bg-white sm:w-auto ${PRESS} ${FOCUS_ON_CRIMSON}`}
-              >
-                Open Grade report
-                <ArrowRight className="h-4 w-4" aria-hidden />
-              </Link>
-              <a
-                href="#privacy"
-                className={`inline-flex min-h-[48px] w-full items-center justify-center rounded-full px-6 text-sm font-semibold text-[#fff7f2] ring-1 ring-inset ring-white/35 hover-fine:bg-white/10 sm:w-auto ${PRESS} ${FOCUS_ON_CRIMSON}`}
-              >
-                How it stays private
-              </a>
-            </div>
-            <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm font-medium text-[#f5d9d4] lg:justify-start">
-              {TRUST.map((item) => (
-                <li key={item} className="inline-flex items-center gap-1.5">
-                  <Check className="h-4 w-4 text-[#f7c64f]" strokeWidth={2.5} aria-hidden />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
           </div>
-          <HeroKnot />
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/grade-report"
+              className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-md bg-qa-accent px-4 text-sm font-semibold text-qa-primary-fg hover-fine:bg-qa-accent-h ${PRESS} ${FOCUS}`}
+            >
+              <span>Open Grade Report</span>
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </Link>
+            <Link
+              href="/qa-tracker"
+              className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-md border border-hair bg-qa-bg px-4 text-sm font-medium text-qa-ink hover-fine:border-hair-strong hover-fine:bg-qa-s3 ${PRESS} ${FOCUS}`}
+            >
+              <span>Open QA Tracker</span>
+            </Link>
+          </div>
         </div>
       </section>
 
-      {/* Tools */}
-      <section aria-labelledby="tools-title" className="space-y-6">
-        <h2 id="tools-title" className="font-display text-2xl font-bold tracking-tight text-qa-ink sm:text-[1.75rem]">
-          Tools
-        </h2>
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-          {TOOLS.map((tool) => {
-            const Icon = tool.icon;
-            const live = tool.status === 'live';
-            const inner = (
-              <>
-                <div className="space-y-5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span
-                      className={`inline-flex h-12 w-12 items-center justify-center rounded-full ${
-                        live ? 'bg-qa-accent text-white' : 'bg-qa-s3 text-qa-ink3'
-                      }`}
-                    >
-                      <Icon className="h-5 w-5" aria-hidden />
+      {/* 2-Pane IDE Split View */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left Pane: Active Tools */}
+        <section aria-labelledby="tools-title" className="space-y-3 lg:col-span-7">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 id="tools-title" className="text-sm font-semibold text-qa-ink">
+              Active Tools
+            </h2>
+            <span className="font-mono text-xs text-qa-ink4">2 live · 1 planned</span>
+          </div>
+
+          <div className="space-y-3">
+            {TOOLS.map((tool) => {
+              const Icon = tool.icon;
+              const live = tool.status === 'live';
+
+              if (!tool.href) {
+                return (
+                  <div
+                    key={tool.title}
+                    aria-disabled="true"
+                    className="flex items-center justify-between gap-4 rounded-xl border border-dashed border-hair bg-qa-bg px-5 py-4 text-qa-ink4"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Icon className="h-4 w-4 shrink-0 opacity-60" aria-hidden />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-qa-ink3">{tool.title}</p>
+                        <p className="font-mono text-xs text-qa-ink4">{tool.specs}</p>
+                      </div>
+                    </div>
+                    <span className="shrink-0 rounded border border-hair px-2 py-0.5 font-mono text-xs text-qa-ink4">
+                      Planned
                     </span>
-                    {live ? (
-                      <span className="inline-flex items-center gap-1.5 rounded-full bg-qa-s2 px-3 py-1 text-xs font-semibold text-qa-ink2">
-                        <span className="h-2 w-2 rounded-full bg-[#10b981]" aria-hidden />
-                        Live
+                  </div>
+                );
+              }
+
+              return (
+                <Link
+                  key={tool.title}
+                  href={tool.href}
+                  className={`group block rounded-xl border border-hair bg-qa-s1 p-5 hover-fine:border-hair-strong hover-fine:bg-qa-rowh ${PRESS} ${FOCUS}`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-hair bg-qa-s2 text-qa-ink">
+                        <Icon className="h-4 w-4" aria-hidden />
                       </span>
-                    ) : (
-                      <span className="rounded-full bg-qa-gold-soft px-3 py-1 text-xs font-semibold text-qa-gold-ink">
-                        Coming next
+                      <div className="min-w-0 space-y-1">
+                        <h3 className="text-base font-semibold tracking-tight text-qa-ink">
+                          {tool.title}
+                        </h3>
+                        <p className="font-mono text-xs tracking-wide text-qa-ink4">
+                          {tool.specs}
+                        </p>
+                      </div>
+                    </div>
+                    {live && (
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded bg-qa-green-b px-2 py-0.5 font-mono text-xs font-medium text-qa-green-t">
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#00bb7f]" aria-hidden />
+                        Live
                       </span>
                     )}
                   </div>
-                  <div className="space-y-2">
-                    <h3
-                      className={`font-display text-xl font-bold leading-snug tracking-tight ${
-                        live ? 'text-qa-ink' : 'text-qa-ink2'
-                      }`}
-                    >
-                      {tool.title}
-                    </h3>
-                    <p className="text-sm leading-relaxed text-qa-ink3">{tool.body}</p>
-                  </div>
-                  {tool.points.length > 0 && (
-                    <ul className="space-y-2">
-                      {tool.points.map((pt) => (
-                        <li key={pt} className="flex items-start gap-2.5 text-sm text-qa-ink2">
-                          <Check className="mt-0.5 h-4 w-4 shrink-0 text-qa-gold-ink" strokeWidth={2.5} aria-hidden />
-                          <span>{pt}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-                {live ? (
-                  <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <span className="text-xs text-qa-ink4">{tool.meta}</span>
-                    <span className="ml-auto inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-qa-s2 px-4 text-sm font-semibold text-qa-ink transition-colors duration-150 group-hover:bg-qa-accent group-hover:text-white">
-                      Open tool
+
+                  <p className="mt-3 text-sm leading-relaxed text-qa-ink3">{tool.body}</p>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-hair-soft pt-3 text-xs">
+                    <span className="font-mono text-qa-ink4">
+                      {tool.href === '/grade-report' ? 'Runs locally in browser' : 'Passcode protected · Convex'}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-qa-ink group-hover:text-qa-link">
+                      <span>Open</span>
                       <ArrowRight
-                        className="h-4 w-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                        className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
                         aria-hidden
                       />
                     </span>
                   </div>
-                ) : (
-                  <p className="pt-1 text-sm text-qa-ink4">Not available yet.</p>
-                )}
-              </>
-            );
-            const card =
-              'flex h-full flex-col justify-between gap-6 rounded-[20px] p-7 ring-1 ring-inset ring-[var(--hair)]';
-            return tool.href ? (
-              <Link
-                key={tool.title}
-                href={tool.href}
-                className={`group bg-qa-s1 hover-fine:bg-qa-rowh ${card} ${PRESS} active:scale-[0.99] ${FOCUS}`}
-              >
-                {inner}
-              </Link>
-            ) : (
-              <div key={tool.title} aria-disabled="true" className={`bg-qa-s2 ${card}`}>
-                {inner}
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* About your data */}
-      <section id="privacy" aria-labelledby="privacy-title" className="scroll-mt-24">
-        <div className="grid gap-8 rounded-[20px] bg-qa-s1 p-7 ring-1 ring-inset ring-[var(--hair)] sm:p-9 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,2fr)] lg:gap-10">
-          <div className="flex items-start gap-4">
-            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-qa-gold-soft text-qa-gold-ink">
-              <ShieldCheck className="h-6 w-6" aria-hidden />
-            </span>
-            <div className="space-y-1.5">
-              <h2 id="privacy-title" className="font-display text-xl font-bold tracking-tight text-qa-ink">
-                About your data
-              </h2>
-              <p className="text-sm leading-relaxed text-qa-ink3">
-                Local-first is the architecture, not a setting. Built so student data stays put.
-              </p>
-            </div>
-          </div>
-          <ul className="grid gap-6 md:grid-cols-3 md:gap-0 md:divide-x md:divide-[var(--hair)]">
-            {GUARANTEES.map((g) => {
-              const Icon = g.icon;
-              return (
-                <li key={g.title} className="space-y-2 md:px-6 md:first:pl-0 md:last:pr-0">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-qa-ink">
-                    <Icon className="h-4 w-4 text-qa-link" aria-hidden />
-                    {g.title}
-                  </h3>
-                  <p className="text-sm leading-relaxed text-qa-ink3">{g.body}</p>
-                </li>
+                </Link>
               );
             })}
-          </ul>
-        </div>
-      </section>
+          </div>
+        </section>
+
+        {/* Right Pane: Quick Workspace Inspector */}
+        <section aria-labelledby="inspector-title" className="space-y-3 lg:col-span-5">
+          <div className="flex items-center justify-between px-0.5">
+            <h2 id="inspector-title" className="text-sm font-semibold text-qa-ink">
+              Workspace Quick Jump
+            </h2>
+            <span className="font-mono text-xs text-qa-ink4">Ctrl+K</span>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-hair bg-qa-s1 p-5">
+            <div className="flex items-center justify-between gap-2 border-b border-hair-soft pb-3">
+              <div className="flex items-center gap-2">
+                <Lock className="h-3.5 w-3.5 text-qa-ink4" aria-hidden />
+                <span className="text-sm font-semibold text-qa-ink">QA System Tracker</span>
+              </div>
+              <span className="font-mono text-xs text-qa-ink4">Passcode gated</span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              {QA_SHORTCUTS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`flex items-start gap-2.5 rounded-lg border border-hair-soft bg-qa-s2 p-3 hover-fine:border-hair-strong hover-fine:bg-qa-s3 ${PRESS} ${FOCUS}`}
+                  >
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-qa-ink3" aria-hidden />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-qa-ink">{item.label}</p>
+                      <p className="truncate font-mono text-xs text-qa-ink4">{item.meta}</p>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+
+            <div className="rounded-lg border border-hair-soft bg-qa-bg p-3.5">
+              <p className="font-mono text-xs font-medium text-qa-ink3">GRADE REPORT PIPELINE</p>
+              <ol className="mt-2 space-y-1.5 font-mono text-xs text-qa-ink2">
+                <li className="flex items-center justify-between">
+                  <span>01. Choose MasterSoft .xlsx</span>
+                  <span className="text-qa-green-t">In-memory</span>
+                </li>
+                <li className="flex items-center justify-between">
+                  <span>02. Audit college alignment</span>
+                  <span className="text-qa-ink4">2 modes</span>
+                </li>
+                <li className="flex items-center justify-between">
+                  <span>03. Export VPAA A4 PDF</span>
+                  <span className="text-qa-ink4">Client-side</span>
+                </li>
+              </ol>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   );
 }
