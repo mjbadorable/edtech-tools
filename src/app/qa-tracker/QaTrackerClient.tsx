@@ -17,6 +17,7 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react';
+import type { CategoryApi } from '@/components/qa/QaCategories';
 import { QaMenu } from '@/components/qa/QaMenu';
 import {
   QA_BTN_ICON,
@@ -31,7 +32,8 @@ import { qaApi } from '@/lib/qa-tracker/convexRefs';
 import type { QaImportResult } from '@/lib/qa-tracker/importXlsx';
 import { buildQaSummaryText, computeSystemMetrics, nextTestCaseCode } from '@/lib/qa-tracker/metrics';
 import { qaReportFileName, renderQaSignOffPdfBlob } from '@/lib/qa-tracker/pdf';
-import type { SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
+import type { CategoryScope, SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
+import { proposeCategories } from '@/lib/qa-tracker/autoCategorize';
 import { computeReleaseGates } from '@/lib/qa-tracker/v2Helpers';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
 import { BugsSection, type BugFilter } from './BugsSection';
@@ -170,6 +172,11 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const generateMeetingUploadUrl = useMutation(qaApi.generateMeetingUploadUrl);
   const createMeeting = useMutation(qaApi.createMeeting);
   const deleteMeeting = useMutation(qaApi.deleteMeeting);
+  const createCategory = useMutation(qaApi.createCategory);
+  const updateCategory = useMutation(qaApi.updateCategory);
+  const deleteCategory = useMutation(qaApi.deleteCategory);
+  const setItemCategories = useMutation(qaApi.setItemCategories);
+  const applyAutoCategories = useMutation(qaApi.applyAutoCategories);
 
   const [selectedId, setSelectedId] = useState<string>('');
   const [tab, setTab] = useState<Tab>('timeline');
@@ -286,6 +293,39 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   function flash(tone: 'ok' | 'error', text: string) {
     setToast({ tone, text });
     setTimeout(() => setToast((cur) => (cur?.text === text ? null : cur)), 4000);
+  }
+
+  /** Categories and category actions for one tab of the active system. */
+  function categoryApi(scope: CategoryScope): CategoryApi {
+    const systemId = activeSystem?.id ?? '';
+    const categories = (data?.categories ?? []).filter((c) => c.systemId === systemId && c.scope === scope);
+    return {
+      categories,
+      analyze: () => proposeCategories(scope, { testCases, bugs, meetings, milestones }, categories),
+      applyAuto: (proposals) =>
+        applyAutoCategories({
+          passcode,
+          systemId,
+          scope,
+          proposals: proposals.map((p) => ({ name: p.name, itemIds: p.itemIds })),
+        }),
+      create: async (name, color) => {
+        await createCategory({ passcode, systemId, scope, name, color });
+      },
+      update: async (categoryId, name, color) => {
+        await updateCategory({ passcode, categoryId, name, color });
+      },
+      remove: async (categoryId) => {
+        await deleteCategory({ passcode, categoryId });
+      },
+      setItem: async (itemId, categoryIds) => {
+        try {
+          await setItemCategories({ passcode, scope, itemId, categoryIds });
+        } catch (err) {
+          flash('error', err instanceof Error ? err.message : 'Could not update categories.');
+        }
+      },
+    };
   }
 
   async function handleAddSystem(e: React.FormEvent) {
@@ -1095,6 +1135,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
               {tab === 'timeline' && (
                 <TimelineSection
                   milestones={milestones}
+                  categoryApi={categoryApi('milestones')}
                   todayIso={todayIso}
                   filter={timelineFilter}
                   onFilterChange={(f) => {
@@ -1128,6 +1169,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
               {tab === 'cases' && (
                 <TestCasesSection
                   testCases={testCases}
+                  categoryApi={categoryApi('testCases')}
                   bugs={bugs}
                   filter={casesFilter}
                   onFilterChange={(f) => {
@@ -1179,6 +1221,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
               {tab === 'bugs' && (
                 <BugsSection
                   bugs={bugs}
+                  categoryApi={categoryApi('bugs')}
                   filter={bugFilter}
                   onFilterChange={(f) => {
                     setBugFilter(f);
@@ -1219,6 +1262,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
               {tab === 'meetings' && (
                 <MeetingsSection
                   meetings={meetings}
+                  categoryApi={categoryApi('meetings')}
                   milestones={milestones}
                   onCreate={async ({ title, meetingDate, attendees, summary, file }) => {
                     let storageId: string | undefined;

@@ -334,3 +334,30 @@ export function computeModuleHealth(testCases: QaTestCase[], bugs: QaBug[]): Mod
     })
     .sort((a, b) => b.openBugs - a.openBugs || b.total - a.total || a.module.localeCompare(b.module));
 }
+
+/** Filter key for items with no category. */
+export const UNCATEGORIZED = '__uncategorized__';
+
+/** Keep items in ANY selected category. No selection = no filtering. */
+export function filterByCategories<T extends { categoryIds?: string[] }>(items: T[], selected: string[]): T[] {
+  if (selected.length === 0) return items;
+  const wanted = new Set(selected);
+  return items.filter((item) => {
+    const ids = item.categoryIds ?? [];
+    if (ids.length === 0) return wanted.has(UNCATEGORIZED);
+    return ids.some((id) => wanted.has(id));
+  });
+}
+
+export function countByCategory(items: { categoryIds?: string[] }[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const ids = item.categoryIds ?? [];
+    if (ids.length === 0) {
+      counts.set(UNCATEGORIZED, (counts.get(UNCATEGORIZED) ?? 0) + 1);
+      continue;
+    }
+    for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}

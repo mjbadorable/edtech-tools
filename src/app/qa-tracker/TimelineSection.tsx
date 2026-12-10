@@ -12,23 +12,27 @@ import {
   Search,
 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
+import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
+  QA_BTN_PRIMARY_SM,
   QA_BTN_SECONDARY,
-  QA_CHIP,
   QA_INPUT,
+  QA_INPUT_SM,
   QA_PANEL,
+  QA_SEGMENT,
+  QA_SEGMENT_COUNT,
+  QA_SEGMENT_WRAP,
   QA_STATUS_PILL,
+  QA_VIEW_BTN,
+  QA_VIEW_WRAP,
 } from '@/components/qa/styles';
 import { buildMonthGrid, formatDisplayDate, initialCalendarMonth } from '@/lib/qa-tracker/calendar';
+import { MILESTONE_PHASES, MILESTONE_STATUSES, type MilestoneStatus, type QaMilestone } from '@/lib/qa-tracker/types';
 import {
-  MILESTONE_PHASES,
-  MILESTONE_STATUSES,
-  type MilestoneStatus,
-  type QaMilestone,
-} from '@/lib/qa-tracker/types';
-import {
+  filterByCategories,
   groupMilestonesByMonth,
   groupMilestonesByPhase,
   isMilestoneOverdue,
@@ -41,6 +45,7 @@ export type TimelineFilter = 'All' | 'Overdue' | MilestoneStatus;
 
 interface Props {
   milestones: QaMilestone[];
+  categoryApi: CategoryApi;
   todayIso: string;
   filter: TimelineFilter;
   onFilterChange: (f: TimelineFilter) => void;
@@ -52,6 +57,7 @@ interface Props {
 
 export function TimelineSection({
   milestones,
+  categoryApi,
   todayIso,
   filter,
   onFilterChange,
@@ -64,6 +70,8 @@ export function TimelineSection({
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>({});
+  const cat = useCategoryFilter(categoryApi);
+  const scoped = useMemo(() => filterByCategories(milestones, cat.selected), [milestones, cat.selected]);
 
   const [msTitle, setMsTitle] = useState('');
   const [msPhase, setMsPhase] = useState<string>('Phase 1');
@@ -71,25 +79,28 @@ export function TimelineSection({
   const [msOwner, setMsOwner] = useState('');
 
   const initial = useMemo(() => initialCalendarMonth(milestones), [milestones]);
-  const [calMonth, setCalMonth] = useState<{ year: number; month: number } | null>(null);
+  const [calMonth, setCalMonth] = useState<{
+    year: number;
+    month: number;
+  } | null>(null);
   const currentMonth = calMonth ?? initial;
   const [selectedMsId, setSelectedMsId] = useState<string | null>(null);
 
   const counts = useMemo(
     () => ({
-      All: milestones.length,
-      Overdue: milestones.filter((m) => isMilestoneOverdue(m, todayIso)).length,
-      'Not Started': milestones.filter((m) => m.status === 'Not Started').length,
-      'In Progress': milestones.filter((m) => m.status === 'In Progress').length,
-      Blocked: milestones.filter((m) => m.status === 'Blocked').length,
-      Done: milestones.filter((m) => m.status === 'Done').length,
+      All: scoped.length,
+      Overdue: scoped.filter((m) => isMilestoneOverdue(m, todayIso)).length,
+      'Not Started': scoped.filter((m) => m.status === 'Not Started').length,
+      'In Progress': scoped.filter((m) => m.status === 'In Progress').length,
+      Blocked: scoped.filter((m) => m.status === 'Blocked').length,
+      Done: scoped.filter((m) => m.status === 'Done').length,
     }),
-    [milestones, todayIso],
+    [scoped, todayIso],
   );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return milestones.filter((m) => {
+    return scoped.filter((m) => {
       if (filter === 'Overdue' && !isMilestoneOverdue(m, todayIso)) return false;
       if (filter !== 'All' && filter !== 'Overdue' && m.status !== filter) return false;
       if (!q) return true;
@@ -100,20 +111,16 @@ export function TimelineSection({
         resolveMilestonePhase(m).toLowerCase().includes(q)
       );
     });
-  }, [milestones, filter, search, todayIso]);
+  }, [scoped, filter, search, todayIso]);
 
   const phaseGroups = useMemo(() => groupMilestonesByPhase(filtered), [filtered]);
   const grid = useMemo(
     () => buildMonthGrid(currentMonth.year, currentMonth.month, filtered),
     [currentMonth.year, currentMonth.month, filtered],
   );
-  const selectedMs = useMemo(
-    () => milestones.find((m) => m.id === selectedMsId) ?? null,
-    [milestones, selectedMsId],
-  );
+  const selectedMs = useMemo(() => milestones.find((m) => m.id === selectedMsId) ?? null, [milestones, selectedMsId]);
 
-  const allCollapsed =
-    phaseGroups.length > 0 && phaseGroups.every((g) => Boolean(collapsedPhases[g.phase]));
+  const allCollapsed = phaseGroups.length > 0 && phaseGroups.every((g) => Boolean(collapsedPhases[g.phase]));
 
   function togglePhase(phase: string) {
     setCollapsedPhases((prev) => ({ ...prev, [phase]: !prev[phase] }));
@@ -140,7 +147,12 @@ export function TimelineSection({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!msTitle.trim()) return;
-    await onAdd({ title: msTitle.trim(), phase: msPhase, targetDate: msDate.trim(), owner: msOwner.trim() });
+    await onAdd({
+      title: msTitle.trim(),
+      phase: msPhase,
+      targetDate: msDate.trim(),
+      owner: msOwner.trim(),
+    });
     setMsTitle('');
     setMsDate('');
     setMsOwner('');
@@ -156,77 +168,78 @@ export function TimelineSection({
     { key: 'Done', label: 'Done' },
   ];
 
+  // Status filter: inside the list box header in List view, in the toolbar in Calendar view.
+  const statusFilter = (
+    <div className={QA_SEGMENT_WRAP} role="group" aria-label="Filter by status">
+      {chipOrder.map(({ key, label }) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={filter === key}
+          onClick={() => onFilterChange(key)}
+          className={QA_SEGMENT(filter === key)}
+        >
+          <span>{label}</span>
+          <span className={QA_SEGMENT_COUNT(filter === key)}>{counts[key]}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="qa-stagger space-y-6">
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {chipOrder.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => onFilterChange(key)}
-              className={QA_CHIP(filter === key)}
-            >
-              <span>{label}</span>
-              <span className="opacity-70">{counts[key]}</span>
+      {/* Toolbar: category, search, view, add (status filter joins it only in Calendar view) */}
+      <QaCategoryBar
+        api={categoryApi}
+        items={milestones}
+        selected={cat.selected}
+        onSelectedChange={cat.setSelected}
+        filters={view === 'calendar' ? statusFilter : undefined}
+        actions={
+          <>
+            <div className="relative w-44 sm:w-52">
+              <label htmlFor="qa-timeline-search" className="sr-only">
+                Search milestones
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
+                aria-hidden
+              />
+              <input
+                id="qa-timeline-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search"
+                className={`${QA_INPUT_SM} pl-10`}
+              />
+            </div>
+            <div className={QA_VIEW_WRAP} role="group" aria-label="Timeline view">
+              <button
+                type="button"
+                aria-pressed={view === 'list'}
+                onClick={() => setView('list')}
+                className={QA_VIEW_BTN(view === 'list')}
+              >
+                <List className="h-4 w-4" aria-hidden />
+                List
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'calendar'}
+                onClick={() => setView('calendar')}
+                className={QA_VIEW_BTN(view === 'calendar')}
+              >
+                <CalendarIcon className="h-4 w-4" aria-hidden />
+                Calendar
+              </button>
+            </div>
+            <button type="button" onClick={() => setShowAdd((v) => !v)} className={QA_BTN_PRIMARY_SM}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Add milestone
             </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-52 sm:w-60">
-            <label htmlFor="qa-timeline-search" className="sr-only">
-              Search milestones
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
-              aria-hidden
-            />
-            <input
-              id="qa-timeline-search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search milestones"
-              className={`${QA_INPUT} pl-10`}
-            />
-          </div>
-
-          {view === 'list' && phaseGroups.length > 0 && (
-            <button type="button" onClick={toggleAllPhases} className={QA_BTN_SECONDARY}>
-              {allCollapsed ? 'Expand all' : 'Collapse all'}
-            </button>
-          )}
-
-          <div className="inline-flex rounded-full bg-qa-s3 p-1" role="group" aria-label="Timeline view">
-            <button
-              type="button"
-              onClick={() => setView('list')}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 ${
-                view === 'list' ? 'bg-qa-seg text-qa-ink' : 'text-qa-ink3 hover-fine:text-qa-ink'
-              }`}
-            >
-              <List className="h-4 w-4" aria-hidden />
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('calendar')}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 ${
-                view === 'calendar' ? 'bg-qa-seg text-qa-ink' : 'text-qa-ink3 hover-fine:text-qa-ink'
-              }`}
-            >
-              <CalendarIcon className="h-4 w-4" aria-hidden />
-              Calendar
-            </button>
-          </div>
-
-          <button type="button" onClick={() => setShowAdd((v) => !v)} className={QA_BTN_PRIMARY}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Add milestone
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {/* Collapsible add milestone panel */}
       {showAdd && (
@@ -274,87 +287,101 @@ export function TimelineSection({
       )}
 
       {view === 'list' ? (
-        phaseGroups.length === 0 ? (
-          <div className={`${QA_PANEL} p-12 text-center text-sm text-qa-ink3`}>
-            No milestones match this filter.
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {phaseGroups.map((pg) => {
-              const collapsed = Boolean(collapsedPhases[pg.phase]);
-              const monthGroups = groupMilestonesByMonth(pg.items);
-              return (
-                <section key={pg.phase} className={`${QA_PANEL} overflow-hidden`}>
-                  <button
-                    type="button"
-                    aria-expanded={!collapsed}
-                    onClick={() => togglePhase(pg.phase)}
-                    className="flex min-h-[64px] w-full flex-wrap items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover-fine:bg-qa-rowh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-qa-link"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-qa-s2 text-qa-ink2">
-                        {collapsed ? (
-                          <ChevronRight className="h-4 w-4" aria-hidden />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" aria-hidden />
-                        )}
-                      </span>
-                      <div>
-                        <h3 className="text-lg font-bold tracking-tight text-qa-ink">{pg.phase}</h3>
-                        <p className="text-sm text-qa-ink3 tabular-nums">
-                          {pg.doneCount} of {pg.totalCount} milestones done
-                        </p>
-                      </div>
+        <QaScrollBox
+          count={phaseGroups.reduce((n, pg) => n + pg.items.length, 0)}
+          noun={['milestone', 'milestones']}
+          label="Milestone list"
+          leading={statusFilter}
+          actions={
+            phaseGroups.length > 0 && (
+              <button
+                type="button"
+                onClick={toggleAllPhases}
+                className="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium text-qa-link hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+              >
+                {allCollapsed ? 'Expand all' : 'Collapse all'}
+              </button>
+            )
+          }
+        >
+          {phaseGroups.length === 0 && (
+            <p className="px-4 py-12 text-center text-sm text-qa-ink3">No milestones match this filter.</p>
+          )}
+          {phaseGroups.map((pg) => {
+            const collapsed = Boolean(collapsedPhases[pg.phase]);
+            const monthGroups = groupMilestonesByMonth(pg.items);
+            return (
+              <section key={pg.phase} className={`${QA_PANEL} overflow-hidden`}>
+                <button
+                  type="button"
+                  aria-expanded={!collapsed}
+                  onClick={() => togglePhase(pg.phase)}
+                  className="flex min-h-[64px] w-full flex-wrap items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover-fine:bg-qa-rowh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-qa-link"
+                >
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-qa-s2 text-qa-ink2">
+                      {collapsed ? (
+                        <ChevronRight className="h-4 w-4" aria-hidden />
+                      ) : (
+                        <ChevronDown className="h-4 w-4" aria-hidden />
+                      )}
+                    </span>
+                    <div>
+                      <h3 className="text-lg font-bold tracking-tight text-qa-ink">{pg.phase}</h3>
+                      <p className="text-sm text-qa-ink3 tabular-nums">
+                        {pg.doneCount} of {pg.totalCount} milestones done
+                      </p>
                     </div>
+                  </div>
 
-                    <div className="flex items-center gap-3">
-                      <div className="hidden h-2 w-28 overflow-hidden rounded-full bg-qa-track sm:block">
-                        <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${pg.pct}%` }} />
-                      </div>
-                      <span className="text-sm font-semibold tabular-nums text-qa-ink">{pg.pct}%</span>
+                  <div className="flex items-center gap-3">
+                    <div className="hidden h-2 w-28 overflow-hidden rounded-full bg-qa-track sm:block">
+                      <div className="h-full rounded-full bg-[#2563eb]" style={{ width: `${pg.pct}%` }} />
                     </div>
-                  </button>
+                    <span className="text-sm font-semibold tabular-nums text-qa-ink">{pg.pct}%</span>
+                  </div>
+                </button>
 
-                  {!collapsed && (
-                    <div className="px-4 pb-5 sm:px-6">
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[820px] text-left text-sm">
-                          <thead>
-                            <tr className="text-sm font-medium text-qa-ink3">
-                              <th className="px-4 py-3">Milestone</th>
-                              <th className="px-4 py-3">Responsible</th>
-                              <th className="px-4 py-3">Target date</th>
-                              <th className="px-4 py-3">Status</th>
-                              <th className="w-16 px-4 py-3 text-right">
-                                <span className="sr-only">Actions</span>
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {monthGroups.map((group) => (
-                              <MonthGroupRows
-                                key={`${pg.phase}-${group.key}`}
-                                label={group.label}
-                                doneCount={group.doneCount}
-                                totalCount={group.totalCount}
-                                items={group.items}
-                                currentPhase={pg.phase}
-                                todayIso={todayIso}
-                                onStatusChange={onStatusChange}
-                                onPhaseChange={onPhaseChange}
-                                onDelete={onDelete}
-                              />
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                {!collapsed && (
+                  <div className="px-4 pb-5 sm:px-6">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[820px] text-left text-sm">
+                        <thead>
+                          <tr className="text-sm font-medium text-qa-ink3">
+                            <th className="px-4 py-3">Milestone</th>
+                            <th className="px-4 py-3">Responsible</th>
+                            <th className="px-4 py-3">Target date</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="w-16 px-4 py-3 text-right">
+                              <span className="sr-only">Actions</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {monthGroups.map((group) => (
+                            <MonthGroupRows
+                              key={`${pg.phase}-${group.key}`}
+                              label={group.label}
+                              doneCount={group.doneCount}
+                              totalCount={group.totalCount}
+                              items={group.items}
+                              currentPhase={pg.phase}
+                              todayIso={todayIso}
+                              categoryApi={categoryApi}
+                              onStatusChange={onStatusChange}
+                              onPhaseChange={onPhaseChange}
+                              onDelete={onDelete}
+                            />
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                  )}
-                </section>
-              );
-            })}
-          </div>
-        )
+                  </div>
+                )}
+              </section>
+            );
+          })}
+        </QaScrollBox>
       ) : (
         <div className="space-y-4">
           <div className={`${QA_PANEL} overflow-hidden p-5`}>
@@ -432,10 +459,7 @@ export function TimelineSection({
                 <p className="mt-0.5 text-base font-semibold text-qa-ink">{selectedMs.title}</p>
               </div>
               <div className="flex items-center gap-2">
-                <StatusMenu
-                  status={selectedMs.status}
-                  onSelect={(st) => void onStatusChange(selectedMs.id, st)}
-                />
+                <StatusMenu status={selectedMs.status} onSelect={(st) => void onStatusChange(selectedMs.id, st)} />
                 <button type="button" onClick={() => setSelectedMsId(null)} className={QA_BTN_SECONDARY}>
                   Close
                 </button>
@@ -448,13 +472,7 @@ export function TimelineSection({
   );
 }
 
-function StatusMenu({
-  status,
-  onSelect,
-}: {
-  status: MilestoneStatus;
-  onSelect: (next: MilestoneStatus) => void;
-}) {
+function StatusMenu({ status, onSelect }: { status: MilestoneStatus; onSelect: (next: MilestoneStatus) => void }) {
   const tone = QA_STATUS_PILL(status);
   return (
     <QaMenu
@@ -507,6 +525,7 @@ function MonthGroupRows({
   items,
   currentPhase,
   todayIso,
+  categoryApi,
   onStatusChange,
   onPhaseChange,
   onDelete,
@@ -517,6 +536,7 @@ function MonthGroupRows({
   items: QaMilestone[];
   currentPhase: string;
   todayIso: string;
+  categoryApi: CategoryApi;
   onStatusChange: (id: string, st: MilestoneStatus) => Promise<void>;
   onPhaseChange: (id: string, phase: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -527,7 +547,10 @@ function MonthGroupRows({
         <td colSpan={5} className="pt-3 pb-2">
           <div className="flex items-center justify-between rounded-[14px] bg-qa-s2 px-4 py-2.5 text-sm font-semibold text-qa-ink tabular-nums">
             <span>
-              {label} · <span className="font-normal text-qa-ink3">{doneCount} of {totalCount} done</span>
+              {label} ·{' '}
+              <span className="font-normal text-qa-ink3">
+                {doneCount} of {totalCount} done
+              </span>
             </span>
           </div>
         </td>
@@ -535,8 +558,16 @@ function MonthGroupRows({
       {items.map((m) => {
         const overdue = isMilestoneOverdue(m, todayIso);
         return (
-          <tr key={m.id} className="border-b border-qa-track/60 transition-colors hover-fine:bg-qa-rowh last:border-b-0">
-            <td className="px-4 py-3.5 font-medium text-qa-ink">{m.title}</td>
+          <tr
+            key={m.id}
+            className="border-b border-qa-track/60 transition-colors hover-fine:bg-qa-rowh last:border-b-0"
+          >
+            <td className="px-4 py-3.5 font-medium text-qa-ink">
+              <div>{m.title}</div>
+              <div className="mt-1.5">
+                <QaCategoryPicker api={categoryApi} itemId={m.id} itemLabel={m.title} value={m.categoryIds} />
+              </div>
+            </td>
             <td className="px-4 py-3.5 text-qa-ink3">{m.owner || 'Unassigned'}</td>
             <td className="px-4 py-3.5 tabular-nums">
               <div className="text-qa-ink2">{formatDisplayDate(m.targetDate)}</div>

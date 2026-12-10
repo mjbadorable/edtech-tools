@@ -1,11 +1,22 @@
-import { mutation, query } from './_generated/server';
+import { mutation, query, type MutationCtx } from './_generated/server';
+import type { Id } from './_generated/dataModel';
 import { v } from 'convex/values';
 import { requirePasscode } from './qaAuth';
 import { MAX_IMPORT_ITEMS, bugKey, milestoneKey, selectNewItems, testCaseKey } from './qaImportKeys';
 import { cleanSystemName } from './qaSystemName';
 import {
+  CATEGORY_COLORS,
+  MAX_CATEGORIES_PER_SCOPE,
+  assertCategoryColor,
+  assertUniqueCategoryName,
+  cleanCategoryName,
+  sanitizeCategoryIds,
+  type CategoryScope,
+} from './qaCategories';
+import {
   bugSeverityValidator,
   bugStatusValidator,
+  categoryScopeValidator,
   milestoneStatusValidator,
   phaseValidator,
   testCaseStatusValidator,
@@ -33,12 +44,13 @@ export const getWorkspace = query({
   args: { passcode: v.string() },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    const [systems, milestones, testCases, bugs, rawMeetings] = await Promise.all([
+    const [systems, milestones, testCases, bugs, rawMeetings, categories] = await Promise.all([
       ctx.db.query('qaSystems').withIndex('by_updated').order('desc').collect(),
       ctx.db.query('qaMilestones').collect(),
       ctx.db.query('qaTestCases').collect(),
       ctx.db.query('qaBugs').collect(),
       ctx.db.query('qaMeetings').collect(),
+      ctx.db.query('qaCategories').collect(),
     ]);
 
     const meetings = await Promise.all(
@@ -57,6 +69,7 @@ export const getWorkspace = query({
           fileUrl: m.storageId ? await ctx.storage.getUrl(m.storageId) : null,
           createdAt: m.createdAt,
           updatedAt: m.updatedAt,
+          categoryIds: m.categoryIds ?? [],
         })),
     );
 
@@ -86,6 +99,7 @@ export const getWorkspace = query({
           notes: m.notes,
           sortOrder: m.sortOrder,
           updatedAt: m.updatedAt,
+          categoryIds: m.categoryIds ?? [],
         })),
       testCases: testCases.map((t) => ({
         id: t._id,
@@ -103,6 +117,7 @@ export const getWorkspace = query({
         status: t.status,
         notes: t.notes,
         updatedAt: t.updatedAt,
+        categoryIds: t.categoryIds ?? [],
       })),
       bugs: bugs
         .sort((a, b) => b.createdAt - a.createdAt)
@@ -118,8 +133,19 @@ export const getWorkspace = query({
           expectedResult: b.expectedResult,
           createdAt: b.createdAt,
           updatedAt: b.updatedAt,
+          categoryIds: b.categoryIds ?? [],
         })),
       meetings,
+      categories: categories
+        .sort((a, b) => a.createdAt - b.createdAt)
+        .map((c) => ({
+          id: c._id,
+          systemId: c.systemId,
+          scope: c.scope,
+          name: c.name,
+          color: c.color,
+          createdAt: c.createdAt,
+        })),
     };
   },
 });
@@ -186,13 +212,15 @@ export const deleteSystem = mutation({
   },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    const [milestones, testCases, bugs, meetings] = await Promise.all([
+    const [milestones, testCases, bugs, meetings, categories] = await Promise.all([
       ctx.db.query('qaMilestones').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
       ctx.db.query('qaTestCases').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
       ctx.db.query('qaBugs').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
       ctx.db.query('qaMeetings').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
+      ctx.db.query('qaCategories').withIndex('by_system_scope', (q) => q.eq('systemId', args.systemId)).collect(),
     ]);
     await Promise.all([
+      ...categories.map((c) => ctx.db.delete(c._id)),
       ...milestones.map((m) => ctx.db.delete(m._id)),
       ...testCases.map((t) => ctx.db.delete(t._id)),
       ...bugs.map((b) => ctx.db.delete(b._id)),
@@ -590,5 +618,223 @@ export const deleteMeeting = mutation({
       await ctx.storage.delete(doc.storageId);
     }
     await ctx.db.delete(args.meetingId);
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Categories: user-defined labels per system and per tab (Plane-style).
+// ---------------------------------------------------------------------------
+
+async function categoriesInScope(ctx: MutationCtx, systemId: Id<'qaSystems'>, scope: CategoryScope) {
+  return ctx.db
+    .query('qaCategories')
+    .withIndex('by_system_scope', (q) => q.eq('systemId', systemId).eq('scope', scope))
+    .collect();
+}
+
+/** Resolve an item id for the scope's table and return its system plus a typed patch. */
+async function loadScopedItem(ctx: MutationCtx, scope: CategoryScope, itemId: string) {
+  switch (scope) {
+    case 'bugs': {
+      const id = ctx.db.normalizeId('qaBugs', itemId);
+      const doc = id ? await ctx.db.get(id) : null;
+      if (!id || !doc) return null;
+      return { doc, setIds: (ids: Id<'qaCategories'>[]) => ctx.db.patch(id, { categoryIds: ids }) };
+    }
+    case 'testCases': {
+      const id = ctx.db.normalizeId('qaTestCases', itemId);
+      const doc = id ? await ctx.db.get(id) : null;
+      if (!id || !doc) return null;
+      return { doc, setIds: (ids: Id<'qaCategories'>[]) => ctx.db.patch(id, { categoryIds: ids }) };
+    }
+    case 'meetings': {
+      const id = ctx.db.normalizeId('qaMeetings', itemId);
+      const doc = id ? await ctx.db.get(id) : null;
+      if (!id || !doc) return null;
+      return { doc, setIds: (ids: Id<'qaCategories'>[]) => ctx.db.patch(id, { categoryIds: ids }) };
+    }
+    case 'milestones': {
+      const id = ctx.db.normalizeId('qaMilestones', itemId);
+      const doc = id ? await ctx.db.get(id) : null;
+      if (!id || !doc) return null;
+      return { doc, setIds: (ids: Id<'qaCategories'>[]) => ctx.db.patch(id, { categoryIds: ids }) };
+    }
+  }
+}
+
+async function itemsInScope(ctx: MutationCtx, systemId: Id<'qaSystems'>, scope: CategoryScope) {
+  const bySystem = <T extends 'qaBugs' | 'qaTestCases' | 'qaMeetings' | 'qaMilestones'>(table: T) =>
+    ctx.db.query(table).withIndex('by_system', (q) => q.eq('systemId', systemId)).collect();
+  switch (scope) {
+    case 'bugs':
+      return bySystem('qaBugs');
+    case 'testCases':
+      return bySystem('qaTestCases');
+    case 'meetings':
+      return bySystem('qaMeetings');
+    case 'milestones':
+      return bySystem('qaMilestones');
+  }
+}
+
+export const createCategory = mutation({
+  args: {
+    passcode: v.string(),
+    systemId: v.id('qaSystems'),
+    scope: categoryScopeValidator,
+    name: v.string(),
+    color: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    if (!(await ctx.db.get(args.systemId))) throw new Error('System not found.');
+    const name = cleanCategoryName(args.name);
+    const color = assertCategoryColor(args.color);
+    const existing = await categoriesInScope(ctx, args.systemId, args.scope);
+    if (existing.length >= MAX_CATEGORIES_PER_SCOPE) {
+      throw new Error(`You can have up to ${MAX_CATEGORIES_PER_SCOPE} categories per tab.`);
+    }
+    assertUniqueCategoryName(name, existing.map((c) => ({ id: c._id, name: c.name })));
+    const now = Date.now();
+    return ctx.db.insert('qaCategories', {
+      systemId: args.systemId,
+      scope: args.scope,
+      name,
+      color,
+      createdAt: now,
+      updatedAt: now,
+    });
+  },
+});
+
+export const updateCategory = mutation({
+  args: {
+    passcode: v.string(),
+    categoryId: v.id('qaCategories'),
+    name: v.string(),
+    color: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const category = await ctx.db.get(args.categoryId);
+    if (!category) throw new Error('Category not found.');
+    const name = cleanCategoryName(args.name);
+    const color = assertCategoryColor(args.color);
+    const existing = await categoriesInScope(ctx, category.systemId, category.scope);
+    assertUniqueCategoryName(
+      name,
+      existing.map((c) => ({ id: c._id, name: c.name })),
+      category._id,
+    );
+    await ctx.db.patch(args.categoryId, { name, color, updatedAt: Date.now() });
+  },
+});
+
+export const deleteCategory = mutation({
+  args: { passcode: v.string(), categoryId: v.id('qaCategories') },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const category = await ctx.db.get(args.categoryId);
+    if (!category) return;
+    const items = await itemsInScope(ctx, category.systemId, category.scope);
+    for (const item of items) {
+      const ids = item.categoryIds ?? [];
+      if (!ids.includes(category._id)) continue;
+      const scoped = await loadScopedItem(ctx, category.scope, item._id);
+      await scoped?.setIds(ids.filter((id) => id !== category._id));
+    }
+    await ctx.db.delete(args.categoryId);
+  },
+});
+
+export const setItemCategories = mutation({
+  args: {
+    passcode: v.string(),
+    scope: categoryScopeValidator,
+    itemId: v.string(),
+    categoryIds: v.array(v.id('qaCategories')),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const scoped = await loadScopedItem(ctx, args.scope, args.itemId);
+    if (!scoped) throw new Error('Item not found.');
+    const allowed = await categoriesInScope(ctx, scoped.doc.systemId, args.scope);
+    const ids = sanitizeCategoryIds(
+      args.categoryIds,
+      allowed.map((c) => c._id),
+    ) as Id<'qaCategories'>[];
+    await scoped.setIds(ids);
+  },
+});
+
+const MAX_AUTO_PROPOSALS = MAX_CATEGORIES_PER_SCOPE;
+const MAX_AUTO_ITEMS = 2000;
+
+/**
+ * Apply auto-categorize proposals in one transaction: reuse categories with the
+ * same name, create missing ones (palette colors, within the per-tab cap), and
+ * ADD tags to the listed items of this system. Never removes existing tags.
+ */
+export const applyAutoCategories = mutation({
+  args: {
+    passcode: v.string(),
+    systemId: v.id('qaSystems'),
+    scope: categoryScopeValidator,
+    proposals: v.array(v.object({ name: v.string(), itemIds: v.array(v.string()) })),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    if (!(await ctx.db.get(args.systemId))) throw new Error('System not found.');
+    if (args.proposals.length > MAX_AUTO_PROPOSALS) throw new Error('Too many categories at once.');
+    const totalItems = args.proposals.reduce((n, p) => n + p.itemIds.length, 0);
+    if (totalItems > MAX_AUTO_ITEMS) throw new Error('Too many items at once.');
+
+    const existing = await categoriesInScope(ctx, args.systemId, args.scope);
+    const byName = new Map(existing.map((c) => [c.name.toLowerCase(), c._id] as const));
+    let count = existing.length;
+    let created = 0;
+    const now = Date.now();
+
+    // Resolve every proposal to a category id first.
+    const wanted = new Map<string, Id<'qaCategories'>[]>();
+    for (const proposal of args.proposals) {
+      const name = cleanCategoryName(proposal.name);
+      let id = byName.get(name.toLowerCase());
+      if (!id) {
+        if (count >= MAX_CATEGORIES_PER_SCOPE) continue;
+        const used = new Set(existing.map((c) => c.color));
+        const color = CATEGORY_COLORS.find((c) => !used.has(c)) ?? CATEGORY_COLORS[count % CATEGORY_COLORS.length];
+        id = await ctx.db.insert('qaCategories', {
+          systemId: args.systemId,
+          scope: args.scope,
+          name,
+          color,
+          createdAt: now,
+          updatedAt: now,
+        });
+        existing.push({ _id: id, _creationTime: now, systemId: args.systemId, scope: args.scope, name, color, createdAt: now, updatedAt: now });
+        byName.set(name.toLowerCase(), id);
+        count++;
+        created++;
+      }
+      for (const itemId of proposal.itemIds) {
+        const list = wanted.get(itemId) ?? [];
+        list.push(id);
+        wanted.set(itemId, list);
+      }
+    }
+
+    const allowed = existing.map((c) => c._id);
+    let tagged = 0;
+    for (const [itemId, add] of wanted) {
+      const scoped = await loadScopedItem(ctx, args.scope, itemId);
+      if (!scoped || scoped.doc.systemId !== args.systemId) continue;
+      const current = scoped.doc.categoryIds ?? [];
+      const next = sanitizeCategoryIds([...current, ...add], allowed) as Id<'qaCategories'>[];
+      if (next.length === current.length && next.every((id, i) => id === current[i])) continue;
+      await scoped.setIds(next);
+      tagged++;
+    }
+    return { created, tagged };
   },
 });

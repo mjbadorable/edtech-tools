@@ -225,3 +225,21 @@ body {
 .qa-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Back-to-top button inside QaScrollArea: fades and lifts in; instant for reduced motion. */
+.qa-jump {
+  opacity: 0;
+  transform: translateY(6px) scale(0.96);
+  transition:
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.qa-jump.qa-jump-on {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qa-jump {
+    transition: none;
+  }
+}

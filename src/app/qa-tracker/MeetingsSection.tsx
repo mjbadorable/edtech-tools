@@ -3,9 +3,12 @@
 import { useMemo, useRef, useState } from 'react';
 import { Calendar, ExternalLink, FileText, MapPin, MoreHorizontal, Paperclip, Plus, Upload, Users } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
+import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
+  QA_BTN_PRIMARY_SM,
   QA_BTN_SECONDARY,
   QA_INPUT,
   QA_PANEL,
@@ -13,7 +16,7 @@ import {
 } from '@/components/qa/styles';
 import { formatDisplayDate, formatFileSize } from '@/lib/qa-tracker/calendar';
 import type { QaMeeting, QaMilestone } from '@/lib/qa-tracker/types';
-import { completedMeetingsWithoutMinutes } from '@/lib/qa-tracker/v2Helpers';
+import { completedMeetingsWithoutMinutes, filterByCategories } from '@/lib/qa-tracker/v2Helpers';
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -55,6 +58,7 @@ function parseMeetingSummary(summary: string): ParsedSummary {
 interface Props {
   meetings: QaMeeting[];
   milestones: QaMilestone[];
+  categoryApi: CategoryApi;
   onCreate: (input: {
     title: string;
     meetingDate: string;
@@ -65,7 +69,9 @@ interface Props {
   onDelete: (meetingId: string) => Promise<void>;
 }
 
-export function MeetingsSection({ meetings, milestones, onCreate, onDelete }: Props) {
+export function MeetingsSection({ meetings, milestones, categoryApi, onCreate, onDelete }: Props) {
+  const cat = useCategoryFilter(categoryApi);
+  const shown = useMemo(() => filterByCategories(meetings, cat.selected), [meetings, cat.selected]);
   const [showAdd, setShowAdd] = useState(false);
   const [title, setTitle] = useState('');
   const [meetingDate, setMeetingDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -121,13 +127,19 @@ export function MeetingsSection({ meetings, milestones, onCreate, onDelete }: Pr
   return (
     <div className="qa-stagger space-y-6">
       {meetings.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-qa-ink3">Date-stamped meeting minutes and uploaded documents.</p>
-          <button type="button" onClick={() => setShowAdd((v) => !v)} className={QA_BTN_PRIMARY}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Add meeting minutes
-          </button>
-        </div>
+        <QaCategoryBar
+          api={categoryApi}
+          items={meetings}
+          selected={cat.selected}
+          onSelectedChange={cat.setSelected}
+          filters={<p className="text-sm text-qa-ink3">Date-stamped meeting minutes and uploaded documents.</p>}
+          actions={
+            <button type="button" onClick={() => setShowAdd((v) => !v)} className={QA_BTN_PRIMARY_SM}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Add meeting minutes
+            </button>
+          }
+        />
       )}
 
       {showAdd && (
@@ -247,9 +259,11 @@ export function MeetingsSection({ meetings, milestones, onCreate, onDelete }: Pr
             )}
           </div>
         </div>
+      ) : shown.length === 0 ? (
+        <div className={`${QA_PANEL} p-10 text-center text-sm text-qa-ink3`}>No minutes match this category.</div>
       ) : (
-        <div className="space-y-4">
-          {meetings.map((m) => {
+        <QaScrollBox count={shown.length} noun={['meeting', 'meetings']} label="Meeting minutes list">
+          {shown.map((m) => {
             const parsed = m.summary ? parseMeetingSummary(m.summary) : null;
             return (
             <article key={m.id} className={`${QA_PANEL} flex flex-wrap items-start justify-between gap-4 p-6`}>
@@ -268,6 +282,7 @@ export function MeetingsSection({ meetings, milestones, onCreate, onDelete }: Pr
                 </div>
 
                 <h3 className="text-lg font-semibold tracking-tight text-qa-ink">{m.title}</h3>
+                <QaCategoryPicker api={categoryApi} itemId={m.id} itemLabel={m.title} value={m.categoryIds} />
 
                 {m.attendees && (
                   <p className="flex items-start gap-2 text-sm text-qa-ink3">
@@ -349,7 +364,7 @@ export function MeetingsSection({ meetings, milestones, onCreate, onDelete }: Pr
             </article>
             );
           })}
-        </div>
+        </QaScrollBox>
       )}
     </div>
   );

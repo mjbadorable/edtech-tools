@@ -82,3 +82,31 @@ export const TEST_RESULT_DOT: Record<string, string> = {
   Fail: '#ef4444',
   Blocked: '#e11d48',
 };
+
+/* Compact toolbar vocabulary: one 36px row under the tabs. */
+export const QA_SEGMENT_WRAP =
+  'inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-full bg-qa-s3 p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+
+export function QA_SEGMENT(active: boolean): string {
+  return `inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-sm font-medium tabular-nums transition-colors duration-150 ${FOCUS} ${
+    active ? 'bg-qa-seg text-qa-ink shadow-sm' : 'text-qa-ink3 hover-fine:text-qa-ink'
+  }`;
+}
+
+export function QA_SEGMENT_COUNT(active: boolean): string {
+  return `text-xs ${active ? 'text-qa-ink3' : 'text-qa-ink4'}`;
+}
+
+export const QA_BTN_PRIMARY_SM = `inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#2563eb] px-4 text-sm font-medium text-white hover-fine:bg-[#1d4ed8] disabled:cursor-not-allowed disabled:opacity-45 ${PRESS} ${FOCUS}`;
+
+export const QA_BTN_SECONDARY_SM = `inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-qa-s3 px-3.5 text-sm font-medium text-qa-ink hover-fine:bg-qa-hov disabled:cursor-not-allowed disabled:opacity-45 ${PRESS} ${FOCUS}`;
+
+export const QA_INPUT_SM = `h-9 w-full rounded-full bg-qa-s3 px-4 text-sm text-qa-ink placeholder:text-qa-ink4 ${FOCUS}`;
+
+/** View switch (List / Board / Calendar) sized to the compact toolbar. */
+export const QA_VIEW_WRAP = 'inline-flex shrink-0 rounded-full bg-qa-s3 p-1';
+export function QA_VIEW_BTN(active: boolean): string {
+  return `inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-sm font-medium transition-colors duration-150 ${FOCUS} ${
+    active ? 'bg-qa-seg text-qa-ink shadow-sm' : 'text-qa-ink3 hover-fine:text-qa-ink'
+  }`;
+}

@@ -102,6 +102,7 @@ export interface QaMilestone extends z.infer<typeof qaMilestoneInputSchema> {
   systemId: string;
   sortOrder: number;
   updatedAt: number;
+  categoryIds?: string[];
 }
 
 export interface QaTestCase extends Omit<z.output<typeof qaTestCaseInputSchema>, 'testType' | 'roleScope' | 'actualResult' | 'bugTicket' | 'testedBy' | 'dateTested'> {
@@ -114,6 +115,7 @@ export interface QaTestCase extends Omit<z.output<typeof qaTestCaseInputSchema>,
   testedBy?: string;
   dateTested?: string;
   updatedAt: number;
+  categoryIds?: string[];
 }
 
 export interface QaBug extends z.infer<typeof qaBugInputSchema> {
@@ -121,6 +123,7 @@ export interface QaBug extends z.infer<typeof qaBugInputSchema> {
   systemId: string;
   createdAt: number;
   updatedAt: number;
+  categoryIds?: string[];
 }
 
 export const qaMeetingInputSchema = z.object({
@@ -139,6 +142,7 @@ export interface QaMeeting extends z.infer<typeof qaMeetingInputSchema> {
   fileUrl?: string | null;
   createdAt: number;
   updatedAt: number;
+  categoryIds?: string[];
 }
 
 export const qaBackupSchema = z.object({
@@ -170,4 +174,16 @@ export interface QaSystemMetrics {
   };
   openBugs: { total: number; critical: number; high: number; medium: number; low: number };
   readiness: ReleaseReadiness;
+}
+
+export type { CategoryScope } from '../../../convex/qaCategories';
+export { CATEGORY_COLORS, MAX_CATEGORY_NAME } from '../../../convex/qaCategories';
+
+export interface QaCategory {
+  id: string;
+  systemId: string;
+  scope: import('../../../convex/qaCategories').CategoryScope;
+  name: string;
+  color: string;
+  createdAt: number;
 }
