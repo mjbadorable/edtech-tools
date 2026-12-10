@@ -214,3 +214,17 @@ Next steps:
 - PDF (`src/lib/vpaa-report/pdf.ts`): shared `drawKpis` and `drawProgress` helpers used on Page 1 and every program section; bold `formatProgramLabel` band + 4-column KPI box + `EXAMINATION PROGRESS` bars + color-coded groups (red Not Yet, amber Partially, green 2-column numbered Fully Encoded name list); keep-with-next margin avoids orphaned program headers; empty groups omitted; numbering restarts at 1 per group.
 - Gates: `gitleaks` CLEAN (47 commits scanned, 0 leaks); `typecheck`, `vitest`, and `next build` exit 0; merged `--no-ff` into `master` and pushed to `origin/master` (auto-deploying to `https://edtech-tools.vercel.app/`).
 - Still open: printed paper review, narrow-screen Warnings tables check, Tool 03 (NEO LMS Account Migration).
+
+## Session handoff (2026-12-10) - QA System Tracker, v2 polished UI, collapsible phases, and MOM storage (branch `feat/qa-system-tracker`)
+- Tests: `npm test` 194/194 pass across 8 files (41 new tests in `tests/qa-tracker.test.ts`); `npm run typecheck` and `npm run build` exit 0; `/`, `/_not-found`, `/grade-report`, and `/qa-tracker` prerender static.
+- Backend (`convex/schema.ts`, `convex/qaTracker.ts`, `convex/qaImportKeys.ts`): Convex-backed multi-system QA workspace (`qaSystems`, `qaMilestones`, `qaTestCases`, `qaBugs`, `qaMeetings` with Convex File Storage) behind a server-side `QA_TRACKER_SECRET` passcode gate. Dev deployment: `adorablemarvinjhay:qa-tracker` (`festive-skunk-409`).
+- Features built on `/qa-tracker`:
+  - **Readiness & Metrics:** 4 release gates (`QA_PASS_RATE_GATE = 0.95`, overdue milestone check, zero open Critical/High bugs, UAT sign-off), clickable gate actions, and 3 KPI cards.
+  - **Timeline:** Collapsible **Phase 1 / Phase 2 / Phase 3 / General** accordions with per-phase progress bars, Expand/Collapse all, nested month bands, List + Calendar toggle, and `updateMilestonePhase` reassignment.
+  - **Test Cases:** Manual QA Execution Matrix (7-status workflow: Pending/Passed/Minor/Major/Critical/Blocker/Out of Scope/Deferred), Role Scope, Test Type, quick "Mark passed" / "Log defect" actions, inline status guide, and `.xlsx` export.
+  - **Bug Log:** Severity/status filters, parsed QA vs. Developer notes, and defect logging.
+  - **Meeting Minutes (MOM):** Date-stamped cards with Venue & Date pills, structured bulleted highlights, and Convex File Storage PDF uploads (4 WFDMS MOM PDFs uploaded: Jan 16, Apr 16, Apr 30, Sep 10, 2026).
+  - **Excel Importer & Sign-Off PDF:** WFDMS `.xlsx` workbook importer (`src/lib/qa-tracker/importXlsx.ts`) with sensitive-tab skipping, phase auto-detection, and dedupe; client-side QA Sign-Off PDF (`src/lib/qa-tracker/signoffPdf.ts`).
+- Site-wide v2 UI unification (`AppChrome.tsx`, `buttonStyles.ts`, `not-found.tsx`, `page.tsx`, `grade-report/page.tsx`, `DESIGN.md` sections 11-12): unified tonal surface steps, full-width nav bar, 44px touch targets, sentence-case Inter typography, custom 404 page, and restrained motion. `/grade-report` remains 100% local-first with zero server uploads.
+- Note for production Vercel: ensure `NEXT_PUBLIC_CONVEX_URL` (pointing to production or active Convex deployment) and `QA_TRACKER_SECRET` (on Convex) are configured for `/qa-tracker` live persistence.
+- Next steps: Plane-inspired QA upgrades on `feat/qa-plane-upgrades` (Bug Log Kanban Board, clickable Test Case <-> Bug cross-links, Module Health breakdown).

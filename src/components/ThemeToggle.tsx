@@ -19,7 +19,7 @@ const stored = (): string | null => {
  * Two-state Sun/Moon toggle. The pre-paint script in layout.tsx has already put the right class
  * on <html>, so the icons are driven by CSS (`dark:`) and never flash. State here only feeds the label.
  */
-export default function ThemeToggle() {
+export default function ThemeToggle({ className }: { className?: string } = {}) {
   const [dark, setDark] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -57,7 +57,10 @@ export default function ThemeToggle() {
       onClick={toggle}
       aria-label={label}
       title={label}
-      className="relative h-8 w-8 shrink-0 rounded-md border border-hair bg-surface text-ink-2 transition duration-100 hover:border-hair-strong hover:text-ink active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring"
+      className={
+        className ??
+        'relative h-8 w-8 shrink-0 rounded-md border border-hair bg-surface text-ink-2 transition duration-100 hover:border-hair-strong hover:text-ink active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring'
+      }
     >
       {/* Dark theme shows the Sun (click for light); light theme shows the Moon (click for dark). */}
       <Sun className={`${icon} -rotate-45 scale-50 opacity-0 dark:rotate-0 dark:scale-100 dark:opacity-100`} aria-hidden />

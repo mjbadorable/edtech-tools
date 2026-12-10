@@ -17,6 +17,7 @@
   "type": "module",
   "dependencies": {
     "clsx": "^2.1.1",
+    "convex": "^1.51.1",
     "jspdf": "^4.2.1",
     "jspdf-autotable": "^5.0.9",
     "lucide-react": "^1.71.0",

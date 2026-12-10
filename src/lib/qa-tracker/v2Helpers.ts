@@ -1,0 +1,259 @@
+import { formatDisplayDate, parseIsoDate } from './calendar';
+import { computeSystemMetrics } from './metrics';
+import type { QaBug, QaMeeting, QaMilestone, QaSystem, QaTestCase } from './types';
+
+export const QA_PASS_RATE_GATE = 0.95;
+
+export interface ReleaseGate {
+  id: 'pass-rate' | 'milestones' | 'bugs' | 'uat-signoff';
+  title: string;
+  reason: string;
+  value: string;
+  state: 'met' | 'failed' | 'neutral';
+  actionLabel?: string;
+  targetTab?: 'timeline' | 'cases' | 'bugs';
+  targetFilter?: string;
+}
+
+export interface ReleaseGatesSummary {
+  ready: boolean;
+  metCount: number;
+  gates: ReleaseGate[];
+  unresolvedCount: number;
+  openCount: number;
+  inProgressCount: number;
+  retestCount: number;
+  closedCount: number;
+  overdueCount: number;
+  oldestOverdue: QaMilestone | null;
+}
+
+export function isMilestoneOverdue(m: Pick<QaMilestone, 'status' | 'targetDate'>, todayIso: string): boolean {
+  if (m.status === 'Done') return false;
+  if (!parseIsoDate(m.targetDate)) return false;
+  return m.targetDate.trim() < todayIso;
+}
+
+export function computeReleaseGates(
+  system: Pick<QaSystem, 'phase'>,
+  milestones: QaMilestone[],
+  testCases: QaTestCase[],
+  bugs: QaBug[],
+  todayIso: string = new Date().toISOString().slice(0, 10),
+): ReleaseGatesSummary {
+  const metrics = computeSystemMetrics(milestones, testCases, bugs);
+  const overdue = milestones
+    .filter((m) => isMilestoneOverdue(m, todayIso))
+    .sort((a, b) => a.targetDate.localeCompare(b.targetDate));
+  const oldestOverdue = overdue[0] ?? null;
+
+  const openCount = bugs.filter((b) => b.status === 'Open').length;
+  const inProgressCount = bugs.filter((b) => b.status === 'In Progress').length;
+  const retestCount = bugs.filter((b) => b.status === 'Retest').length;
+  const closedCount = bugs.filter((b) => b.status === 'Closed').length;
+  const unresolvedCount = openCount + inProgressCount + retestCount;
+
+  const passRatio = metrics.testCounts.total === 0 ? 0 : metrics.testCounts.pass / metrics.testCounts.total;
+  const passMet = metrics.testCounts.total > 0 && passRatio >= QA_PASS_RATE_GATE;
+
+  const milestonesMet = milestones.length > 0 && metrics.milestoneCounts.done === milestones.length;
+  const critHigh = metrics.openBugs.critical + metrics.openBugs.high;
+  const bugsMet = critHigh === 0;
+  const uatMet = system.phase === 'Signed Off';
+
+  const gates: ReleaseGate[] = [
+    {
+      id: 'pass-rate',
+      title: 'Test pass rate >= 95%',
+      reason:
+        metrics.testCounts.total === 0
+          ? 'No test cases added yet.'
+          : `${metrics.testCounts.pass} of ${metrics.testCounts.total} passed. ${metrics.testCounts.pending} not run.`,
+      value: metrics.passRatePct === null ? '0%' : `${metrics.passRatePct}%`,
+      state: passMet ? 'met' : 'failed',
+      actionLabel: passMet ? undefined : 'Run tests',
+      targetTab: 'cases',
+      targetFilter: 'Pending',
+    },
+    {
+      id: 'milestones',
+      title: 'All milestones done',
+      reason: milestonesMet
+        ? 'Every milestone is completed.'
+        : oldestOverdue
+          ? `Oldest overdue: ${oldestOverdue.title} (${formatDisplayDate(oldestOverdue.targetDate)}).`
+          : `${milestones.length - metrics.milestoneCounts.done} remaining.`,
+      value: `${metrics.milestoneCounts.done}/${metrics.milestoneCounts.total}`,
+      state: milestonesMet ? 'met' : 'failed',
+      actionLabel: milestonesMet ? undefined : overdue.length > 0 ? 'See overdue' : 'View timeline',
+      targetTab: 'timeline',
+      targetFilter: overdue.length > 0 ? 'Overdue' : 'Not Started',
+    },
+    {
+      id: 'bugs',
+      title: 'No open critical or high bugs',
+      reason:
+        critHigh === 0
+          ? unresolvedCount === 0
+            ? 'No unresolved defects.'
+            : `${unresolvedCount} unresolved, all medium or lower.`
+          : `${metrics.openBugs.critical} critical and ${metrics.openBugs.high} high unresolved.`,
+      value: String(critHigh),
+      state: bugsMet ? 'met' : 'failed',
+      actionLabel: unresolvedCount > 0 ? 'Triage bugs' : undefined,
+      targetTab: 'bugs',
+      targetFilter: 'Unresolved',
+    },
+    {
+      id: 'uat-signoff',
+      title: 'UAT sign-off received',
+      reason: uatMet ? 'System is signed off for release.' : 'Waiting for final UAT approval.',
+      value: uatMet ? 'Done' : 'Pending',
+      state: uatMet ? 'met' : 'neutral',
+    },
+  ];
+
+  const metCount = gates.filter((g) => g.state === 'met').length;
+  return {
+    ready: metCount === 4,
+    metCount,
+    gates,
+    unresolvedCount,
+    openCount,
+    inProgressCount,
+    retestCount,
+    closedCount,
+    overdueCount: overdue.length,
+    oldestOverdue,
+  };
+}
+
+export interface MilestoneMonthGroup {
+  key: string;
+  label: string;
+  doneCount: number;
+  totalCount: number;
+  items: QaMilestone[];
+}
+
+export function groupMilestonesByMonth(milestones: QaMilestone[]): MilestoneMonthGroup[] {
+  const map = new Map<string, { label: string; items: QaMilestone[] }>();
+  for (const m of milestones) {
+    const parsed = parseIsoDate(m.targetDate);
+    const key = parsed ? `${parsed.year}-${String(parsed.month + 1).padStart(2, '0')}` : 'undated';
+    const label = parsed
+      ? new Date(Date.UTC(parsed.year, parsed.month, 1)).toLocaleDateString('en-US', {
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC',
+        })
+      : 'Undated';
+    const entry = map.get(key) ?? { label, items: [] };
+    entry.items.push(m);
+    map.set(key, entry);
+  }
+  return [...map.entries()].map(([key, { label, items }]) => ({
+    key,
+    label,
+    doneCount: items.filter((i) => i.status === 'Done').length,
+    totalCount: items.length,
+    items,
+  }));
+}
+
+export function splitTestSteps(text: string): string[] {
+  const trimmed = text.trim();
+  if (!trimmed) return [];
+  const numbered = trimmed
+    .split(/(?=(?:^|\s)\d+\.\s+)/)
+    .map((s) => s.replace(/^\s*\d+\.\s*/, '').trim())
+    .filter(Boolean);
+  if (numbered.length > 1) return numbered;
+  const byLine = trimmed
+    .split(/\r?\n/)
+    .map((s) => s.replace(/^\s*\d+\.\s*/, '').trim())
+    .filter(Boolean);
+  return byLine.length > 0 ? byLine : [trimmed];
+}
+
+export function parseBugRemarks(
+  actualResult?: string,
+  expectedResult?: string,
+): { qaNote: string; devNote: string } {
+  const clean = (s?: string) => (s ?? '').trim();
+  const stripDevPrefix = (s: string) => s.replace(/^(?:Dev\s*:\s*)?(?:Note\s*:\s*)?/i, '').trim();
+
+  let qaNote = clean(actualResult);
+  let devNote = clean(expectedResult);
+
+  if (!devNote && /\bDev\s*:/i.test(qaNote)) {
+    const parts = qaNote.split(/\s*(?:\|\s*)?Dev\s*:\s*/i);
+    qaNote = parts[0].trim();
+    devNote = stripDevPrefix(parts.slice(1).join(' '));
+  } else if (devNote) {
+    devNote = stripDevPrefix(devNote);
+  }
+
+  qaNote = qaNote.replace(/^QA\s*:\s*/i, '').trim();
+  return { qaNote, devNote };
+}
+
+export function completedMeetingsWithoutMinutes(
+  milestones: QaMilestone[],
+  meetings: QaMeeting[],
+): QaMilestone[] {
+  const recordedTitles = new Set(meetings.map((m) => m.title.trim().toLowerCase()));
+  return milestones.filter(
+    (m) =>
+      m.status === 'Done' &&
+      /^meeting\b/i.test(m.title.trim()) &&
+      !recordedTitles.has(m.title.trim().toLowerCase()),
+  );
+}
+
+export interface MilestonePhaseGroup {
+  phase: string;
+  doneCount: number;
+  totalCount: number;
+  pct: number;
+  items: QaMilestone[];
+}
+
+export function resolveMilestonePhase(m: Pick<QaMilestone, 'phase' | 'title' | 'notes' | 'targetDate'>): string {
+  const explicit = m.phase?.trim();
+  if (explicit) return explicit;
+  const hay = `${m.title} ${m.notes}`.toLowerCase();
+  if (/\bphase\s*(2|two)\b/.test(hay)) return 'Phase 2';
+  if (/\bphase\s*(3|three)\b/.test(hay)) return 'Phase 3';
+  if (/\bphase\s*(1|one)\b/.test(hay)) return 'Phase 1';
+  if (m.targetDate && m.targetDate >= '2025-07-01') return 'Phase 2';
+  return 'Phase 1';
+}
+
+export function groupMilestonesByPhase(milestones: QaMilestone[]): MilestonePhaseGroup[] {
+  const order = ['Phase 1', 'Phase 2', 'Phase 3', 'General'];
+  const map = new Map<string, QaMilestone[]>();
+  for (const m of milestones) {
+    const phase = resolveMilestonePhase(m);
+    map.set(phase, [...(map.get(phase) ?? []), m]);
+  }
+  const keys = [...map.keys()].sort((a, b) => {
+    const ia = order.indexOf(a);
+    const ib = order.indexOf(b);
+    if (ia !== -1 && ib !== -1) return ia - ib;
+    if (ia !== -1) return -1;
+    if (ib !== -1) return 1;
+    return a.localeCompare(b);
+  });
+  return keys.map((phase) => {
+    const items = map.get(phase)!;
+    const doneCount = items.filter((i) => i.status === 'Done').length;
+    return {
+      phase,
+      doneCount,
+      totalCount: items.length,
+      pct: items.length === 0 ? 0 : Math.round((doneCount / items.length) * 100),
+      items,
+    };
+  });
+}

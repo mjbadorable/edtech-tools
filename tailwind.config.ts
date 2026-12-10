@@ -1,5 +1,7 @@
-/** @type {import('tailwindcss').Config} */
-export default {
+import type { Config } from 'tailwindcss';
+import plugin from 'tailwindcss/plugin';
+
+const config: Config = {
   // Manual toggle: `.dark` on <html>, set before paint by the inline script in layout.tsx.
   darkMode: 'class',
   content: [
@@ -32,8 +34,39 @@ export default {
         ink: 'var(--ink)',
         'ink-2': 'var(--ink-2)',
         'ink-3': 'var(--ink-3)',
+        'qa-bg': 'var(--qa-bg)',
+        'qa-bar': 'var(--qa-bar)',
+        'qa-s1': 'var(--qa-s1)',
+        'qa-s2': 'var(--qa-s2)',
+        'qa-s3': 'var(--qa-s3)',
+        'qa-s3b': 'var(--qa-s3b)',
+        'qa-hov': 'var(--qa-hov)',
+        'qa-rowh': 'var(--qa-rowh)',
+        'qa-track': 'var(--qa-track)',
+        'qa-seg': 'var(--qa-seg)',
+        'qa-menu': 'var(--qa-menu)',
+        'qa-ink': 'var(--qa-ink)',
+        'qa-ink2': 'var(--qa-ink2)',
+        'qa-ink3': 'var(--qa-ink3)',
+        'qa-ink4': 'var(--qa-ink4)',
+        'qa-link': 'var(--qa-link)',
+        'qa-blue-t': 'var(--qa-blue-t)',
+        'qa-blue-b': 'var(--qa-blue-b)',
+        'qa-green-t': 'var(--qa-green-t)',
+        'qa-green-b': 'var(--qa-green-b)',
+        'qa-red-t': 'var(--qa-red-t)',
+        'qa-red-b': 'var(--qa-red-b)',
+        'qa-violet-t': 'var(--qa-violet-t)',
+        'qa-violet-b': 'var(--qa-violet-b)',
+        'qa-amber-t': 'var(--qa-amber-t)',
       },
     },
   },
-  plugins: [],
+  plugins: [
+    plugin(({ addVariant }) => {
+      addVariant('hover-fine', '@media (hover:hover) and (pointer:fine) { &:hover }');
+    }),
+  ],
 };
+
+export default config;

@@ -6,6 +6,7 @@ import { read, utils } from 'xlsx';
 import {
   AlertTriangle,
   ChevronDown,
+  ChevronRight,
   Eye,
   FileImage,
   Keyboard,
@@ -45,8 +46,8 @@ import { STATUS_STYLE, STATUSES } from './status-style';
 
 const pct = (n: number, d: number) => (d === 0 ? 0 : Math.round((n / d) * 100));
 
-const LABEL = 'text-[11px] font-mono uppercase tracking-wider text-ink-3';
-const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring';
+const LABEL = 'text-sm font-medium text-qa-ink3';
+const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
 
 function StatCard({
   label,
@@ -68,23 +69,23 @@ function StatCard({
       type="button"
       onClick={(e) => onOpen(e.currentTarget)}
       aria-label={`${label}: ${value}. View details`}
-      className={`cursor-pointer rounded-xl border border-hair bg-surface p-5 text-left transition duration-150 hover:border-hair-strong hover:bg-surface-hover active:scale-[0.98] ${RING}`}
+      className={`cursor-pointer rounded-[20px] bg-qa-s1 p-6 text-left transition-[transform,background-color] duration-150 ease-[cubic-bezier(.23,1,.32,1)] hover-fine:bg-qa-rowh active:scale-[0.97] ${RING}`}
     >
       <div className="flex items-center justify-between">
         <span className={LABEL}>{label}</span>
-        <Icon className="w-4 h-4 text-ink-3" aria-hidden />
+        <Icon className="h-4 w-4 text-qa-ink4" aria-hidden />
       </div>
-      <div className="mt-3 flex items-baseline gap-2">
-        <span className="font-mono tabular-nums text-3xl font-semibold tracking-tight text-ink">
+      <div className="mt-3 flex items-baseline gap-2.5">
+        <span className="tabular-nums text-[44px] font-bold leading-none tracking-[-0.04em] text-qa-ink">
           {value.toLocaleString()}
         </span>
         {badge && (
-          <span className={`font-mono tabular-nums text-[11px] font-medium px-2 py-0.5 rounded-full ${badge.cls}`}>
+          <span className={`tabular-nums rounded-full px-2.5 py-0.5 text-sm font-medium ${badge.cls}`}>
             {badge.text}
           </span>
         )}
       </div>
-      <p className="mt-1.5 text-xs font-mono tabular-nums text-ink-2">{sub}</p>
+      <p className="mt-2 text-sm tabular-nums text-qa-ink3">{sub}</p>
     </button>
   );
 }
@@ -96,12 +97,12 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
     { key: 'FINAL', label: 'Final' },
   ] as const;
   return (
-    <div className="rounded-xl border border-hair bg-surface p-5">
-      <h3 className="text-base font-medium tracking-tight text-ink">Exam Period Progress</h3>
-      <p className="text-xs text-ink-2 mt-0.5">
+    <div className="rounded-[20px] bg-qa-s1 p-6">
+      <h3 className="text-base font-semibold text-qa-ink">Exam period progress</h3>
+      <p className="mt-0.5 text-sm text-qa-ink3">
         Classes with grades submitted, out of classes that have the period.
       </p>
-      <div className="mt-4 grid gap-5 sm:grid-cols-3">
+      <div className="mt-5 grid gap-5 sm:grid-cols-3">
         {items.map(({ key, label }) => {
           const { submitted, total } = periods[key];
           const p = pct(submitted, total);
@@ -109,22 +110,21 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
             <div key={key}>
               <div className="flex items-baseline justify-between">
                 <span className={LABEL}>{label}</span>
-                <span className="font-mono tabular-nums text-xs text-ink">
-                  {p}% <span className="text-ink-3">· {submitted}/{total}</span>
+                <span className="tabular-nums text-sm font-medium text-qa-ink">
+                  {p}% <span className="font-normal text-qa-ink3">· {submitted}/{total}</span>
                 </span>
               </div>
               <div
-                className="mt-2 h-1.5 overflow-hidden rounded-full bg-hair"
+                className="mt-2 h-2 overflow-hidden rounded-full bg-qa-track"
                 role="progressbar"
                 aria-label={`${label} completion`}
                 aria-valuenow={p}
                 aria-valuemin={0}
                 aria-valuemax={100}
               >
-                {/* GPU-composited: scales a full-width bar from the left instead of animating width. */}
                 <div
-                  className="h-full w-full origin-left bg-accent transition-transform duration-200 ease-out"
-                  style={{ transform: `scaleX(${p / 100})` }}
+                  className="qa-bar-grow h-full rounded-full bg-[#2563eb]"
+                  style={{ width: `${p}%` }}
                 />
               </div>
             </div>
@@ -396,29 +396,63 @@ export default function GradeReportPage() {
   return (
     <>
     <div className="space-y-8">
-      <div className="space-y-4 border-b border-hair pb-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            href="/"
-            className={`inline-block rounded text-[11px] font-mono uppercase tracking-wider text-ink-2 transition-colors hover:text-ink ${RING}`}
-          >
-            &larr; Back to Operations Hub
+      <div className="space-y-4">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-sm text-qa-ink3">
+          <Link href="/" className={`rounded hover-fine:text-qa-ink ${RING}`}>
+            Tools
           </Link>
-          <span className="rounded border border-hair px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-ink-3">
-            [ ACADEMIC REPORTING ]
-          </span>
-        </div>
+          <ChevronRight className="h-4 w-4" aria-hidden />
+          <span className="font-medium text-qa-ink2">Grade report</span>
+        </nav>
         <div className="space-y-2">
-          <h2 className="text-xl font-medium tracking-tight text-ink">MasterSoft Grade Encoding Report</h2>
-          <p className="text-sm text-ink-2 max-w-2xl leading-relaxed">
-            Upload the raw MasterSoft export to see how many faculty have encoded their grades, by college and
-            exam period.
+          <h1 className="text-[28px] font-bold tracking-[-0.02em] text-qa-ink sm:text-[32px]">
+            MasterSoft Grade Encoding Report
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-qa-ink3 sm:text-base">
+            Upload a MasterSoft export to review faculty encoding progress by college and exam period, then export a
+            VPAA-ready A4 PDF.
           </p>
         </div>
+
+        {/* 3-step progress row */}
+        <ol className="flex flex-wrap items-center gap-2 pt-1 text-sm">
+          <li
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 font-medium ${
+              !report ? 'bg-qa-ink text-qa-bg' : 'bg-qa-green-b text-qa-green-t'
+            }`}
+          >
+            <span>1. Upload export</span>
+          </li>
+          <ChevronRight className="h-4 w-4 text-qa-ink4" aria-hidden />
+          <li
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 font-medium ${
+              report && !preview ? 'bg-qa-ink text-qa-bg' : preview ? 'bg-qa-green-b text-qa-green-t' : 'bg-qa-s3 text-qa-ink4'
+            }`}
+          >
+            <span>2. Review progress</span>
+          </li>
+          <ChevronRight className="h-4 w-4 text-qa-ink4" aria-hidden />
+          <li>
+            <button
+              type="button"
+              disabled={!report || exporting}
+              onClick={(e) => report && void previewReport(e.currentTarget)}
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 font-medium transition-colors ${RING} ${
+                preview
+                  ? 'bg-qa-ink text-qa-bg'
+                  : report
+                    ? 'bg-qa-s3 text-qa-ink hover-fine:bg-qa-hov'
+                    : 'bg-qa-s3 text-qa-ink4 opacity-60 cursor-not-allowed'
+              }`}
+            >
+              <span>3. Export VPAA PDF</span>
+            </button>
+          </li>
+        </ol>
       </div>
 
       {!report && (
-        <div className="space-y-3">
+        <div className="space-y-4">
           <div
             onDragOver={(e) => {
               e.preventDefault();
@@ -430,20 +464,22 @@ export default function GradeReportPage() {
               setDragging(false);
               handleFile(e.dataTransfer.files[0]);
             }}
-            className={`flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed px-6 py-14 text-center transition-colors duration-150 ${
-              dragging ? 'border-blue-500/50 bg-accent-soft' : 'border-hair bg-surface hover:border-blue-500/50'
+            className={`flex flex-col items-center justify-center gap-4 rounded-[20px] px-6 py-14 text-center transition-[background-color,box-shadow] duration-150 ${
+              dragging ? 'bg-qa-blue-b ring-2 ring-qa-link' : 'bg-qa-s1'
             }`}
           >
             {busy ? (
-              <Loader2 className="w-8 h-8 animate-spin motion-reduce:animate-none text-ink-2" aria-hidden />
+              <Loader2 className="h-12 w-12 animate-spin motion-reduce:animate-none text-qa-link" aria-hidden />
             ) : (
-              <UploadCloud className="w-8 h-8 text-ink-3" aria-hidden />
+              <UploadCloud className="h-12 w-12 text-qa-ink3" aria-hidden />
             )}
-            <div className="space-y-1">
-              <p className="text-sm font-medium text-ink">
-                {busy ? 'Reading workbook…' : 'Drag and drop your MasterSoft Excel export here'}
+            <div className="space-y-1.5">
+              <p className="text-base font-semibold text-qa-ink">
+                {busy ? 'Reading workbook…' : 'Drop your MasterSoft Excel export here'}
               </p>
-              <p className={LABEL}>.xlsx or .xls · parsed in your browser, never uploaded</p>
+              <p className="text-sm text-qa-ink3">
+                Excel .xlsx or .xls. It&apos;s read in your browser and never uploaded.
+              </p>
             </div>
             <button
               type="button"
@@ -451,7 +487,7 @@ export default function GradeReportPage() {
               onClick={() => inputRef.current?.click()}
               className={BTN_PRIMARY}
             >
-              <FileSpreadsheet className="w-4 h-4" aria-hidden />
+              <FileSpreadsheet className="h-4 w-4" aria-hidden />
               Choose file
             </button>
             <input
@@ -463,24 +499,57 @@ export default function GradeReportPage() {
               onChange={(e) => handleFile(e.target.files?.[0])}
             />
           </div>
+
           {error && (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-hair bg-surface px-3 py-2 text-xs text-ink"
+              className="flex items-start gap-2.5 rounded-[14px] bg-qa-red-b px-4 py-3 text-sm font-medium text-qa-red-t"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden />
-              {error}
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
+              <span>{error}</span>
             </p>
           )}
+
+          {/* Report settings row before upload */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-qa-s1 px-6 py-4 text-sm">
+            <p className="text-qa-ink3">
+              <strong className="font-semibold text-qa-ink">Report settings:</strong> Letterhead ready (CICT default or
+              custom) · Signatories: 2 set
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={(e) => {
+                  letterheadOpenerRef.current = e.currentTarget;
+                  setShowLetterhead(true);
+                }}
+                className={BTN_GHOST}
+              >
+                <FileImage className="h-4 w-4" aria-hidden />
+                Edit letterhead
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  signatoriesOpenerRef.current = e.currentTarget;
+                  setShowSignatories(true);
+                }}
+                className={BTN_GHOST}
+              >
+                <PenLine className="h-4 w-4" aria-hidden />
+                Edit signatories
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
       {report && u && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hair bg-surface p-3 text-xs text-ink-2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-qa-s1 p-4 text-sm text-qa-ink3">
             <span className="inline-flex items-center gap-2 min-w-0">
-              <FileSpreadsheet className="w-4 h-4 shrink-0 text-ink-3" aria-hidden />
-              <span className="truncate font-mono">{fileName}</span>
+              <FileSpreadsheet className="h-4 w-4 shrink-0 text-qa-ink4" aria-hidden />
+              <span className="truncate font-medium text-qa-ink">{fileName}</span>
             </span>
             <div className="flex flex-wrap items-center justify-end gap-2">
               <button
@@ -542,16 +611,16 @@ export default function GradeReportPage() {
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hair bg-surface p-3 text-xs text-ink-2">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-qa-s1 p-5 text-sm text-qa-ink3">
             <div className="min-w-0 max-w-xl space-y-0.5">
-              <p className="font-medium text-ink">Group colleges by</p>
+              <p className="font-semibold text-qa-ink">Group colleges by</p>
               <p>
                 {grouping === 'faculty'
-                  ? "Faculty are listed under the college MasterSoft tags them to. Use this to follow up with deans."
-                  : "Faculty are counted under the college that owns the sections they teach. Special Class and unmapped codes keep their MasterSoft college."}
+                  ? 'Faculty are listed under the college MasterSoft tags them to. Use this to follow up with deans.'
+                  : 'Faculty are counted under the college that owns the sections they teach. Special Class and unmapped codes keep their MasterSoft college.'}
               </p>
             </div>
-            <div role="group" aria-label="Group colleges by" className="inline-flex rounded-lg border border-hair bg-panel p-0.5">
+            <div role="group" aria-label="Group colleges by" className="inline-flex rounded-full bg-qa-s3 p-1">
               {([
                 ['faculty', 'MasterSoft faculty college'],
                 ['section', 'Teaching section college'],
@@ -561,8 +630,8 @@ export default function GradeReportPage() {
                   type="button"
                   aria-pressed={grouping === key}
                   onClick={() => changeGrouping(key)}
-                  className={`rounded-md border px-3 py-1.5 font-medium transition duration-100 ${RING} ${
-                    grouping === key ? PILL_ACTIVE : 'border-transparent text-ink-2 hover:text-ink'
+                  className={`min-h-[40px] rounded-full px-4 text-sm font-medium transition-colors duration-150 ${RING} ${
+                    grouping === key ? 'bg-qa-ink text-qa-bg' : 'text-qa-ink2 hover-fine:text-qa-ink'
                   }`}
                 >
                   {label}
@@ -601,27 +670,27 @@ export default function GradeReportPage() {
 
           <section
             aria-label="College breakdown"
-            className="overflow-hidden rounded-xl border border-hair bg-panel"
+            className="overflow-hidden rounded-[20px] bg-qa-s1 p-2 sm:p-4"
           >
-            <div className="px-5 py-4 border-b border-hair">
-              <h3 className="text-base font-medium tracking-tight text-ink">College Breakdown</h3>
-              <p className="text-xs text-ink-2 mt-0.5">
+            <div className="px-4 py-4">
+              <h3 className="text-base font-semibold text-qa-ink">College breakdown</h3>
+              <p className="mt-0.5 text-sm text-qa-ink3">
                 Click any college to inspect its faculty and preview or download a college-specific report.
               </p>
             </div>
             {/* Bounded scroll container so the sticky header has something to stick within. */}
             <div className="max-h-[32rem] overflow-auto">
-              <table className="w-full border-separate border-spacing-0 text-left text-sm">
-                <thead className={`sticky top-0 z-10 bg-thead ${LABEL}`}>
-                  <tr className="[&>*]:border-b [&>*]:border-hair">
-                    <th scope="col" className="px-4 py-3 font-medium">College Name</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Unique Faculty</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Fully Encoded</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Partially Encoded</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Not Yet Encoded</th>
+              <table className="w-full min-w-[780px] border-separate border-spacing-0 text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-qa-s2 text-sm font-medium text-qa-ink3">
+                  <tr>
+                    <th scope="col" className="rounded-l-xl px-4 py-3 font-medium">College name</th>
+                    <th scope="col" className="px-4 py-3 font-medium text-right">Unique faculty</th>
+                    <th scope="col" className="px-4 py-3 font-medium text-right">Fully encoded</th>
+                    <th scope="col" className="px-4 py-3 font-medium text-right">Partially encoded</th>
+                    <th scope="col" className="px-4 py-3 font-medium text-right">Not yet encoded</th>
                     <th scope="col" className="px-4 py-3 font-medium text-right">Prelim %</th>
                     <th scope="col" className="px-4 py-3 font-medium text-right">Mid Term %</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Final %</th>
+                    <th scope="col" className="rounded-r-xl px-4 py-3 font-medium text-right">Final %</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -634,36 +703,36 @@ export default function GradeReportPage() {
                           e.currentTarget.querySelector('button'),
                         )
                       }
-                      className="cursor-pointer transition-colors hover:bg-rowhover [&>*]:border-b [&>*]:border-hair-soft"
+                      className="cursor-pointer transition-colors hover-fine:bg-qa-rowh [&>*]:border-b [&>*]:border-qa-track/60"
                     >
                       <th scope="row" className="px-4 py-3.5 font-medium">
                         <button
                           type="button"
                           aria-label={`View faculty in ${c.college}`}
-                          className={`rounded text-left text-ink ${RING}`}
+                          className={`rounded text-left text-qa-ink ${RING}`}
                         >
                           {c.college}
                         </button>
                       </th>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-ink">{c.total}</td>
+                      <td className="px-4 py-3.5 text-right tabular-nums font-medium text-qa-ink">{c.total}</td>
                       {STATUSES.map((s) => (
                         <td key={s} className="px-4 py-3.5 text-right">
                           <span
-                            className={`inline-block min-w-9 rounded-md px-2 py-0.5 text-center font-mono tabular-nums ${
-                              c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-ink-3'
+                            className={`inline-block min-w-10 rounded-full px-2.5 py-0.5 text-center tabular-nums font-medium ${
+                              c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-qa-ink4'
                             }`}
                           >
                             {c.counts[s]}
                           </span>
                         </td>
                       ))}
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-ink-2">
+                      <td className="px-4 py-3.5 text-right tabular-nums text-qa-ink2">
                         {pctCell(c.periods.PRELIM)}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-ink-2">
+                      <td className="px-4 py-3.5 text-right tabular-nums text-qa-ink2">
                         {pctCell(c.periods['MID TERM'])}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono tabular-nums text-ink-2">
+                      <td className="px-4 py-3.5 text-right tabular-nums text-qa-ink2">
                         {pctCell(c.periods.FINAL)}
                       </td>
                     </tr>
@@ -671,32 +740,63 @@ export default function GradeReportPage() {
                 </tbody>
               </table>
             </div>
-            <p className={`border-t border-hair px-4 py-3 ${LABEL}`}>
+            <p className="px-4 py-3 text-sm text-qa-ink3">
               College rows sum to more than the university total when faculty teach in several colleges.
             </p>
           </section>
         </div>
       )}
 
-      <div className="typeset typeset-docs rounded-xl border border-hair bg-surface p-5 text-ink-2">
-        <h3>How classes are counted</h3>
-        <ul>
-          <li>
-            <strong>Standard courses</strong> are complete when Prelim, Mid Term and Final are all{' '}
-            <em>Submitted</em>.
-          </li>
-          <li>
-            <strong>Graduate, thesis and capstone courses</strong> only have a Final period in MasterSoft. They are
-            complete once Final is <em>Submitted</em>, and are not penalised for the missing periods.
-          </li>
-          <li>
-            A faculty member is <strong>Fully Encoded</strong> when every class is complete,{' '}
-            <strong>Partially Encoded</strong> when at least one period is submitted, and{' '}
-            <strong>Not Yet Encoded</strong> when none are.
-          </li>
-          <li>Rows listing &ldquo;TO BE ANNOUNCED&rdquo; as the instructor are flagged and left out of the counts.</li>
-        </ul>
-      </div>
+      <section className="rounded-[20px] bg-qa-s1 p-7 sm:p-8 space-y-6">
+        <h2 className="text-base font-semibold text-qa-ink">How classes are counted</h2>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <ul className="space-y-3 text-sm leading-relaxed text-qa-ink2">
+            <li>
+              <strong className="font-semibold text-qa-ink">Standard courses</strong> are complete when Prelim, Mid Term
+              and Final are all <em>Submitted</em>.
+            </li>
+            <li>
+              <strong className="font-semibold text-qa-ink">Graduate, thesis and capstone courses</strong> only have a
+              Final period in MasterSoft. They are complete once Final is <em>Submitted</em>, and are not penalised for
+              the missing periods.
+            </li>
+            <li>
+              Rows listing &ldquo;TO BE ANNOUNCED&rdquo; as the instructor are flagged and left out of the counts.
+            </li>
+          </ul>
+          <div className="space-y-3">
+            {[
+              {
+                dot: '#10b981',
+                title: 'Fully encoded',
+                desc: 'Every assigned class has all required examination periods submitted.',
+              },
+              {
+                dot: '#f59e0b',
+                title: 'Partially encoded',
+                desc: 'At least one examination period is submitted, with one or more still pending.',
+              },
+              {
+                dot: '#f43f5e',
+                title: 'Not yet encoded',
+                desc: 'No examination periods have been submitted for any assigned class.',
+              },
+            ].map((item) => (
+              <div key={item.title} className="flex items-start gap-3 rounded-[14px] bg-qa-s2 p-4 text-sm">
+                <span
+                  className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: item.dot }}
+                  aria-hidden
+                />
+                <div>
+                  <p className="font-semibold text-qa-ink">{item.title}</p>
+                  <p className="text-qa-ink3">{item.desc}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
     </div>
     {/* Outside the space-y container: its sibling margin would push this fixed dialog 32px down. */}
     {drill && (

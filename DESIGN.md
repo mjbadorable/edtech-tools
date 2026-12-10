@@ -104,3 +104,25 @@ Contrast: light labels are 4.63:1 on the canvas and 4.83:1 on white (the table h
 - **Buttons:** `BTN_PRIMARY`, `BTN_PRIMARY_LG` (hero), `BTN_GHOST` (card surface, lifts a level on hover; `BTN_SECONDARY` is an alias). `PILL_ACTIVE` marks live modules, `PILL_PLANNED` marks modules not yet available.
 - **Hub layout:** centred hero (eyebrow pill, H1 with the keyword phrase in brand blue, two calls to action, trust line); a 3-column tools grid where Tool 02 spans two columns and two rows beside the two planned modules; a 3-column "Built so student data stays put" section. Every claim there must stay true: parsing is in memory, the letterhead is in IndexedDB, signatories and theme are in localStorage, and there is no analytics.
 - **Workspace:** one toolbar card holds the file name and the Preview, Letterhead, Signatories and Upload actions; KPI cards, the period progress card, the table and the notes card share the 12px radius and `border-hair`.
+
+---
+
+## 11. QA Tracker (v2)
+
+The `/qa-tracker` route uses a dedicated tonal design system (`--qa-*` tokens in `src/app/globals.css`, exposed as `qa-*` in `tailwind.config.ts`, shared classes in `src/components/qa/styles.ts`) supporting both Light (`:root`, `#f7f7f5` canvas, white panels) and Dark (`.dark`, `#0a0a0a` canvas, `#121212` panels):
+
+- **Typography:** Inter via `next/font/google` (`--font-inter`), sentence-case labels (13–15px), `tabular-nums` on all metrics/dates, monospace reserved strictly for IDs/codes.
+- **Surface Separation:** No 1px bordered cards/buttons; hierarchy is expressed via tonal steps (`qa-bg` → `qa-s1` → `qa-s2` → `qa-s3` / `qa-s3b`), with subtle hairlines only between timeline table rows.
+- **Shape & Targets:** `rounded-full` for buttons, chips, inputs, status pills, and segmented controls (`>= 44px` primary, `>= 40px` chips/rows); `rounded-[20px]` panels; `rounded-[14px]` inner tiles.
+- **Motion:** Only `transform` and `opacity` (plus hover colour behind `hover-fine` `@media (hover:hover) and (pointer:fine)`): `active:scale-[0.97]` press feedback, 180ms menu entrance (`@starting-style`), 260ms sliding tab indicator, 700ms `scaleX(0→1)` progress bar grow, and global `prefers-reduced-motion` safety net.
+
+---
+
+## 12. Site-Wide v2 Unification (Hub, Grade Report, 404)
+
+The v2 tonal design language now applies site-wide across `/`, `/grade-report`, `/qa-tracker`, and `not-found.tsx` (superseding the earlier floating glass capsule nav and 10–11px monospace uppercase labels in sections 3, 4, and 9):
+
+- **Header & Footer (`AppChrome.tsx`):** Full-width 60px `bg-qa-bar` bar with `EdTech Tools` wordmark, direct `"Grade report"` and `"QA tracker"` links (`aria-current="page"`), and a 44×44 round `ThemeToggle`. Footer shows wordmark, plain privacy sentence, hub link, and `"Version 1.0"` in 14px sentence case.
+- **Hub (`/`):** Single-colour headline, 3 check-icon trust points, tonal Live cards for Grade Encoding Report & QA System Tracker, quiet Planned card for NEO LMS Account Migration, and a single 3-column privacy panel.
+- **Grade Report (`/grade-report`):** 14px breadcrumb (`Tools › Grade report`), 32px bold H1, 3-step progress row (`1. Upload export → 2. Review progress → 3. Export VPAA PDF`), filled tonal dropzone with Report settings row underneath, 2-column `"How classes are counted"` panel with status dots, and 44px KPI figures.
+- **404 (`not-found.tsx`):** Custom `"This page isn't here"` panel with `"Back to the hub"` and `"Open Grade report"` pill buttons.
