@@ -1,17 +1,19 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus, Search } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
 import { QaScrollArea, QaScrollBox } from '@/components/qa/QaScrollBox';
+import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
+import { QaSearchInput } from '@/components/qa/QaSearchInput';
+
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
   QA_BTN_PRIMARY_SM,
   QA_BTN_SECONDARY,
   QA_INPUT,
-  QA_INPUT_SM,
   QA_PANEL,
   QA_SEGMENT,
   QA_SEGMENT_COUNT,
@@ -66,6 +68,12 @@ export function BugsSection({
   const [showAdd, setShowAdd] = useState(false);
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(bugs, cat.selected), [bugs, cat.selected]);
+  const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All';
+  function clearFilters() {
+    setSearch('');
+    cat.setSelected([]);
+    onFilterChange('All');
+  }
 
   const [bugTitle, setBugTitle] = useState('');
   const [bugSeverity, setBugSeverity] = useState<BugSeverity>('Medium');
@@ -172,22 +180,7 @@ export function BugsSection({
         filters={view === 'board' ? statusFilter : undefined}
         actions={
           <>
-            <div className="relative w-44 sm:w-52">
-              <label htmlFor="qa-bugs-search" className="sr-only">
-                Search defects
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
-                aria-hidden
-              />
-              <input
-                id="qa-bugs-search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search"
-                className={`${QA_INPUT_SM} pl-10`}
-              />
-            </div>
+            <QaSearchInput id="qa-bugs-search" label="Search defects" value={search} onChange={setSearch} />
             <div className={QA_VIEW_WRAP} role="group" aria-label="Defect view">
               <button
                 type="button"
@@ -278,7 +271,12 @@ export function BugsSection({
       )}
 
       {view === 'board' && filtered.length === 0 ? (
-        <div className={`${QA_PANEL} p-10 text-center text-sm text-qa-ink3`}>No defects match this filter.</div>
+        <div className={QA_PANEL}>
+          <QaFilteredEmpty
+            message={filtersActive ? 'No defects match these filters.' : 'No defects logged yet.'}
+            onClear={filtersActive ? clearFilters : undefined}
+          />
+        </div>
       ) : view === 'board' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
           {BUG_STATUSES.map((colStatus) => {
@@ -316,14 +314,14 @@ export function BugsSection({
                                 <button
                                   type="button"
                                   onClick={() => onJumpToTestCase(b.testCaseCode)}
-                                  className="inline-flex items-center gap-1 rounded-full bg-qa-s2 px-2.5 py-1 font-mono text-[11px] font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                  className="inline-flex items-center gap-1 rounded-full bg-qa-s2 px-2.5 py-1 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                                   title="Open linked test case"
                                 >
                                   <span>{b.testCaseCode}</span>
                                   <ArrowUpRight className="h-3 w-3" aria-hidden />
                                 </button>
                               ) : (
-                                <span className="font-mono text-[11px] text-qa-ink2">{b.testCaseCode}</span>
+                                <span className="font-mono text-xs text-qa-ink2">{b.testCaseCode}</span>
                               )
                             ) : (
                               <span />
@@ -411,7 +409,10 @@ export function BugsSection({
       ) : (
         <QaScrollBox count={filtered.length} noun={['defect', 'defects']} label="Defect list" leading={statusFilter}>
           {filtered.length === 0 && (
-            <p className="px-4 py-12 text-center text-sm text-qa-ink3">No defects match this filter.</p>
+            <QaFilteredEmpty
+              message={filtersActive ? 'No defects match these filters.' : 'No defects logged yet.'}
+              onClear={filtersActive ? clearFilters : undefined}
+            />
           )}
           {filtered.map((b) => {
             const { qaNote, devNote } = parseBugRemarks(b.actualResult, b.expectedResult);

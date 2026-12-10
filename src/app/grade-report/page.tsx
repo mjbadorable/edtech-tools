@@ -7,6 +7,7 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
+  Download,
   Eye,
   FileImage,
   Keyboard,
@@ -19,6 +20,7 @@ import {
 } from 'lucide-react';
 import {
   computeReport,
+  formatSemester,
   parseRows,
   type ParseError,
   type PeriodProgress,
@@ -40,6 +42,7 @@ import ShortcutLegend from '@/components/ShortcutLegend';
 import { useShortcuts } from '@/components/useShortcuts';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
 import { getActiveLetterhead } from '@/lib/letterhead';
+import { loadStoredLetterhead } from '@/lib/letterhead/storage';
 import { buildVpaaModel, reportFileName } from '@/lib/vpaa-report/model';
 import DrillDownDrawer, { type DrillFilter } from './DrillDownDrawer';
 import { STATUS_STYLE, STATUSES } from './status-style';
@@ -135,55 +138,95 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
   );
 }
 
+/** Below this share of submitted classes a college row is flagged in gold so it stands out. */
+const LOW_COMPLETION = 50;
+
+/** A period percentage with a 4px completion bar under it (College breakdown). */
+function PeriodCell({ label, period }: { label: string; period: { submitted: number; total: number } }) {
+  if (!period.total) {
+    return (
+      <td className="px-4 py-3.5 text-right tabular-nums text-qa-ink4">
+        <span aria-label={`${label}: no classes`}>—</span>
+      </td>
+    );
+  }
+  const p = pct(period.submitted, period.total);
+  const low = p < LOW_COMPLETION;
+  return (
+    <td className="px-4 py-3.5 text-right">
+      <span className={`tabular-nums ${low ? 'font-semibold text-qa-gold-ink' : 'text-qa-ink2'}`}>{p}%</span>
+      <span
+        className="mt-1.5 ml-auto block h-1 w-16 overflow-hidden rounded-full bg-qa-track"
+        role="progressbar"
+        aria-label={`${label} completion`}
+        aria-valuenow={p}
+        aria-valuemin={0}
+        aria-valuemax={100}
+      >
+        <span
+          className={`block h-full rounded-full ${low ? 'bg-qa-gold' : 'bg-qa-accent'}`}
+          style={{ width: `${p}%` }}
+        />
+      </span>
+    </td>
+  );
+}
+
 function Warnings({ warnings, parseErrors }: { warnings: Warning[]; parseErrors: ParseError[] }) {
   if (warnings.length === 0 && parseErrors.length === 0) return null;
   const count = warnings.length + (parseErrors.length ? 1 : 0);
   return (
-    <details className="group rounded-xl border border-hair bg-surface text-sm">
+    <details className="group min-w-0 rounded-[20px] bg-qa-s1 text-sm">
       <summary
-        className={`flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-medium text-ink ${RING}`}
+        className={`flex min-h-[52px] cursor-pointer list-none items-center gap-2.5 rounded-[20px] px-5 py-3 font-semibold text-qa-ink ${RING}`}
       >
-        <AlertTriangle className="w-4 h-4 shrink-0 text-amber-500" aria-hidden />
-        <span>
+        <AlertTriangle className="h-4 w-4 shrink-0 text-qa-amber-t" aria-hidden />
+        <span className="min-w-0">
           {count} validation {count === 1 ? 'warning' : 'warnings'} — the report was still generated
         </span>
         <ChevronDown
-          className="ml-auto w-4 h-4 text-ink-2 transition-transform duration-150 group-open:rotate-180"
+          className="ml-auto h-4 w-4 shrink-0 text-qa-ink3 transition-transform duration-150 group-open:rotate-180 motion-reduce:transition-none"
           aria-hidden
         />
       </summary>
-      <div className="space-y-4 border-t border-hair px-4 py-3 text-xs text-ink-2">
+      <div className="min-w-0 space-y-5 px-5 pb-5 pt-1 text-sm text-qa-ink2">
         {warnings.map((w) => {
           const hasOwner = w.rows.some((r) => r.owner);
           const hasExam = w.rows.some((r) => r.exam);
           const hasTeacher = w.rows.some((r) => r.teacher);
           const unit = w.code === 'PLACEHOLDER_TEACHER' ? 'row' : 'class';
           return (
-          <div key={w.code}>
-            <p className="font-medium text-ink">
-              {w.message} (<span className="font-mono tabular-nums">{w.rowCount}</span> {w.rowCount === 1 ? unit : unit === 'row' ? 'rows' : 'classes'})
+          <div key={w.code} className="min-w-0">
+            <p className="font-medium text-qa-ink">
+              {w.message} (<span className="tabular-nums">{w.rowCount}</span> {w.rowCount === 1 ? unit : unit === 'row' ? 'rows' : 'classes'})
             </p>
-            <div className="mt-2 max-h-56 overflow-auto rounded-md border border-hair bg-panel">
-              <table className="w-full border-separate border-spacing-0 text-left">
-                <thead className="sticky top-0 bg-thead text-[11px] font-mono uppercase tracking-wider text-ink-3">
-                  <tr className="[&>*]:border-b [&>*]:border-hair">
-                    <th className="px-3 py-2 font-medium">{hasOwner ? 'MasterSoft college' : 'College'}</th>
-                    {hasOwner && <th className="px-3 py-2 font-medium">Owning college</th>}
-                    <th className="px-3 py-2 font-medium">Section</th>
-                    <th className="px-3 py-2 font-medium">Subject</th>
-                    {hasTeacher && <th className="px-3 py-2 font-medium">Instructor</th>}
-                    {hasExam && <th className="px-3 py-2 font-medium">Exam</th>}
+            {/* Own scroll region (both axes) so wide rows never widen the page on phones. */}
+            <div
+              role="region"
+              aria-label={`${w.code === 'COLLEGE_PROGRAM_MISMATCH' ? 'College mismatch' : w.code === 'UNMAPPED_PROGRAM' ? 'Unmapped program' : 'Flagged'} rows`}
+              tabIndex={0}
+              className={`qa-scroll mt-2.5 max-h-64 max-w-full overflow-auto overscroll-contain rounded-[14px] bg-qa-s2 ${RING}`}
+            >
+              <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-sm">
+                <thead className="sticky top-0 z-[1] bg-qa-s3 text-xs font-semibold text-qa-ink3">
+                  <tr>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5">{hasOwner ? 'MasterSoft college' : 'College'}</th>
+                    {hasOwner && <th scope="col" className="whitespace-nowrap px-3 py-2.5">Owning college</th>}
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5">Section</th>
+                    <th scope="col" className="whitespace-nowrap px-3 py-2.5">Subject</th>
+                    {hasTeacher && <th scope="col" className="whitespace-nowrap px-3 py-2.5">Instructor</th>}
+                    {hasExam && <th scope="col" className="whitespace-nowrap px-3 py-2.5">Exam</th>}
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="text-qa-ink2">
                   {w.rows.map((r, i) => (
-                    <tr key={i} className="[&>*]:border-b [&>*]:border-hair-soft">
-                      <td className="px-3 py-2">{r.college}</td>
-                      {hasOwner && <td className="px-3 py-2">{r.owner}</td>}
-                      <td className="px-3 py-2 font-mono">{r.section}</td>
-                      <td className="px-3 py-2">{r.subject}</td>
-                      {hasTeacher && <td className="px-3 py-2">{r.teacher}</td>}
-                      {hasExam && <td className="px-3 py-2">{r.exam}</td>}
+                    <tr key={i} className="[&>*]:border-b [&>*]:border-qa-track/60">
+                      <td className="whitespace-nowrap px-3 py-2">{r.college}</td>
+                      {hasOwner && <td className="whitespace-nowrap px-3 py-2">{r.owner}</td>}
+                      <td className="whitespace-nowrap px-3 py-2 tabular-nums">{r.section}</td>
+                      <td className="whitespace-nowrap px-3 py-2">{r.subject}</td>
+                      {hasTeacher && <td className="whitespace-nowrap px-3 py-2">{r.teacher}</td>}
+                      {hasExam && <td className="whitespace-nowrap px-3 py-2">{r.exam}</td>}
                     </tr>
                   ))}
                 </tbody>
@@ -194,14 +237,14 @@ function Warnings({ warnings, parseErrors }: { warnings: Warning[]; parseErrors:
         })}
         {parseErrors.length > 0 && (
           <div>
-            <p className="font-medium text-ink">
-              <span className="font-mono tabular-nums">{parseErrors.length}</span>{' '}
+            <p className="font-medium text-qa-ink">
+              <span className="tabular-nums">{parseErrors.length}</span>{' '}
               {parseErrors.length === 1 ? 'row was' : 'rows were'} skipped (not valid MasterSoft rows)
             </p>
-            <ul className="mt-2 max-h-40 space-y-0.5 overflow-auto">
+            <ul className="qa-scroll mt-2 max-h-40 space-y-0.5 overflow-auto overscroll-contain">
               {parseErrors.slice(0, 100).map((e) => (
                 <li key={e.row}>
-                  Row <span className="font-mono tabular-nums">{e.row}</span>: {e.message}
+                  Row <span className="tabular-nums">{e.row}</span>: {e.message}
                 </li>
               ))}
               {parseErrors.length > 100 && <li>…and {parseErrors.length - 100} more</li>}
@@ -242,9 +285,32 @@ export default function GradeReportPage() {
   const [exportError, setExportError] = useState<string | null>(null);
   const [preview, setPreview] = useState<{ blob: Blob; fileName: string; title?: string } | null>(null);
   const previewOpenerRef = useRef<HTMLElement | null>(null);
+  // Letterhead nudge: whether a custom letterhead is saved, and the preview scope to reopen after setting one.
+  const [hasCustomLetterhead, setHasCustomLetterhead] = useState(true);
+  const lastPreviewScope = useRef<{ college?: string | null; program?: string | null }>({});
+  const reopenPreviewAfterLetterhead = useRef(false);
   const [showLegend, setShowLegend] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const semester = useMemo(() => formatSemester(rows), [rows]);
+
+  // Sticky export bar: shown once the file toolbar has scrolled up under the app header.
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [showStickyBar, setShowStickyBar] = useState(false);
+  useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) {
+      setShowStickyBar(false);
+      return;
+    }
+    const HEADER = 60; // AppChrome header height
+    const io = new IntersectionObserver(
+      ([entry]) => setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < HEADER),
+      { rootMargin: `-${HEADER}px 0px 0px 0px` },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [rows.length]);
 
   // The PDF library is loaded on demand so it never weighs on the initial page load.
   // Everything is built in the browser from the rows already in memory; nothing is uploaded.
@@ -272,10 +338,16 @@ export default function GradeReportPage() {
 
   const previewReport = useCallback(async (opener: HTMLElement | null, college?: string | null, program?: string | null) => {
     previewOpenerRef.current = opener;
+    lastPreviewScope.current = { college, program };
     setExporting(true);
     setExportError(null);
     try {
-      setPreview(await buildPdfBlob(college, program));
+      const [built, stored] = await Promise.all([
+        buildPdfBlob(college, program),
+        loadStoredLetterhead().catch(() => null),
+      ]);
+      setHasCustomLetterhead(Boolean(stored));
+      setPreview(built);
     } catch {
       setExportError('The PDF could not be generated. Choose the file again and retry.');
     } finally {
@@ -391,7 +463,6 @@ export default function GradeReportPage() {
   };
 
   const u = report?.university;
-  const pctCell = (p: { submitted: number; total: number }) => (p.total ? `${pct(p.submitted, p.total)}%` : '—');
 
   return (
     <>
@@ -546,7 +617,10 @@ export default function GradeReportPage() {
 
       {report && u && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-qa-s1 p-4 text-sm text-qa-ink3">
+          <div
+            ref={toolbarRef}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-qa-s1 p-4 text-sm text-qa-ink3"
+          >
             <span className="inline-flex items-center gap-2 min-w-0">
               <FileSpreadsheet className="h-4 w-4 shrink-0 text-qa-ink4" aria-hidden />
               <span className="truncate font-medium text-qa-ink">{fileName}</span>
@@ -604,9 +678,9 @@ export default function GradeReportPage() {
           {exportError && (
             <p
               role="alert"
-              className="flex items-start gap-2 rounded-xl border border-hair bg-surface px-3 py-2 text-xs text-ink"
+              className="flex items-start gap-2.5 rounded-[14px] bg-qa-red-b px-4 py-3 text-sm font-medium text-qa-red-t"
             >
-              <AlertTriangle className="w-4 h-4 shrink-0 text-rose-500" aria-hidden />
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               {exportError}
             </p>
           )}
@@ -726,22 +800,17 @@ export default function GradeReportPage() {
                           </span>
                         </td>
                       ))}
-                      <td className="px-4 py-3.5 text-right tabular-nums text-qa-ink2">
-                        {pctCell(c.periods.PRELIM)}
-                      </td>
-                      <td className="px-4 py-3.5 text-right tabular-nums text-qa-ink2">
-                        {pctCell(c.periods['MID TERM'])}
-                      </td>
-                      <td className="px-4 py-3.5 text-right tabular-nums text-qa-ink2">
-                        {pctCell(c.periods.FINAL)}
-                      </td>
+                      <PeriodCell label={`${c.college} Prelim`} period={c.periods.PRELIM} />
+                      <PeriodCell label={`${c.college} Mid Term`} period={c.periods['MID TERM']} />
+                      <PeriodCell label={`${c.college} Final`} period={c.periods.FINAL} />
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
             <p className="px-4 py-3 text-sm text-qa-ink3">
-              College rows sum to more than the university total when faculty teach in several colleges.
+              College rows sum to more than the university total when faculty teach in several colleges. Period figures
+              under {LOW_COMPLETION}% are marked in gold.
             </p>
           </section>
         </div>
@@ -798,6 +867,55 @@ export default function GradeReportPage() {
         </div>
       </section>
     </div>
+    {/* Sticky export bar: a plain surface step under the app header, no blur. */}
+    {report && showStickyBar && (
+      <div
+        role="region"
+        aria-label="Report actions"
+        className="qa-sticky-bar fixed inset-x-0 top-[60px] z-30 bg-qa-bar shadow-[0_10px_24px_-18px_var(--qa-shadow)]"
+      >
+        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FileSpreadsheet className="hidden h-4 w-4 shrink-0 text-qa-ink4 sm:block" aria-hidden />
+            <span className="truncate text-sm font-semibold text-qa-ink">{semester || fileName}</span>
+            <span className="hidden shrink-0 rounded-full bg-qa-s3 px-2.5 py-0.5 text-xs font-semibold text-qa-ink2 md:inline-flex">
+              {grouping === 'faculty' ? 'By MasterSoft faculty college' : 'By teaching section college'}
+            </span>
+            {exportError && (
+              <span role="alert" className="hidden truncate text-xs font-medium text-qa-red-t lg:inline">
+                {exportError}
+              </span>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <button
+              type="button"
+              onClick={(e) => previewReport(e.currentTarget)}
+              disabled={exporting}
+              className={BTN_PRIMARY}
+            >
+              {exporting ? (
+                <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden />
+              ) : (
+                <Eye className="h-4 w-4" aria-hidden />
+              )}
+              <span className="sm:hidden">Preview</span>
+              <span className="hidden sm:inline">Preview VPAA PDF</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void downloadReport()}
+              disabled={exporting}
+              aria-label="Download PDF"
+              className={BTN_GHOST}
+            >
+              <Download className="h-4 w-4" aria-hidden />
+              <span className="hidden sm:inline">Download PDF</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
     {/* Outside the space-y container: its sibling margin would push this fixed dialog 32px down. */}
     {drill && (
       <DrillDownDrawer
@@ -816,6 +934,13 @@ export default function GradeReportPage() {
         blob={preview.blob}
         fileName={preview.fileName}
         title={preview.title}
+        letterheadNudge={!hasCustomLetterhead}
+        onSetLetterhead={() => {
+          reopenPreviewAfterLetterhead.current = true;
+          letterheadOpenerRef.current = previewOpenerRef.current;
+          setPreview(null);
+          setShowLetterhead(true);
+        }}
         onClose={() => {
           setPreview(null);
           requestAnimationFrame(() => previewOpenerRef.current?.focus());
@@ -834,6 +959,13 @@ export default function GradeReportPage() {
       <LetterheadModal
         onClose={() => {
           setShowLetterhead(false);
+          if (reopenPreviewAfterLetterhead.current) {
+            // Came from the preview nudge: rebuild the same preview so the new letterhead shows right away.
+            reopenPreviewAfterLetterhead.current = false;
+            const { college, program } = lastPreviewScope.current;
+            void previewReport(previewOpenerRef.current, college, program);
+            return;
+          }
           requestAnimationFrame(() => letterheadOpenerRef.current?.focus());
         }}
       />

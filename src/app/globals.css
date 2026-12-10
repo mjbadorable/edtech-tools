@@ -269,3 +269,35 @@ h2,
 h3 {
   font-family: var(--font-display), var(--font-inter), system-ui, sans-serif;
 }
+
+/* Grade report sticky export bar: slides down from under the header; instant for reduced motion. */
+@keyframes qaStickyIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+.qa-sticky-bar {
+  animation: qaStickyIn 180ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .qa-sticky-bar {
+    animation: none;
+  }
+}
+
+/* QA tracker toast: rises in; instant for reduced motion. */
+@keyframes qaToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+.qa-toast {
+  animation: qaToastIn 200ms var(--ease-out);
+}
+@media (prefers-reduced-motion: reduce) {
+  .qa-toast {
+    animation: none;
+  }
+}

@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Calendar, ExternalLink, FileText, MapPin, MoreHorizontal, Paperclip, Plus, Upload, Users } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
+import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import {
   QA_BTN_ICON,
@@ -260,7 +261,9 @@ export function MeetingsSection({ meetings, milestones, categoryApi, onCreate, o
           </div>
         </div>
       ) : shown.length === 0 ? (
-        <div className={`${QA_PANEL} p-10 text-center text-sm text-qa-ink3`}>No minutes match this category.</div>
+        <div className={QA_PANEL}>
+          <QaFilteredEmpty message="No minutes match this category." onClear={() => cat.setSelected([])} />
+        </div>
       ) : (
         <QaScrollBox count={shown.length} noun={['meeting', 'meetings']} label="Meeting minutes list">
           {shown.map((m) => {

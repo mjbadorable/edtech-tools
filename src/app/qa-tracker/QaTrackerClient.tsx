@@ -19,6 +19,8 @@ import {
 } from 'lucide-react';
 import type { CategoryApi } from '@/components/qa/QaCategories';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { QaToast, type QaToastMessage, type QaToastTone } from '@/components/qa/QaToast';
+import { useShortcuts } from '@/components/useShortcuts';
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
@@ -44,6 +46,19 @@ import { TimelineSection, type TimelineFilter } from './TimelineSection';
 const SESSION_KEY = 'edtech-qa-passcode';
 type Tab = 'timeline' | 'cases' | 'bugs' | 'meetings';
 const TAB_ORDER: Tab[] = ['timeline', 'cases', 'bugs', 'meetings'];
+/** Search field per tab, focused by the "/" shortcut (Minutes has no search). */
+const SEARCH_INPUT_ID: Partial<Record<Tab, string>> = {
+  timeline: 'qa-timeline-search',
+  cases: 'qa-cases-search',
+  bugs: 'qa-bugs-search',
+};
+
+/** Convex wraps server errors ("[CONVEX M(...)] ... Uncaught Error: <message> at ..."); keep the message. */
+function cleanError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : fallback;
+  const m = raw.match(/Uncaught Error: (.+?)(?:\s+at |\n|$)/);
+  return m ? m[1] : raw;
+}
 
 const PHASE_STEPS: { label: string; phase: SystemPhase }[] = [
   { label: 'Planning', phase: 'Planning' },
@@ -193,7 +208,22 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const [savingName, setSavingName] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const editNameBtnRef = useRef<HTMLButtonElement>(null);
-  const [toast, setToast] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
+  const [toast, setToast] = useState<QaToastMessage | null>(null);
+
+  // "/" focuses the active tab's search (useShortcuts already ignores keys typed into fields).
+  useShortcuts(
+    {
+      '/': () => {
+        if (document.querySelector('[aria-modal="true"]')) return false;
+        const id = SEARCH_INPUT_ID[tab];
+        const input = id ? (document.getElementById(id) as HTMLInputElement | null) : null;
+        if (!input) return false;
+        input.focus();
+        input.select();
+      },
+    },
+    true,
+  );
   const [caseSearchJump, setCaseSearchJump] = useState<string | undefined>(undefined);
   const [bugSearchJump, setBugSearchJump] = useState<string | undefined>(undefined);
 
@@ -290,9 +320,10 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     );
   }
 
-  function flash(tone: 'ok' | 'error', text: string) {
-    setToast({ tone, text });
-    setTimeout(() => setToast((cur) => (cur?.text === text ? null : cur)), 4000);
+  function flash(tone: QaToastTone, text: string) {
+    const id = Date.now() + Math.random();
+    setToast({ id, tone, text });
+    setTimeout(() => setToast((cur) => (cur?.id === id ? null : cur)), tone === 'error' ? 6000 : 4000);
   }
 
   /** Categories and category actions for one tab of the active system. */
@@ -302,13 +333,20 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     return {
       categories,
       analyze: () => proposeCategories(scope, { testCases, bugs, meetings, milestones }, categories),
-      applyAuto: (proposals) =>
-        applyAutoCategories({
+      applyAuto: async (proposals) => {
+        const result = await applyAutoCategories({
           passcode,
           systemId,
           scope,
           proposals: proposals.map((p) => ({ name: p.name, itemIds: p.itemIds })),
-        }),
+        });
+        flash(
+          'ok',
+          `Auto-categorize applied: ${result.created} new ${result.created === 1 ? 'category' : 'categories'}, ` +
+            `${result.tagged} ${result.tagged === 1 ? 'item' : 'items'} tagged.`,
+        );
+        return result;
+      },
       create: async (name, color) => {
         await createCategory({ passcode, systemId, scope, name, color });
       },
@@ -544,17 +582,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
 
   return (
     <div className="space-y-10">
-      {/* Toast banner */}
-      {toast && (
-        <div
-          role={toast.tone === 'error' ? 'alert' : 'status'}
-          className={`rounded-[14px] px-5 py-3.5 text-sm font-medium ${
-            toast.tone === 'error' ? 'bg-qa-red-b text-qa-red-t' : 'bg-qa-green-b text-qa-green-t'
-          }`}
-        >
-          {toast.text}
-        </div>
-      )}
+      <QaToast toast={toast} onDismiss={() => setToast(null)} />
 
       {/* Import preview panel */}
       {importPreview && (
@@ -1155,10 +1183,22 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                     });
                   }}
                   onStatusChange={async (milestoneId, status) => {
-                    await updateMilestoneStatus({ passcode, milestoneId, status });
+                    const title = milestones.find((m) => m.id === milestoneId)?.title ?? 'Milestone';
+                    try {
+                      await updateMilestoneStatus({ passcode, milestoneId, status });
+                      flash(status === 'Done' ? 'ok' : 'info', `“${title}” marked ${status}.`);
+                    } catch (err) {
+                      flash('error', cleanError(err, 'Could not update the milestone.'));
+                    }
                   }}
                   onPhaseChange={async (milestoneId, phase) => {
-                    await updateMilestonePhase({ passcode, milestoneId, phase });
+                    const title = milestones.find((m) => m.id === milestoneId)?.title ?? 'Milestone';
+                    try {
+                      await updateMilestonePhase({ passcode, milestoneId, phase });
+                      flash('info', `“${title}” moved to ${phase}.`);
+                    } catch (err) {
+                      flash('error', cleanError(err, 'Could not move the milestone.'));
+                    }
                   }}
                   onDelete={async (milestoneId) => {
                     await deleteMilestone({ passcode, milestoneId });
@@ -1251,7 +1291,13 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                     });
                   }}
                   onStatusChange={async (bugId, status) => {
-                    await updateBugStatus({ passcode, bugId, status });
+                    const title = bugs.find((b) => b.id === bugId)?.title ?? 'Defect';
+                    try {
+                      await updateBugStatus({ passcode, bugId, status });
+                      flash(status === 'Closed' ? 'ok' : 'info', `“${title}” moved to ${status}.`);
+                    } catch (err) {
+                      flash('error', cleanError(err, 'Could not move the defect.'));
+                    }
                   }}
                   onDelete={async (bugId) => {
                     await deleteBug({ passcode, bugId });

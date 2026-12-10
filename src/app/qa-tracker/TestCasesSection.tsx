@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, MoreHorizontal, Plus, Search } from 'lucide-react';
+import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, MoreHorizontal, Plus } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
+import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
+import { QaSearchInput } from '@/components/qa/QaSearchInput';
+
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
@@ -12,7 +15,6 @@ import {
   QA_BTN_SECONDARY,
   QA_BTN_SECONDARY_SM,
   QA_INPUT,
-  QA_INPUT_SM,
   QA_PANEL,
   QA_SEGMENT,
   QA_SEGMENT_COUNT,
@@ -101,9 +103,16 @@ export function TestCasesSection({
   onDelete,
 }: Props) {
   const [search, setSearch] = useState('');
+  const [activeModule, setActiveModule] = useState<string | null>(null);
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(testCases, cat.selected), [testCases, cat.selected]);
-  const [activeModule, setActiveModule] = useState<string | null>(null);
+  const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All' || activeModule !== null;
+  function clearFilters() {
+    setSearch('');
+    cat.setSelected([]);
+    setActiveModule(null);
+    onFilterChange('All');
+  }
   const [showGuide, setShowGuide] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -224,22 +233,7 @@ export function TestCasesSection({
         filters={undefined}
         actions={
           <>
-            <div className="relative w-44 sm:w-52">
-              <label htmlFor="qa-cases-search" className="sr-only">
-                Search test cases
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
-                aria-hidden
-              />
-              <input
-                id="qa-cases-search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search"
-                className={`${QA_INPUT_SM} pl-10`}
-              />
-            </div>
+            <QaSearchInput id="qa-cases-search" label="Search test cases" value={search} onChange={setSearch} />
             <button type="button" onClick={() => void onExportMatrix()} className={QA_BTN_SECONDARY_SM}>
               Export .xlsx
             </button>
@@ -376,7 +370,7 @@ export function TestCasesSection({
                     <span className="truncate text-sm font-semibold">{mh.module}</span>
                     {mh.openBugs > 0 && (
                       <span
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                           selected ? 'bg-qa-bg/15 text-qa-bg' : 'bg-qa-red-b text-qa-red-t'
                         }`}
                       >
@@ -417,7 +411,10 @@ export function TestCasesSection({
         leading={<div className="flex min-w-0 max-w-full items-center gap-1">{statusFilter}</div>}
       >
         {filtered.length === 0 && (
-          <p className="px-4 py-12 text-center text-sm text-qa-ink3">No test cases match this filter.</p>
+          <QaFilteredEmpty
+            message={filtersActive ? 'No test cases match these filters.' : 'No test cases yet.'}
+            onClear={filtersActive ? clearFilters : undefined}
+          />
         )}
         {filtered.map((tc) => {
           const steps = splitTestSteps(tc.scenario);

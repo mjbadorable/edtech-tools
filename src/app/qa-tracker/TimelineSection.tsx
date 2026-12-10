@@ -9,18 +9,19 @@ import {
   List,
   MoreHorizontal,
   Plus,
-  Search,
 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
+import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
+import { QaSearchInput } from '@/components/qa/QaSearchInput';
+
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
   QA_BTN_PRIMARY_SM,
   QA_BTN_SECONDARY,
   QA_INPUT,
-  QA_INPUT_SM,
   QA_PANEL,
   QA_SEGMENT,
   QA_SEGMENT_COUNT,
@@ -72,6 +73,12 @@ export function TimelineSection({
   const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>({});
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(milestones, cat.selected), [milestones, cat.selected]);
+  const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All';
+  function clearFilters() {
+    setSearch('');
+    cat.setSelected([]);
+    onFilterChange('All');
+  }
 
   const [msTitle, setMsTitle] = useState('');
   const [msPhase, setMsPhase] = useState<string>('Phase 1');
@@ -197,22 +204,7 @@ export function TimelineSection({
         filters={view === 'calendar' ? statusFilter : undefined}
         actions={
           <>
-            <div className="relative w-44 sm:w-52">
-              <label htmlFor="qa-timeline-search" className="sr-only">
-                Search milestones
-              </label>
-              <Search
-                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
-                aria-hidden
-              />
-              <input
-                id="qa-timeline-search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search"
-                className={`${QA_INPUT_SM} pl-10`}
-              />
-            </div>
+            <QaSearchInput id="qa-timeline-search" label="Search milestones" value={search} onChange={setSearch} />
             <div className={QA_VIEW_WRAP} role="group" aria-label="Timeline view">
               <button
                 type="button"
@@ -305,7 +297,10 @@ export function TimelineSection({
           }
         >
           {phaseGroups.length === 0 && (
-            <p className="px-4 py-12 text-center text-sm text-qa-ink3">No milestones match this filter.</p>
+            <QaFilteredEmpty
+                message={filtersActive ? 'No milestones match these filters.' : 'No milestones yet.'}
+                onClear={filtersActive ? clearFilters : undefined}
+              />
           )}
           {phaseGroups.map((pg) => {
             const collapsed = Boolean(collapsedPhases[pg.phase]);
