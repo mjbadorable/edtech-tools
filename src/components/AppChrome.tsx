@@ -20,15 +20,15 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       style={{ fontFamily: 'var(--font-inter), Inter, -apple-system, BlinkMacSystemFont, sans-serif' }}
     >
       <header className="sticky top-0 z-40 w-full bg-qa-bar transition-colors duration-200">
-        <div className="mx-auto flex h-[60px] max-w-[1240px] items-center justify-between gap-4 px-6">
-          <div className="flex items-center gap-6">
+        <div className="mx-auto flex h-[60px] max-w-[1240px] items-center justify-between gap-3 px-4 sm:gap-4 sm:px-6">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-6">
             <Link
               href="/"
-              className="text-base font-bold tracking-tight text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+              className="shrink-0 whitespace-nowrap font-display text-base font-extrabold tracking-tight text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
             >
               EdTech Tools
             </Link>
-            <nav aria-label="Primary" className="flex items-center gap-1">
+            <nav aria-label="Primary" className="flex items-center gap-0.5 sm:gap-1">
               {NAV.map((item) => {
                 const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
                 return (
@@ -36,7 +36,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     aria-current={active ? 'page' : undefined}
-                    className={`inline-flex min-h-[40px] items-center rounded-full px-3.5 text-sm font-medium transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                    className={`inline-flex min-h-[40px] items-center whitespace-nowrap rounded-full px-2.5 text-sm font-medium sm:px-3.5 transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
                       active
                         ? 'bg-qa-s3b text-qa-ink'
                         : 'text-qa-ink3 hover-fine:bg-qa-s3 hover-fine:text-qa-ink'
@@ -67,7 +67,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
         <div className="mx-auto flex max-w-[1240px] flex-col gap-4 px-6 py-8 text-sm text-qa-ink3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <p className="font-semibold text-qa-ink">EdTech Tools</p>
-            <p>Built for university academic operations. Nothing you upload leaves your browser.</p>
+            <p>Built for university academic operations. Grade files are read in your browser and never uploaded.</p>
           </div>
           <div className="flex flex-wrap items-center gap-5">
             <Link

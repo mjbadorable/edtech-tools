@@ -81,6 +81,26 @@ Verified: `npm run typecheck`, `npm test` (200 passing), `npm run build`.
 - Material lesson: iridescence needs a **dark dielectric** base. On a bright metal it reads as chrome. Without a thickness map, three.js uses the **max** of `iridescenceThicknessRange` (420nm here); above ~800nm the film washes out to white.
 - Dependencies added: `three`, `@types/three`.
 
+## 8. Crimson & Gold design system (app-wide, both themes)
+- **Read first:** `PRODUCT.md` (product truth and rules) and `DESIGN.md` (tokens and visual rules). Both are binding for new UI.
+- **Palette:**
+  - Crimson (University of San Agustin colors) for the primary action and progress: `--qa-accent` #a3132b light / #b8182f dark, hover `--qa-accent-h`.
+  - Gold, kept rare: `--qa-gold` #f3c14e for the emphasis word, checks, the knot, and focus and links in dark mode. On light backgrounds, gold text uses `--qa-gold-ink` #8a5300.
+  - Tailwind names: `bg-qa-accent`, `hover-fine:bg-qa-accent-h`, `text-qa-gold-ink`, `bg-qa-gold-soft`.
+  - **Never hard-code `#2563eb` or other blue for brand UI.** Status colors stay functional: green Done/Live, blue In progress, rose Open/errors.
+- **Themes:** light is warm paper (`--qa-bg` #faf6f1, ink #1d1113); dark is maroon-black (`--qa-bg` #0f0a0b, ink #f7f1ee). Every text pair was checked at 4.5:1 or better. Keep checking new pairs.
+- **Type:** Manrope for display (`font-display`; all h1–h3 get it globally, self-hosted via `next/font`) over an Inter body. Labels never go below 12px.
+- **Homepage:**
+  - Hero: one crimson field (`--hero-from`/`--hero-to` radial), "never" in gold, a cream primary button, and a ghost secondary.
+  - Hero knot: polished **gold metal** (`metalness 1`). Crimson materials rendered flat or pink.
+  - Tools and "About your data": flat tonal cards with a hairline ring and no resting shadows.
+- **`PRODUCT.md` rules to keep:**
+  - No "Upload" wording for grade files (the Grade report now says "Choose file").
+  - No avatars, sign-in or "online" chrome (there are no accounts).
+  - No dead links (no Quick Access or Contact until real).
+  - No ribbons, glows, gradient text, stock device art or eyebrow badges.
+- **Local-only:** `.impeccable/` (audit screenshots and critique reports) is gitignored.
+
 ## Deploy notes
 - Convex functions don't deploy through Vercel (`build` is just `next build`). After changing anything in `convex/`, run:
   - `npx convex dev --once` to update the dev deployment, and

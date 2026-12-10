@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
-import { Inter } from 'next/font/google';
+import { Inter, Manrope } from 'next/font/google';
 import { AppChrome } from '@/components/AppChrome';
 import './globals.css';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap', variable: '--font-inter' });
+// Display face for headings (self-hosted by next/font at build time: no runtime requests to Google).
+const manrope = Manrope({ subsets: ['latin'], display: 'swap', variable: '--font-display', weight: ['600', '700', '800'] });
 
 export const metadata: Metadata = {
   title: 'EdTech Tools — Operations Suite',
@@ -27,7 +29,7 @@ export default function RootLayout({
 }) {
   return (
     // suppressHydrationWarning: the script above changes <html class> before React hydrates.
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${manrope.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
