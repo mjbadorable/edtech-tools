@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { ArrowRight, Check, ClipboardCheck, FileSpreadsheet } from 'lucide-react';
 import { BTN_PRIMARY_LG, BTN_SECONDARY, PILL_ACTIVE } from '@/components/buttonStyles';
+import { HeroKnot } from '@/components/hero/HeroKnot';
 
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
@@ -31,17 +32,21 @@ export default function HomePage() {
   return (
     <div className="space-y-16 py-4 sm:space-y-20">
       {/* Hero */}
-      <section aria-labelledby="hero-title" className="mx-auto max-w-3xl space-y-6 text-center">
+      <section
+        aria-labelledby="hero-title"
+        className="mx-auto grid max-w-3xl items-center gap-10 lg:max-w-none lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:gap-6"
+      >
+        <div className="space-y-6 text-center lg:text-left">
         <h1
           id="hero-title"
           className="text-balance text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-qa-ink sm:text-5xl lg:text-[3.25rem]"
         >
           Academic reporting tools that never leave your browser.
         </h1>
-        <p className="mx-auto max-w-2xl text-base leading-relaxed text-qa-ink3 sm:text-lg">
+        <p className="mx-auto max-w-2xl text-base leading-relaxed text-qa-ink3 sm:text-lg lg:mx-0 lg:max-w-xl">
           Turn MasterSoft exports into VPAA-ready reports. Files are read in your browser and never uploaded.
         </p>
-        <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+        <div className="flex flex-col items-center justify-center gap-3 sm:flex-row lg:justify-start">
           <Link href="/grade-report" className={`${BTN_PRIMARY_LG} w-full sm:w-auto`}>
             Open Grade report
             <ArrowRight className="h-4 w-4" aria-hidden />
@@ -50,7 +55,7 @@ export default function HomePage() {
             How it stays private
           </a>
         </div>
-        <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-sm text-qa-ink3">
+        <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-sm text-qa-ink3 lg:justify-start">
           {['No uploads', 'No accounts', 'Zero telemetry'].map((item) => (
             <li key={item} className="inline-flex items-center gap-1.5">
               <Check className="h-4 w-4 text-[#10b981]" aria-hidden />
@@ -58,6 +63,8 @@ export default function HomePage() {
             </li>
           ))}
         </ul>
+        </div>
+        <HeroKnot />
       </section>
 
       {/* Tools */}

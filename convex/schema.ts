@@ -1,6 +1,15 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
+export const categoryScopeValidator = v.union(
+  v.literal('bugs'),
+  v.literal('testCases'),
+  v.literal('meetings'),
+  v.literal('milestones'),
+);
+
+const categoryIdsField = v.optional(v.array(v.id('qaCategories')));
+
 export const phaseValidator = v.union(
   v.literal('Planning'),
   v.literal('In QA'),
@@ -73,6 +82,7 @@ export default defineSchema({
     notes: v.string(),
     sortOrder: v.number(),
     updatedAt: v.number(),
+    categoryIds: categoryIdsField,
   }).index('by_system', ['systemId', 'sortOrder']),
 
   qaTestCases: defineTable({
@@ -90,6 +100,7 @@ export default defineSchema({
     status: testCaseStatusValidator,
     notes: v.string(),
     updatedAt: v.number(),
+    categoryIds: categoryIdsField,
   }).index('by_system', ['systemId']),
 
   qaBugs: defineTable({
@@ -103,6 +114,7 @@ export default defineSchema({
     expectedResult: v.string(),
     createdAt: v.number(),
     updatedAt: v.number(),
+    categoryIds: categoryIdsField,
   }).index('by_system', ['systemId']),
 
   qaMeetings: defineTable({
@@ -117,5 +129,14 @@ export default defineSchema({
     storageId: v.optional(v.id('_storage')),
     createdAt: v.number(),
     updatedAt: v.number(),
+    categoryIds: categoryIdsField,
   }).index('by_system', ['systemId']),
+  qaCategories: defineTable({
+    systemId: v.id('qaSystems'),
+    scope: categoryScopeValidator,
+    name: v.string(),
+    color: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index('by_system_scope', ['systemId', 'scope']),
 });

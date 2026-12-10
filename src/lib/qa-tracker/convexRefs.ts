@@ -2,9 +2,11 @@ import { makeFunctionReference } from 'convex/server';
 import type {
   BugSeverity,
   BugStatus,
+  CategoryScope,
   MilestoneStatus,
   QaBug,
   QaBugInput,
+  QaCategory,
   QaMeeting,
   QaMilestone,
   QaMilestoneInput,
@@ -32,6 +34,7 @@ export interface QaWorkspaceSnapshot {
   testCases: QaTestCase[];
   bugs: QaBug[];
   meetings: QaMeeting[];
+  categories: QaCategory[];
 }
 
 export const qaApi = {
@@ -197,4 +200,32 @@ export const qaApi = {
   deleteMeeting: makeFunctionReference<'mutation', { passcode: string; meetingId: string }, null>(
     'qaTracker:deleteMeeting',
   ),
+  createCategory: makeFunctionReference<
+    'mutation',
+    { passcode: string; systemId: string; scope: CategoryScope; name: string; color: string },
+    string
+  >('qaTracker:createCategory'),
+  updateCategory: makeFunctionReference<
+    'mutation',
+    { passcode: string; categoryId: string; name: string; color: string },
+    null
+  >('qaTracker:updateCategory'),
+  deleteCategory: makeFunctionReference<'mutation', { passcode: string; categoryId: string }, null>(
+    'qaTracker:deleteCategory',
+  ),
+  setItemCategories: makeFunctionReference<
+    'mutation',
+    { passcode: string; scope: CategoryScope; itemId: string; categoryIds: string[] },
+    null
+  >('qaTracker:setItemCategories'),
+  applyAutoCategories: makeFunctionReference<
+    'mutation',
+    {
+      passcode: string;
+      systemId: string;
+      scope: CategoryScope;
+      proposals: { name: string; itemIds: string[] }[];
+    },
+    { created: number; tagged: number }
+  >('qaTracker:applyAutoCategories'),
 };

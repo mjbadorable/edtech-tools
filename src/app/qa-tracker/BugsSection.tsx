@@ -3,29 +3,32 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus, Search } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
+import { QaScrollArea, QaScrollBox } from '@/components/qa/QaScrollBox';
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
+  QA_BTN_PRIMARY_SM,
   QA_BTN_SECONDARY,
-  QA_CHIP,
   QA_INPUT,
+  QA_INPUT_SM,
   QA_PANEL,
+  QA_SEGMENT,
+  QA_SEGMENT_COUNT,
+  QA_SEGMENT_WRAP,
   QA_STATUS_PILL,
   QA_TILE,
+  QA_VIEW_BTN,
+  QA_VIEW_WRAP,
 } from '@/components/qa/styles';
-import {
-  BUG_SEVERITIES,
-  BUG_STATUSES,
-  type BugSeverity,
-  type BugStatus,
-  type QaBug,
-} from '@/lib/qa-tracker/types';
-import { nextBugStatus, parseBugRemarks } from '@/lib/qa-tracker/v2Helpers';
+import { BUG_SEVERITIES, BUG_STATUSES, type BugSeverity, type BugStatus, type QaBug } from '@/lib/qa-tracker/types';
+import { filterByCategories, nextBugStatus, parseBugRemarks } from '@/lib/qa-tracker/v2Helpers';
 
 export type BugFilter = 'All' | 'Unresolved' | BugStatus;
 
 interface Props {
   bugs: QaBug[];
+  categoryApi: CategoryApi;
   filter: BugFilter;
   onFilterChange: (f: BugFilter) => void;
   externalSearch?: string;
@@ -46,6 +49,7 @@ interface Props {
 
 export function BugsSection({
   bugs,
+  categoryApi,
   filter,
   onFilterChange,
   externalSearch,
@@ -60,6 +64,8 @@ export function BugsSection({
   const [view, setView] = useState<'list' | 'board'>('list');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const cat = useCategoryFilter(categoryApi);
+  const scoped = useMemo(() => filterByCategories(bugs, cat.selected), [bugs, cat.selected]);
 
   const [bugTitle, setBugTitle] = useState('');
   const [bugSeverity, setBugSeverity] = useState<BugSeverity>('Medium');
@@ -85,19 +91,19 @@ export function BugsSection({
 
   const counts = useMemo(
     () => ({
-      All: bugs.length,
-      Unresolved: bugs.filter((b) => b.status !== 'Closed').length,
-      Open: bugs.filter((b) => b.status === 'Open').length,
-      'In Progress': bugs.filter((b) => b.status === 'In Progress').length,
-      Retest: bugs.filter((b) => b.status === 'Retest').length,
-      Closed: bugs.filter((b) => b.status === 'Closed').length,
+      All: scoped.length,
+      Unresolved: scoped.filter((b) => b.status !== 'Closed').length,
+      Open: scoped.filter((b) => b.status === 'Open').length,
+      'In Progress': scoped.filter((b) => b.status === 'In Progress').length,
+      Retest: scoped.filter((b) => b.status === 'Retest').length,
+      Closed: scoped.filter((b) => b.status === 'Closed').length,
     }),
-    [bugs],
+    [scoped],
   );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return bugs.filter((b) => {
+    return scoped.filter((b) => {
       if (filter === 'Unresolved' && b.status === 'Closed') return false;
       if (filter !== 'All' && filter !== 'Unresolved' && b.status !== filter) return false;
       if (!q) return true;
@@ -109,7 +115,7 @@ export function BugsSection({
         b.expectedResult.toLowerCase().includes(q)
       );
     });
-  }, [bugs, filter, search]);
+  }, [scoped, filter, search]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -138,65 +144,77 @@ export function BugsSection({
     { key: 'Closed', label: 'Closed' },
   ];
 
+  // Status filter: inside the list box header when the list is shown, otherwise in the toolbar.
+  const statusFilter = (
+    <div className={QA_SEGMENT_WRAP} role="group" aria-label="Filter by status">
+      {chipOrder.map(({ key, label }) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={filter === key}
+          onClick={() => onFilterChange(key)}
+          className={QA_SEGMENT(filter === key)}
+        >
+          <span>{label}</span>
+          <span className={QA_SEGMENT_COUNT(filter === key)}>{counts[key]}</span>
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="qa-stagger space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {chipOrder.map(({ key, label }) => (
-            <button key={key} type="button" onClick={() => onFilterChange(key)} className={QA_CHIP(filter === key)}>
-              <span>{label}</span>
-              <span className="opacity-70">{counts[key]}</span>
+      <QaCategoryBar
+        api={categoryApi}
+        items={bugs}
+        selected={cat.selected}
+        onSelectedChange={cat.setSelected}
+        filters={view === 'board' ? statusFilter : undefined}
+        actions={
+          <>
+            <div className="relative w-44 sm:w-52">
+              <label htmlFor="qa-bugs-search" className="sr-only">
+                Search defects
+              </label>
+              <Search
+                className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
+                aria-hidden
+              />
+              <input
+                id="qa-bugs-search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search"
+                className={`${QA_INPUT_SM} pl-10`}
+              />
+            </div>
+            <div className={QA_VIEW_WRAP} role="group" aria-label="Defect view">
+              <button
+                type="button"
+                onClick={() => setView('list')}
+                aria-pressed={view === 'list'}
+                className={QA_VIEW_BTN(view === 'list')}
+              >
+                <List className="h-4 w-4" aria-hidden />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('board')}
+                aria-pressed={view === 'board'}
+                className={QA_VIEW_BTN(view === 'board')}
+              >
+                <Columns3 className="h-4 w-4" aria-hidden />
+                Board
+              </button>
+            </div>
+            <button type="button" onClick={() => setShowAdd((v) => !v)} className={QA_BTN_PRIMARY_SM}>
+              <Plus className="h-4 w-4" aria-hidden />
+              Log defect
             </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="relative w-52 sm:w-60">
-            <label htmlFor="qa-bugs-search" className="sr-only">
-              Search defects
-            </label>
-            <Search
-              className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-qa-ink4"
-              aria-hidden
-            />
-            <input
-              id="qa-bugs-search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search defects"
-              className={`${QA_INPUT} pl-10`}
-            />
-          </div>
-          <div className="inline-flex rounded-full bg-qa-s3 p-1">
-            <button
-              type="button"
-              onClick={() => setView('list')}
-              aria-pressed={view === 'list'}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 ${
-                view === 'list' ? 'bg-qa-seg text-qa-ink' : 'text-qa-ink3 hover-fine:text-qa-ink'
-              }`}
-            >
-              <List className="h-4 w-4" aria-hidden />
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setView('board')}
-              aria-pressed={view === 'board'}
-              className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors duration-150 ${
-                view === 'board' ? 'bg-qa-seg text-qa-ink' : 'text-qa-ink3 hover-fine:text-qa-ink'
-              }`}
-            >
-              <Columns3 className="h-4 w-4" aria-hidden />
-              Board
-            </button>
-          </div>
-          <button type="button" onClick={() => setShowAdd((v) => !v)} className={QA_BTN_PRIMARY}>
-            <Plus className="h-4 w-4" aria-hidden />
-            Log defect
-          </button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       {showAdd && (
         <form onSubmit={handleSubmit} className={`${QA_PANEL} space-y-3 p-6`}>
@@ -259,7 +277,7 @@ export function BugsSection({
         </form>
       )}
 
-      {filtered.length === 0 ? (
+      {view === 'board' && filtered.length === 0 ? (
         <div className={`${QA_PANEL} p-10 text-center text-sm text-qa-ink3`}>No defects match this filter.</div>
       ) : view === 'board' ? (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
@@ -270,11 +288,7 @@ export function BugsSection({
               <section key={colStatus} className="flex flex-col rounded-[20px] bg-qa-s2 p-3.5">
                 <header className="mb-3 flex items-center justify-between gap-2 px-1.5">
                   <div className="flex items-center gap-2">
-                    <span
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: colTone.dot }}
-                      aria-hidden
-                    />
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colTone.dot }} aria-hidden />
                     <h3 className="text-sm font-semibold text-qa-ink">{colStatus}</h3>
                   </div>
                   <span className="rounded-full bg-qa-s3b px-2.5 py-0.5 text-xs font-medium text-qa-ink2 tabular-nums">
@@ -287,9 +301,9 @@ export function BugsSection({
                     No defects here
                   </p>
                 ) : (
-                  <div
-                    data-qa-scroll
-                    className="qa-scroll -mr-1.5 max-h-[min(85vh,1100px)] space-y-2.5 overflow-y-auto overscroll-contain pr-1.5"
+                  <QaScrollArea
+                    label={`${colStatus} defects`}
+                    className="-mr-1.5 max-h-[min(85vh,1100px)] space-y-2.5 pr-1.5"
                   >
                     {colBugs.map((b) => {
                       const next = nextBugStatus(b.status);
@@ -318,6 +332,8 @@ export function BugsSection({
                           </div>
 
                           <h4 className="text-sm font-semibold leading-snug text-qa-ink">{b.title}</h4>
+
+                          <QaCategoryPicker api={categoryApi} itemId={b.id} itemLabel={b.title} value={b.categoryIds} />
 
                           {qaNote && <p className="line-clamp-2 text-xs leading-relaxed text-qa-ink3">{qaNote}</p>}
 
@@ -386,27 +402,17 @@ export function BugsSection({
                         </article>
                       );
                     })}
-                  </div>
+                  </QaScrollArea>
                 )}
               </section>
             );
           })}
         </div>
       ) : (
-        <div className="overflow-hidden rounded-[20px] bg-qa-s2">
-          <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-3.5 text-sm text-qa-ink3">
-            <span>
-              <span className="font-semibold text-qa-ink tabular-nums">{filtered.length}</span>{' '}
-              {filtered.length === 1 ? 'defect' : 'defects'}
-            </span>
-            {filtered.length > 4 && <span className="hidden sm:inline">Scroll inside the list to see more</span>}
-          </div>
-          <div
-            data-qa-scroll
-            tabIndex={0}
-            aria-label="Defect list"
-            className="qa-scroll max-h-[min(85vh,1100px)] space-y-3 overflow-y-auto overscroll-contain p-3 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-qa-link"
-          >
+        <QaScrollBox count={filtered.length} noun={['defect', 'defects']} label="Defect list" leading={statusFilter}>
+          {filtered.length === 0 && (
+            <p className="px-4 py-12 text-center text-sm text-qa-ink3">No defects match this filter.</p>
+          )}
           {filtered.map((b) => {
             const { qaNote, devNote } = parseBugRemarks(b.actualResult, b.expectedResult);
             const tone = QA_STATUS_PILL(b.status);
@@ -435,6 +441,7 @@ export function BugsSection({
                     <strong className="font-semibold text-qa-amber-t">{b.severity} severity</strong>
                   </div>
                   <h3 className="text-[17px] font-semibold leading-snug text-qa-ink">{b.title}</h3>
+                  <QaCategoryPicker api={categoryApi} itemId={b.id} itemLabel={b.title} value={b.categoryIds} />
 
                   {qaNote || devNote ? (
                     <div className="space-y-2 pt-1">
@@ -536,8 +543,7 @@ export function BugsSection({
               </article>
             );
           })}
-          </div>
-        </div>
+        </QaScrollBox>
       )}
     </div>
   );
