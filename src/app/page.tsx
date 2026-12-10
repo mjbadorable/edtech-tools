@@ -1,201 +1,169 @@
 import Link from 'next/link';
-import { ArrowRight, Calendar, Cpu, FileSpreadsheet, HardDrive, ShieldCheck, Users, type LucideIcon } from 'lucide-react';
-import { BTN_GHOST, BTN_PRIMARY_LG, PILL_ACTIVE, PILL_PLANNED } from '@/components/buttonStyles';
+import { ArrowRight, Check, ClipboardCheck, FileSpreadsheet } from 'lucide-react';
+import { BTN_PRIMARY_LG, BTN_SECONDARY, PILL_ACTIVE } from '@/components/buttonStyles';
 
-const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring';
+const FOCUS =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
 
-const FLAGSHIP = {
-  title: 'MasterSoft Grade Encoding Report',
-  description:
-    'Ingest raw MasterSoft gradebook Excel exports and generate executive statistical PDF reports for the VPAA.',
-  status: 'Live',
-  href: '/grade-report',
-  bullets: [
-    'Ingest raw MasterSoft gradebook Excel files directly in memory (zero data uploaded)',
-    'Real-time faculty & college progress calculation with interactive drill-down drawer',
-    'Executive VPAA PDF generation with institutional letterhead & customizable signatories',
-    'Instant in-browser PDF preview modal with zero-cloud blob lifecycle',
-  ],
-};
-
-const SPECS = ['3 Exam Periods', 'Client-Side PDF', 'Zero Cloud Storage'];
-
-const UPCOMING: { id: string; title: string; description: string; status: string; icon: LucideIcon }[] = [
-  {
-    id: 'tool-03',
-    title: 'NEO LMS Account Migration',
-    description:
-      'Prepare and validate student roster CSV migration files directly from OTR master records with strict schema conformity.',
-    status: 'Coming Next',
-    icon: Users,
-  },
-  {
-    id: 'tool-01',
-    title: 'WFDMS Project Timeline Tracker',
-    description:
-      'Interactive milestone tracker and status visualizer for the Work Flow Deliverable Management System.',
-    status: 'Coming Soon',
-    icon: Calendar,
-  },
+const GRADE_BULLETS = [
+  'Read raw MasterSoft gradebook Excel exports directly in your browser',
+  'Track faculty and college completion with an interactive drill-down drawer',
+  'Generate A4 VPAA PDFs with institutional letterhead and custom signatories',
+  'Preview the PDF before you download it',
 ];
 
-const GUARANTEES: { title: string; body: string; icon: LucideIcon }[] = [
+const GUARANTEES = [
   {
     title: 'Parsed in your browser',
     body: 'Excel and CSV files are read in memory by your browser. No student records, grades or faculty identifiers are sent to a server.',
-    icon: Cpu,
   },
   {
     title: 'Stored on this device only',
     body: "Your letterhead is saved in this browser's IndexedDB, and signatories and theme in localStorage. Clearing site data removes them.",
-    icon: HardDrive,
   },
   {
     title: 'No telemetry',
     body: 'No analytics, no tracking and no accounts. Reports are built into PDFs right here in the browser.',
-    icon: ShieldCheck,
   },
 ];
 
-function IconBadge({ icon: Icon, tone = 'default' }: { icon: LucideIcon; tone?: 'default' | 'brand' }) {
-  return (
-    <span
-      className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border ${
-        tone === 'brand' ? 'border-accent-line bg-accent-soft text-brand' : 'border-hair bg-panel text-ink-2'
-      }`}
-    >
-      <Icon className="h-5 w-5" aria-hidden />
-    </span>
-  );
-}
-
 export default function HomePage() {
   return (
-    <div className="space-y-16 sm:space-y-20">
-      {/* Centered hero */}
-      <section aria-labelledby="hero-title" className="relative px-2 pt-6 text-center sm:pt-12">
-        <div aria-hidden className="hero-glow pointer-events-none absolute inset-x-0 -top-24 -z-10 h-96" />
-        <span className="inline-flex items-center gap-2 rounded-full border border-hair bg-surface px-3 py-1 font-mono text-[11px] uppercase tracking-wider text-ink-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />
-          Local-first<span className="hidden sm:inline"> · University academic operations</span>
-        </span>
+    <div className="space-y-16 py-4 sm:space-y-20">
+      {/* Hero */}
+      <section aria-labelledby="hero-title" className="mx-auto max-w-3xl space-y-6 text-center">
         <h1
           id="hero-title"
-          className="mx-auto mt-6 max-w-3xl text-balance text-4xl font-semibold leading-[1.1] tracking-tight text-ink sm:text-5xl lg:text-[3.5rem]"
+          className="text-balance text-4xl font-bold leading-[1.08] tracking-[-0.03em] text-qa-ink sm:text-5xl lg:text-[3.25rem]"
         >
-          Academic reporting tools that <span className="text-brand">never leave your browser.</span>
+          Academic reporting tools that never leave your browser.
         </h1>
-        <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-ink-2 sm:text-lg">
-          A dedicated suite of deterministic, local-first tools designed to eliminate manual spreadsheet errors,
-          automate executive academic reporting, and protect student privacy.
+        <p className="mx-auto max-w-2xl text-base leading-relaxed text-qa-ink3 sm:text-lg">
+          Turn MasterSoft exports into VPAA-ready reports. Files are read in your browser and never uploaded.
         </p>
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Link href={FLAGSHIP.href} className={BTN_PRIMARY_LG}>
-            Open Grade Encoding Report
+        <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
+          <Link href="/grade-report" className={`${BTN_PRIMARY_LG} w-full sm:w-auto`}>
+            Open Grade report
             <ArrowRight className="h-4 w-4" aria-hidden />
           </Link>
-          <a href="#architecture" className={`${BTN_GHOST} !px-5 !py-2.5 !text-sm`}>
+          <a href="#privacy" className={`${BTN_SECONDARY} min-h-[48px] w-full px-6 sm:w-auto`}>
             How it stays private
           </a>
         </div>
-        <p className="mt-6 font-mono text-[11px] uppercase tracking-wider text-ink-3">
-          No uploads · No accounts · Zero telemetry
-        </p>
+        <ul className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 pt-2 text-sm text-qa-ink3">
+          {['No uploads', 'No accounts', 'Zero telemetry'].map((item) => (
+            <li key={item} className="inline-flex items-center gap-1.5">
+              <Check className="h-4 w-4 text-[#10b981]" aria-hidden />
+              <span>{item}</span>
+            </li>
+          ))}
+        </ul>
       </section>
 
-      {/* Tools: one flagship (2 columns) beside two planned modules */}
+      {/* Tools */}
       <section aria-labelledby="tools-title" className="space-y-6">
-        <h2 id="tools-title" className="text-2xl font-semibold tracking-tight text-ink">
+        <h2 id="tools-title" className="text-2xl font-bold tracking-tight text-qa-ink">
           Tools
         </h2>
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+          {/* Live flagship: Grade Encoding Report */}
           <Link
-            href={FLAGSHIP.href}
-            className={`group flex flex-col justify-between rounded-xl border border-accent-line bg-surface p-6 transition-colors duration-150 hover:border-blue-500/50 hover:bg-surface-hover active:scale-[0.99] sm:p-8 lg:col-span-2 lg:row-span-2 ${RING}`}
+            href="/grade-report"
+            className={`group flex flex-col justify-between gap-6 rounded-[20px] bg-qa-s1 p-7 transition-[transform,background-color] duration-150 ease-[cubic-bezier(.23,1,.32,1)] hover-fine:bg-qa-rowh active:scale-[0.99] sm:p-8 lg:col-span-2 lg:row-span-2 ${FOCUS}`}
           >
             <div className="space-y-5">
               <div className="flex items-center justify-between">
-                <IconBadge icon={FileSpreadsheet} tone="brand" />
-                <span className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${PILL_ACTIVE}`}>
-                  {FLAGSHIP.status}
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-qa-blue-b text-qa-blue-t">
+                  <FileSpreadsheet className="h-5 w-5" aria-hidden />
                 </span>
+                <span className={PILL_ACTIVE}>Live</span>
               </div>
               <div className="space-y-2">
-                <h3 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">{FLAGSHIP.title}</h3>
-                <p className="max-w-xl text-sm leading-relaxed text-ink-2">{FLAGSHIP.description}</p>
+                <h3 className="text-2xl font-bold tracking-tight text-qa-ink">MasterSoft Grade Encoding Report</h3>
+                <p className="max-w-xl text-sm leading-relaxed text-qa-ink3">
+                  Upload raw MasterSoft gradebook Excel exports and generate executive A4 PDF reports for the VPAA.
+                </p>
               </div>
               <ul className="space-y-2.5">
-                {FLAGSHIP.bullets.map((b) => (
-                  <li key={b} className="flex items-start gap-2.5 text-sm text-ink-2">
-                    <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
-                    {b}
+                {GRADE_BULLETS.map((b) => (
+                  <li key={b} className="flex items-start gap-2.5 text-sm text-qa-ink2">
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#10b981]" aria-hidden />
+                    <span>{b}</span>
                   </li>
                 ))}
               </ul>
             </div>
-            <div className="mt-8 space-y-5">
-              <ul className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-hair bg-panel px-4 py-3 font-mono text-[11px] uppercase tracking-wider text-ink-2">
-                {SPECS.map((s, i) => (
-                  <li key={s} className="flex items-center gap-3">
-                    {i > 0 && <span className="h-1 w-1 rounded-full bg-ink-3" aria-hidden />}
-                    {s}
-                  </li>
-                ))}
-              </ul>
-              <div className="flex items-center justify-between border-t border-hair-soft pt-5 text-sm">
-                <span className="font-mono text-[11px] uppercase tracking-wider text-ink-3">Tool 02</span>
-                <span className="inline-flex items-center gap-1 font-medium text-brand transition-transform duration-150 group-hover:translate-x-0.5">
-                  Launch
-                  <ArrowRight className="h-4 w-4" aria-hidden />
-                </span>
-              </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 text-sm">
+              <span className="text-qa-ink3">3 exam periods · Client-side PDF · Zero cloud storage</span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-qa-link transition-transform duration-150 group-hover:translate-x-0.5">
+                Open tool
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </span>
             </div>
           </Link>
 
-          {UPCOMING.map((t) => (
-            <div
-              key={t.id}
-              aria-disabled="true"
-              className="flex flex-col justify-between rounded-xl border border-hair bg-surface p-6"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <IconBadge icon={t.icon} />
-                  <span className={`rounded-full px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-wider ${PILL_PLANNED}`}>
-                    Planned
-                  </span>
-                </div>
-                <div className="space-y-1.5">
-                  <h3 className="text-base font-semibold tracking-tight text-ink">{t.title}</h3>
-                  <p className="text-sm leading-relaxed text-ink-2">{t.description}</p>
-                </div>
+          {/* Live: QA System Tracker */}
+          <Link
+            href="/qa-tracker"
+            className={`group flex flex-col justify-between gap-5 rounded-[20px] bg-qa-s1 p-7 transition-[transform,background-color] duration-150 ease-[cubic-bezier(.23,1,.32,1)] hover-fine:bg-qa-rowh active:scale-[0.99] ${FOCUS}`}
+          >
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-qa-blue-b text-qa-blue-t">
+                  <ClipboardCheck className="h-5 w-5" aria-hidden />
+                </span>
+                <span className={PILL_ACTIVE}>Live</span>
               </div>
-              <p className="mt-6 border-t border-hair-soft pt-4 font-mono text-[11px] uppercase tracking-wider text-ink-3">
-                {t.status}
+              <div className="space-y-1.5">
+                <h3 className="text-lg font-bold tracking-tight text-qa-ink">QA System Tracker &amp; Timeline</h3>
+                <p className="text-sm leading-relaxed text-qa-ink3">
+                  Track milestones, manual QA test matrices, defects, and meeting minutes across every system you test.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-qa-link transition-transform duration-150 group-hover:translate-x-0.5">
+              Open tool
+              <ArrowRight className="h-4 w-4" aria-hidden />
+            </span>
+          </Link>
+
+          {/* Quiet planned tool: NEO LMS Account Migration */}
+          <div
+            aria-disabled="true"
+            className="flex flex-col justify-between gap-4 rounded-[20px] bg-qa-s2 p-7"
+          >
+            <div className="space-y-2">
+              <h3 className="text-lg font-semibold tracking-tight text-qa-ink2">NEO LMS Account Migration</h3>
+              <p className="text-sm leading-relaxed text-qa-ink3">
+                Prepare and validate student roster CSV migration files directly from OTR master records.
               </p>
             </div>
-          ))}
+            <p className="text-sm font-medium text-qa-ink4">Coming next</p>
+          </div>
         </div>
       </section>
 
-      {/* Architectural guarantees */}
-      <section id="architecture" aria-labelledby="arch-title" className="scroll-mt-24 space-y-6">
-        <div className="space-y-2">
-          <h2 id="arch-title" className="text-2xl font-semibold tracking-tight text-ink">
-            Built so student data stays put
-          </h2>
-          <p className="max-w-2xl text-sm leading-relaxed text-ink-2">
-            Local-first is the architecture, not a setting. These are the guarantees the tools are built around.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {GUARANTEES.map((g) => (
-            <div key={g.title} className="rounded-xl border border-hair bg-surface p-6">
-              <IconBadge icon={g.icon} />
-              <h3 className="mt-5 text-base font-semibold tracking-tight text-ink">{g.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-ink-2">{g.body}</p>
-            </div>
-          ))}
+      {/* Single privacy panel */}
+      <section id="privacy" aria-labelledby="privacy-title" className="scroll-mt-24">
+        <div className="rounded-[20px] bg-qa-s1 p-8 sm:p-10 space-y-8">
+          <div className="max-w-2xl space-y-2">
+            <h2 id="privacy-title" className="text-2xl font-bold tracking-tight text-qa-ink">
+              Built so student data stays put
+            </h2>
+            <p className="text-sm leading-relaxed text-qa-ink3">
+              Local-first is the architecture, not a setting. These are the guarantees the grade reporting tools are
+              built around.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {GUARANTEES.map((g) => (
+              <div key={g.title} className="space-y-2 rounded-[14px] bg-qa-s2 p-5">
+                <h3 className="text-base font-semibold text-qa-ink">{g.title}</h3>
+                <p className="text-sm leading-relaxed text-qa-ink3">{g.body}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
     </div>
