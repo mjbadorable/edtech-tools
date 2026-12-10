@@ -1,202 +1,192 @@
 ---
 name: EdTech Tools
-description: Local-first academic operations tools in crimson and gold.
+description: Local-first academic operations tools in a Paradev-style IDE shell (carbon monochrome, burnt-orange accent).
 colors:
-  crimson: "#a3132b"
-  crimson-deep: "#87101f"
-  crimson-dark-theme: "#b8182f"
-  crimson-dark-theme-hover: "#cc2239"
-  hero-from: "#a3172f"
-  hero-to: "#6e0c1d"
-  hero-from-dark: "#8a1428"
-  hero-to-dark: "#4e0b17"
-  gold: "#f3c14e"
-  gold-on-crimson: "#f7c64f"
-  gold-light-fill: "#e8a317"
-  gold-ink-light: "#8a5300"
-  gold-soft: "#fdf0d2"
-  cream: "#fff4e6"
-  paper: "#faf6f1"
-  paper-raised: "#ffffff"
-  paper-s2: "#f6efe7"
-  paper-s3: "#eee5da"
-  paper-track: "#e6dacd"
-  ink: "#1d1113"
-  ink-2: "#47383a"
-  ink-3: "#5b4a4c"
-  ink-4: "#73605f"
-  maroon-black: "#0f0a0b"
-  maroon-s1: "#1a1213"
-  maroon-s2: "#211617"
-  maroon-s3: "#291c1e"
-  maroon-track: "#352527"
-  ink-dark: "#f7f1ee"
-  ink-dark-2: "#ddd0cd"
-  ink-dark-3: "#b5a4a2"
-  ink-dark-4: "#9a8886"
-  status-live: "#10b981"
-  status-in-progress: "#3b82f6"
+  carbon-bg: "#111111"
+  carbon-s1: "#171717"
+  carbon-s2: "#1c1c1c"
+  carbon-s3: "#262626"
+  carbon-hover: "#2e2e2e"
+  carbon-ink: "#fafafa"
+  carbon-ink-2: "#d4d4d4"
+  carbon-ink-3: "#a1a1a1"
+  carbon-ink-4: "#8f8f8f"
+  carbon-primary: "#e5e5e5"
+  carbon-primary-fg: "#171717"
+  carbon-link: "#38bdf8"
+  paper-bg: "#ffffff"
+  paper-bar: "#fafafa"
+  paper-s2: "#f5f5f5"
+  paper-s3: "#efefef"
+  paper-ink: "#0a0a0a"
+  paper-ink-2: "#333333"
+  paper-ink-3: "#595959"
+  paper-ink-4: "#6a6a6a"
+  paper-primary: "#171717"
+  paper-primary-fg: "#fafafa"
+  paper-link: "#0963c4"
+  hair-light: "#e5e5e5"
+  hair-dark: "rgba(255, 255, 255, 0.1)"
+  brand-orange: "#d25611"
+  status-live: "#00bb7f"
+  status-in-progress: "#38bdf8"
+  status-warning: "#fcbb00"
+  status-error: "#ff6568"
 typography:
   display:
-    fontFamily: "Manrope, Inter, system-ui, sans-serif"
-    fontSize: "3.5rem"
-    fontWeight: 800
-    lineHeight: 1.04
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "2.15rem"
+    fontWeight: 700
+    lineHeight: 1.15
     letterSpacing: "-0.03em"
   headline:
-    fontFamily: "Manrope, Inter, system-ui, sans-serif"
-    fontSize: "1.75rem"
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "1.5rem"
     fontWeight: 700
-    lineHeight: 1.2
+    lineHeight: 1.25
     letterSpacing: "-0.02em"
   title:
-    fontFamily: "Manrope, Inter, system-ui, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 700
-    lineHeight: 1.3
-    letterSpacing: "-0.01em"
-  body:
-    fontFamily: "Inter, -apple-system, Segoe UI, sans-serif"
-    fontSize: "0.875rem"
-    fontWeight: 400
-    lineHeight: 1.65
-  label:
-    fontFamily: "Inter, -apple-system, Segoe UI, sans-serif"
-    fontSize: "0.75rem"
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "1rem"
     fontWeight: 600
     lineHeight: 1.4
+  body:
+    fontFamily: "Geist, system-ui, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.6
+  mono:
+    fontFamily: "Geist Mono, ui-monospace, monospace"
+    fontSize: "0.75rem"
+    fontWeight: 500
+    lineHeight: 1.5
 rounded:
-  hero: "28px"
-  card: "20px"
-  tile: "14px"
-  pill: "9999px"
+  sm: "4px"
+  md: "6px"
+  lg: "8px"
+  xl: "12px"
 spacing:
   xs: "8px"
   sm: "12px"
-  md: "20px"
-  lg: "28px"
-  section: "64px"
+  md: "16px"
+  lg: "24px"
+  xl: "32px"
 components:
   button-primary:
-    backgroundColor: "{colors.crimson}"
-    textColor: "{colors.paper-raised}"
-    rounded: "{rounded.pill}"
-    height: "44px"
-    padding: "0 20px"
-  button-primary-hover:
-    backgroundColor: "{colors.crimson-deep}"
-  button-hero:
-    backgroundColor: "{colors.cream}"
-    textColor: "{colors.hero-to}"
-    rounded: "{rounded.pill}"
-    height: "48px"
-    padding: "0 24px"
+    backgroundColor: "{colors.carbon-primary}"
+    textColor: "{colors.carbon-primary-fg}"
+    rounded: "{rounded.md}"
+    height: "40px"
+    padding: "0 16px"
   button-secondary:
-    backgroundColor: "{colors.paper-s3}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    height: "36px"
+    backgroundColor: "{colors.carbon-s1}"
+    textColor: "{colors.carbon-ink}"
+    rounded: "{rounded.md}"
+    height: "40px"
     padding: "0 14px"
-  card-tool:
-    backgroundColor: "{colors.paper-raised}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.card}"
-    padding: "28px"
-  badge-planned:
-    backgroundColor: "{colors.gold-soft}"
-    textColor: "{colors.gold-ink-light}"
-    rounded: "{rounded.pill}"
-    padding: "4px 12px"
+  toolbar-control:
+    backgroundColor: "{colors.carbon-bg}"
+    textColor: "{colors.carbon-ink}"
+    rounded: "{rounded.md}"
+    height: "36px"
+  panel:
+    backgroundColor: "{colors.carbon-s1}"
+    textColor: "{colors.carbon-ink}"
+    rounded: "{rounded.xl}"
+    padding: "20px"
+  ide-tab-active:
+    backgroundColor: "{colors.carbon-s1}"
+    textColor: "{colors.carbon-ink}"
+    typography: "{typography.mono}"
+    height: "40px"
 ---
 
 # Design System: EdTech Tools
 
 ## Overview
 
-**Creative North Star: "The Crimson Hall"**
+**Creative North Star: "The Operations IDE"**
 
-An institutional crimson-and-gold home for academic tools, where the privacy promise is the hero rather than decoration. The homepage leads with a single deep-crimson field holding the headline and a polished gold torus knot. Everything below it sits on calm, warm-tinted surfaces: warm paper in light mode, maroon-black in dark. The tools (Grade report, QA tracker) are Operate surfaces. They inherit the palette as precision rather than spectacle: crimson for the one primary action, gold sparingly, and status colors kept purely functional.
+The app is a calm developer-tool workspace for one person running academic operations. It has a 232px explorer sidebar, a 44px tab bar of mono file-style tabs (`overview.hub`, `grade-report`, `qa-tracker`), a canvas up to 1280px wide, and a quiet status bar. Dark carbon is the default and light "Swiss paper" is the alternative. Depth comes from tonal steps and 1px hairlines, never from decoration. One burnt-orange mark tells you where you are. Everything else is monochrome, plus functional status colors.
 
-The world rejects the generic SaaS hero: no ribbons, glows, stock device art or eyebrow badges. Claims stay truthful. There's no "upload" language for grade files and no sign-in or avatar chrome, because the product has no accounts.
+The world rejects marketing chrome: no hero art, gradients, glows, ribbons or eyebrow badges. The only background texture is `.ide-grid-bg`, a 48px hairline grid on the homepage command header. Claims stay truthful (see PRODUCT.md): no "Upload" wording for grade files, no avatars or sign-in UI, and no live-status claims the app doesn't actually check.
 
 **Key Characteristics:**
-- One committed crimson field per page at most (the homepage hero); elsewhere crimson marks only primary actions and progress.
-- Gold is the rare voice: the word "never", check marks, the knot, focus rings and links in dark mode.
-- Warm-tinted neutrals in both themes; nothing is pure gray.
-- Manrope headings over Inter body; flat surfaces separated by tone and hairlines.
+- IDE shell: explorer, mono tabs, status bar, and a Ctrl+K Quick Switch palette.
+- Carbon monochrome with a single burnt-orange position mark.
+- Geist for the UI, Geist Mono for paths, specs, counts and kbd hints.
+- 4–12px radii and 1px hairlines; no pills on controls.
 
 ## Colors
 
-A crimson-and-gold institutional palette over warm paper (light) or maroon-black (dark), with status hues kept separate from the brand.
+Carbon and paper neutrals, a near-white or near-black primary, one burnt-orange mark, and status hues kept separate from brand.
 
 ### Primary
-- **Crimson** (#a3132b light / #b8182f dark): primary buttons, active progress bars, completed phase steps, tool icon discs, and links in light mode. White text on it is 7.8:1 (light) and 6.5:1 (dark).
-- **Crimson Deep** (#87101f light / #cc2239 dark): hover state of primary actions.
-- **Hero Field** (radial #a3172f → #6e0c1d light; #8a1428 → #4e0b17 dark): the homepage hero background only.
+- **Carbon Primary** (#e5e5e5 dark / #171717 light, `--qa-accent`): the primary button and selected states, with `--qa-primary-fg` text on it (#171717 / #fafafa, 14–17:1). Never hard-code `text-white` on `bg-qa-accent`.
 
 ### Secondary
-- **Gold** (#f3c14e; #f7c64f on crimson): emphasis word, trust checks, the 3D knot, focus rings, links and gold-ink text in dark mode (11:1 on maroon surfaces). Use gold as *text* only on dark or crimson grounds.
-- **Gold Ink** (#8a5300 on light): gold-colored text on light surfaces (5.9:1). **Gold Soft** (#fdf0d2 light / #3a2a0c dark) is its badge and highlight fill.
-- **Cream** (#fff4e6): the hero's primary button fill, with crimson text (8.5:1).
+- **Burnt Orange** (#d25611, `--qa-brand`): **marks only**. It's used for the active tab's top edge, the active explorer item's left rule, and small dots. Never use it as text: it's 4.1:1 on white and 4.3:1 on dark panels.
+- **Link** (#38bdf8 dark / #0963c4 light, `--qa-link`): links, focus rings, and "Collapse all"-style text actions.
 
 ### Neutral
-- **Warm Paper** (#faf6f1) page background, with **raised** (#ffffff), **s2** (#f6efe7), **s3** (#eee5da) and **track** (#e6dacd) surfaces.
-- **Maroon-Black** (#0f0a0b) dark background, with **s1** (#1a1213), **s2** (#211617), **s3** (#291c1e) and **track** (#352527).
-- **Ink ladder, light:** #1d1113, #47383a, #5b4a4c, #73605f (the lightest is 5.5:1 on paper). **Dark:** #f7f1ee, #ddd0cd, #b5a4a2, #9a8886 (the lightest is 5.5:1 on s1).
+- **Carbon** (dark): background #111111, s1 #171717, s2 #1c1c1c, s3 #262626, hover #2e2e2e. Ink ladder #fafafa, #d4d4d4, #a1a1a1, #8f8f8f (the lightest is at least 4.68:1 on every dark surface).
+- **Paper** (light): background #ffffff, bar #fafafa, s2 #f5f5f5, s3 #efefef. Ink ladder #0a0a0a, #333333, #595959, #6a6a6a (the lightest is at least 4.54:1 on every light surface).
+- **Hairlines:** #e5e5e5 light / `rgba(255,255,255,.1)` dark.
 
 ### Named Rules
-**The Status Is Not Brand Rule.** Status colors (green "Live" and "Done", blue "In progress", rose for "Open" and errors) never take on brand crimson or gold, and brand colors never signal status.
+**The One Mark Rule.** Burnt orange marks *where you are* (active tab and nav item) and nothing else. It never fills buttons or colors text.
 
-**The Gold Scarcity Rule.** Gold appears in only a few small places per screen. It never fills large areas and is never used as text on light backgrounds (use Gold Ink).
+**The Status Is Not Brand Rule.** Green (#00bb7f) means live or done, blue means in progress, amber (#fcbb00 dark / #856400 light) means a warning or a low completion value, and rose (#ff6568) means open or an error. Brand colors never signal status.
 
 ## Typography
 
-**Display Font:** Manrope (600, 700, 800; self-hosted by next/font), falling back to Inter.
-**Body Font:** Inter, with system fallbacks.
+**UI Font:** Geist (self-hosted via `next/font`; `font-sans` and `font-display`)
+**Mono Font:** Geist Mono (`font-mono`)
 
-**Character:** Manrope's rounded geometric weight gives headings an institutional confidence; Inter carries every label, table and form.
+**Character:** a precise, technical sans with a matching mono. The mono carries the IDE flavor (tab names, specs, counts, kbd hints) without becoming a costume for body text.
 
 ### Hierarchy
-- **Display** (800, 2.5rem → 3.5rem, line-height 1.04, -0.03em): the homepage hero headline only.
-- **Headline** (700, 1.5–1.75rem, -0.02em): section headings ("Tools", page titles).
-- **Title** (700, 1.25rem): card and panel headings. All h1–h3 use Manrope globally.
-- **Body** (400, 14–16px, line-height 1.6–1.7): descriptions and guarantees, capped around 65ch.
-- **Label** (600, 12px): badges and meta lines. Never below 12px.
+- **Display** (700, about 2.15rem, -0.03em): the homepage command-center title only.
+- **Headline** (700, 1.5–2rem): page titles.
+- **Title** (600, 1rem): panel and card headings.
+- **Body** (400, 14px, line-height 1.6): descriptions and table text.
+- **Mono label** (500, 12px): tabs, specs, counts, status bar. **Nothing below 12px.**
 
 ## Layout
 
-A centered column up to 1240px with 24px gutters (16px on phones). The homepage stacks a hero, tools and "About your data" with 56–64px between sections. Tool cards sit in a 1 → 2 → 3 column grid with 20px gaps. The hero is two columns at 1024px and wider (text 1.15fr, knot 0.85fr) and a single centered column below that. The 3D knot loads only at 1024px and wider. The QA tracker uses one 36px toolbar row above each list, with the status filter inside the list box header.
+At 1024px and wider: a fixed 232px explorer, then the main column with a sticky 44px tab bar, a canvas capped at 1280px (padding 16, 24 and 32px), and a status bar at the bottom. Below 1024px the explorer becomes a slide-over drawer (a 260px modal dialog). Anything that sticks or floats over the canvas, such as the Grade report export bar, sits at `top-11` and starts at `lg:left-[232px]`. The QA tracker uses one 36px toolbar row with the status filter inside the list box header.
 
 ## Elevation & Depth
 
-Depth comes from tone, not shadow. Surfaces step up the warm neutral ladder and separate with 1px warm hairlines (`ring-inset` at `--hair`). The few shadows are functional: menus (`0 20px 48px var(--qa-shadow)`), the hero's cream button (`0 8px 24px -12px rgb(0 0 0 / .5)`), and the hero's inner bevel (`inset 0 1px 0 rgb(255 255 255 / .08)`).
+Flat by default: depth is the s1, s2 and s3 tonal ladder plus 1px hairlines. Shadows appear only on floating layers: menus (`0 20px 48px var(--qa-shadow)`), toasts, the command palette, and dialogs (`shadow-2xl`).
 
 ### Named Rules
-**The Flat Card Rule.** Cards are flat tonal panels with a hairline. No drop shadows at rest and no nested cards.
+**The Hairline Rule.** Panels are `rounded-xl border border-hair bg-qa-s1`. Separate regions with a hairline, not a shadow.
 
 ## Shapes
 
-Generous, friendly radii on a strict ladder: hero 28px, cards 20px, tiles and inner panels 14px, and pills (buttons, badges, segmented controls) fully rounded. Icon discs are circles: 48px on homepage cards, 44px for icon buttons.
+Radii stay between 4 and 12px: badges at 4px, controls and pills at 6px (`rounded-md`), tiles at 8px, panels and dialogs at 12px. `rounded-full` is reserved for real circles: status dots, progress bars and color swatches.
 
 ## Components
 
-- **Primary button:** a crimson pill, 44px tall (36px in compact toolbars), white label; hover deepens; press scales to 0.97.
-- **Hero button:** a cream pill with crimson text, 48px; the secondary hero action is a ghost pill with a white 35% inset ring.
-- **Tool card:** a flat raised panel with a crimson icon disc, a Manrope title, gold-ink check bullets, and an "Open tool" pill that fills crimson on card hover. Planned tools use the s2 surface, a muted disc and a gold-soft "Coming next" badge, with no link.
-- **Badges:** "Live" is a green dot on s2 with ink-2 text; "Coming next" is gold-soft with gold ink.
-- **QA toolbar:** segmented controls (s3 track with a raised selected segment), the Category dropdown, search, view switch, and a primary action; focus rings use `--qa-link` (crimson in light, gold in dark).
-- **Hero knot:** a polished gold metal torus knot (metalness 1, roughness 0.2, light iridescence) lit by RoomEnvironment. It floats, turns toward the pointer, and draws a still frame under reduced motion.
+- **Primary button:** a carbon-primary fill with `qa-primary-fg` text, `rounded-md`, 40px (36px in toolbars).
+- **Secondary button and toolbar control:** a hairline border on s1, 36–40px, hover steps to s3.
+- **IDE tab:** Geist Mono 12px; when active it's s1 with side hairlines and a 2px burnt-orange top edge.
+- **Explorer item:** 36px; when active it's s3 with a 2px orange left rule and a mono "Live" or "Planned" badge.
+- **Quick Switch (Ctrl+K):** a modal combobox and listbox. Arrow keys choose a result, Enter runs it, Escape or a backdrop click closes it, Tab stays inside, and the page doesn't scroll behind it. It never opens over another dialog.
+- **Status pill:** mono 12px, `rounded-md`, a tinted background with a 20% border of its own hue.
+- **Toast:** a menu-surface card with a status dot, `role="status"`, closes itself after a few seconds.
+- **Status bar:** static facts only (for example "Local-first grade engine · files never uploaded"). No deployment names or "Connected" claims.
 
 ## Do's and Don'ts
 
 **Do**
-- Use crimson for the single primary action in a region, and for progress.
-- Keep gold rare: one emphasis word, checks, focus, and the knot.
-- Check every text pair at 4.5:1 or better, in both themes.
-- Keep claims truthful: "Open Grade report", "read in your browser", and "Coming next" for unreleased tools.
+- Use `bg-qa-accent` with `text-qa-primary-fg` for primary actions.
+- Keep orange to position marks; use the link color for text actions.
+- Check new text pairs at 4.5:1 or better in both themes, and keep labels at 12px or larger.
+- Offset floating UI for the 44px tab bar and the 232px explorer.
 
 **Don't**
-- Don't add ribbons, glows, gradient text, stock device art, or eyebrow badges above headings.
-- Don't show avatars, sign-in states or "online" indicators; there are no accounts.
-- Don't use "Upload" in grade-file marketing copy, or link to destinations that don't exist (Quick Access, Contact).
-- Don't recolor status pills with brand crimson or gold.
+- Don't show internal system or deployment names (system codes, Convex deployment names) before the passcode is entered.
+- Don't add gradients, glows, hero art, pill-shaped controls or eyebrow badges.
+- Don't use "Upload" wording for grade files, avatars, or live-status claims the app doesn't check.

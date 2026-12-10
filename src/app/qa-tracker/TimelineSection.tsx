@@ -289,7 +289,7 @@ export function TimelineSection({
               <button
                 type="button"
                 onClick={toggleAllPhases}
-                className="inline-flex h-8 items-center rounded-full px-3 text-sm font-medium text-qa-link hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                className="inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-qa-link hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
               >
                 {allCollapsed ? 'Expand all' : 'Collapse all'}
               </button>
@@ -314,7 +314,7 @@ export function TimelineSection({
                   className="flex min-h-[64px] w-full flex-wrap items-center justify-between gap-4 px-6 py-4 text-left transition-colors hover-fine:bg-qa-rowh focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-qa-link"
                 >
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-qa-s2 text-qa-ink2">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-md bg-qa-s2 text-qa-ink2">
                       {collapsed ? (
                         <ChevronRight className="h-4 w-4" aria-hidden />
                       ) : (
@@ -411,7 +411,7 @@ export function TimelineSection({
               {grid.map((cell, i) => (
                 <div
                   key={cell.isoDate || `pad-${i}`}
-                  className={`min-h-[96px] rounded-[14px] p-2 ${cell.day === null ? 'bg-qa-bg/40' : 'bg-qa-s2'}`}
+                  className={`min-h-[96px] rounded-lg p-2 ${cell.day === null ? 'bg-qa-bg/40' : 'bg-qa-s2'}`}
                 >
                   {cell.day !== null && (
                     <>
@@ -424,7 +424,7 @@ export function TimelineSection({
                               key={ms.id}
                               type="button"
                               onClick={() => setSelectedMsId(ms.id)}
-                              className="flex w-full items-center gap-1.5 truncate rounded-full bg-qa-s1 px-2 py-1 text-left text-xs font-medium text-qa-ink transition-colors hover-fine:bg-qa-hov"
+                              className="flex w-full items-center gap-1.5 truncate rounded-md bg-qa-s1 px-2 py-1 text-left text-xs font-medium text-qa-ink transition-colors hover-fine:bg-qa-hov"
                               title={`${ms.title} (${ms.status})`}
                             >
                               <span
@@ -540,7 +540,7 @@ function MonthGroupRows({
     <>
       <tr>
         <td colSpan={5} className="pt-3 pb-2">
-          <div className="flex items-center justify-between rounded-[14px] bg-qa-s2 px-4 py-2.5 text-sm font-semibold text-qa-ink tabular-nums">
+          <div className="flex items-center justify-between rounded-lg bg-qa-s2 px-4 py-2.5 text-sm font-semibold text-qa-ink tabular-nums">
             <span>
               {label} ·{' '}
               <span className="font-normal text-qa-ink3">

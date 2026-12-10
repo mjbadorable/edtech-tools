@@ -58,7 +58,7 @@ export function QaScrollArea({ label, className, children }: QaScrollAreaProps) 
         title="Back to top"
         tabIndex={showJump ? 0 : -1}
         aria-hidden={!showJump}
-        className={`qa-jump absolute bottom-4 right-4 z-10 inline-flex h-10 items-center gap-1.5 rounded-full bg-qa-ink px-3.5 text-xs font-semibold text-qa-bg shadow-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+        className={`qa-jump absolute bottom-4 right-4 z-10 inline-flex h-10 items-center gap-1.5 rounded-md border border-hair-strong bg-qa-s1 px-3 text-xs font-semibold text-qa-ink shadow-lg hover-fine:bg-qa-s3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
           showJump ? 'qa-jump-on' : 'pointer-events-none'
         }`}
       >
@@ -87,7 +87,7 @@ interface QaScrollBoxProps {
 /** A long list contained in a fixed-height panel with a count header and Back to top. */
 export function QaScrollBox({ count, noun, label, actions, leading, className = 'space-y-3', children }: QaScrollBoxProps) {
   return (
-    <div className="overflow-hidden rounded-[20px] bg-qa-s2">
+    <div className="overflow-hidden rounded-xl bg-qa-s2">
       <div
         className={`flex min-h-[44px] flex-wrap items-center justify-between gap-x-3 gap-y-2 text-sm text-qa-ink3 ${
           leading ? 'px-3 pb-0 pt-3' : 'px-5 pb-1 pt-2.5'

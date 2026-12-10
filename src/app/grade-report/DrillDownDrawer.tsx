@@ -21,7 +21,7 @@ const PERIOD_LABEL: Record<PeriodState, string> = { SUBMITTED: 'Submitted', PEND
 
 function PeriodPill({ state }: { state: PeriodState }) {
   return (
-    <span className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${PERIOD_PILL[state]}`}>
+    <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${PERIOD_PILL[state]}`}>
       {PERIOD_LABEL[state]}
     </span>
   );
@@ -354,7 +354,7 @@ export default function DrillDownDrawer({
             <p className="px-5 py-12 text-center text-sm text-ink-3">No faculty match this view.</p>
           ) : (
             <table className="w-full min-w-[56rem] border-separate border-spacing-0 text-left text-xs">
-              <thead className="sticky top-0 z-10 bg-thead text-[11px] font-mono uppercase tracking-wider text-ink-3">
+              <thead className="sticky top-0 z-10 bg-thead text-xs font-mono uppercase tracking-wider text-ink-3">
                 <tr className="[&>*]:border-b [&>*]:border-hair">
                   <th scope="col" className="px-4 py-3 font-medium">Faculty Name</th>
                   <th scope="col" className="px-4 py-3 font-medium">College</th>
@@ -391,7 +391,7 @@ export default function DrillDownDrawer({
                       <td className="px-4 py-3.5 align-top">
                         {i === 0 && (
                           <span
-                            className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${STATUS_STYLE[f.status].badge}`}
+                            className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${STATUS_STYLE[f.status].badge}`}
                           >
                             {STATUS_STYLE[f.status].label}
                           </span>

@@ -172,7 +172,7 @@ export function MeetingsSection({ meetings, milestones, categoryApi, onCreate, o
             onChange={(e) => setSummary(e.target.value)}
             rows={3}
             placeholder="Key decisions, risks, and action items"
-            className="w-full rounded-[14px] bg-qa-s3 p-4 text-sm text-qa-ink placeholder:text-qa-ink4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+            className="w-full rounded-lg bg-qa-s3 p-4 text-sm text-qa-ink placeholder:text-qa-ink4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
           />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -188,7 +188,7 @@ export function MeetingsSection({ meetings, milestones, categoryApi, onCreate, o
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
               {file && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-qa-s2 px-3 py-1.5 text-xs text-qa-ink2">
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-qa-s2 px-3 py-1.5 text-xs text-qa-ink2">
                   <Paperclip className="h-3.5 w-3.5" aria-hidden />
                   {file.name} ({formatFileSize(file.size)})
                 </span>
@@ -272,12 +272,12 @@ export function MeetingsSection({ meetings, milestones, categoryApi, onCreate, o
             <article key={m.id} className={`${QA_PANEL} flex flex-wrap items-start justify-between gap-4 p-6`}>
               <div className="min-w-0 flex-1 space-y-3" style={{ flexBasis: '480px' }}>
                 <div className="flex flex-wrap items-center gap-2 text-sm text-qa-ink3 tabular-nums">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-qa-s2 px-3 py-1 font-medium text-qa-ink2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-qa-s2 px-3 py-1 font-medium text-qa-ink2">
                     <Calendar className="h-3.5 w-3.5" aria-hidden />
                     {formatDisplayDate(m.meetingDate)}
                   </span>
                   {parsed?.venue && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-qa-s2 px-3 py-1 text-qa-ink2">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-qa-s2 px-3 py-1 text-qa-ink2">
                       <MapPin className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
                       {parsed.venue}
                     </span>

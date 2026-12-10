@@ -68,38 +68,34 @@ Verified: `npm run typecheck`, `npm test` (200 passing), `npm run build`.
 - The **status filter lives in the list box header** via `QaScrollBox`'s `leading` slot, opposite list actions like Collapse all. The box always renders, with the "No … match" message inside, so the filter never disappears.
 - In Calendar (Timeline) and Board (Bug log) views there's no list box, so the filter goes into the toolbar's `filters` slot instead.
 - Status filters use the segmented-control tokens in `styles.ts`: `QA_SEGMENT_WRAP`, `QA_SEGMENT`, `QA_SEGMENT_COUNT`. Don't use the old 44px `QA_CHIP` pills, which competed with the main tabs.
-- Toolbar controls are 36px: `QA_INPUT_SM`, `QA_BTN_SECONDARY_SM`, `QA_VIEW_WRAP`/`QA_VIEW_BTN`, and `QA_BTN_PRIMARY_SM`. The primary action is the only blue control.
+- Toolbar controls are 36px: `QA_INPUT_SM`, `QA_BTN_SECONDARY_SM`, `QA_VIEW_WRAP`/`QA_VIEW_BTN`, and `QA_BTN_PRIMARY_SM`. The primary action is the only filled (`bg-qa-accent`) control.
 - List-level actions (e.g. Collapse all) go in `QaScrollBox`'s `actions` header slot, not in the toolbar.
 
-## 7. Homepage hero: Three.js iridescent knot
-- `src/app/page.tsx`: the hero is two columns at `lg` (text left-aligned, knot right). Below `lg` it stays a single centered column with no knot.
-- `src/components/hero/HeroKnot.tsx` loads the scene with a plain `import()` **only after `(min-width: 1024px)` matches**. Verified in a production build: phones download no Three.js. Don't switch it to `next/dynamic`, which preloaded the chunk.
-- `src/components/hero/HeroKnotScene.tsx`:
-  - Material: `MeshPhysicalMaterial` with iridescence, lit only by `RoomEnvironment` via `PMREMGenerator`.
-  - Motion: floats on a sine, spins slowly, and an outer group eases toward the pointer (frame-rate independent).
-  - Behavior: pauses when offscreen or the tab is hidden, and draws a single still frame under `prefers-reduced-motion`. Everything is disposed on unmount.
-- Material lesson: iridescence needs a **dark dielectric** base. On a bright metal it reads as chrome. Without a thickness map, three.js uses the **max** of `iridescenceThicknessRange` (420nm here); above ~800nm the film washes out to white.
-- Dependencies added: `three`, `@types/three`.
+## 7. Homepage hero: removed
+- The Three.js torus knot (`src/components/hero/*`) and the `three` / `@types/three` dependencies were **removed** with the IDE redesign. The homepage is now a compact command header (`.ide-grid-bg`) plus a two-pane tools and quick-jump layout. Don't reintroduce 3D or hero art (see DESIGN.md).
 
-## 8. Crimson & Gold design system (app-wide, both themes)
-- **Read first:** `PRODUCT.md` (product truth and rules) and `DESIGN.md` (tokens and visual rules). Both are binding for new UI.
-- **Palette:**
-  - Crimson (University of San Agustin colors) for the primary action and progress: `--qa-accent` #a3132b light / #b8182f dark, hover `--qa-accent-h`.
-  - Gold, kept rare: `--qa-gold` #f3c14e for the emphasis word, checks, the knot, and focus and links in dark mode. On light backgrounds, gold text uses `--qa-gold-ink` #8a5300.
-  - Tailwind names: `bg-qa-accent`, `hover-fine:bg-qa-accent-h`, `text-qa-gold-ink`, `bg-qa-gold-soft`.
-  - **Never hard-code `#2563eb` or other blue for brand UI.** Status colors stay functional: green Done/Live, blue In progress, rose Open/errors.
-- **Themes:** light is warm paper (`--qa-bg` #faf6f1, ink #1d1113); dark is maroon-black (`--qa-bg` #0f0a0b, ink #f7f1ee). Every text pair was checked at 4.5:1 or better. Keep checking new pairs.
-- **Type:** Manrope for display (`font-display`; all h1–h3 get it globally, self-hosted via `next/font`) over an Inter body. Labels never go below 12px.
-- **Homepage:**
-  - Hero: one crimson field (`--hero-from`/`--hero-to` radial), "never" in gold, a cream primary button, and a ghost secondary.
-  - Hero knot: polished **gold metal** (`metalness 1`). Crimson materials rendered flat or pink.
-  - Tools and "About your data": flat tonal cards with a hairline ring and no resting shadows.
-- **`PRODUCT.md` rules to keep:**
-  - No "Upload" wording for grade files (the Grade report now says "Choose file").
-  - No avatars, sign-in or "online" chrome (there are no accounts).
-  - No dead links (no Quick Access or Contact until real).
-  - No ribbons, glows, gradient text, stock device art or eyebrow badges.
-- **Local-only:** `.impeccable/` (audit screenshots and critique reports) is gitignored.
+## 8. Paradev IDE design system (current; replaces Crimson & Gold)
+- **Read first:** `PRODUCT.md` (product truth and rules) and `DESIGN.md` ("The Operations IDE"). Both are binding.
+- **Shell (`src/components/AppChrome.tsx`):**
+  - Explorer: a 232px sidebar on `lg`; below that, a slide-over **modal dialog** (Escape, page lock, focus returns to the menu button).
+  - Header: a 44px (`h-11`) mono tab bar.
+  - Status bar: static facts only.
+  - **Ctrl+K Quick Switch:** a combobox/listbox with arrow keys, Enter, focus trapping and a page lock. It never opens over another `aria-modal` dialog.
+- **Tokens:**
+  - Dark (default): carbon `--qa-bg` #111111 / `--qa-s1` #171717 / `--qa-s3` #262626.
+  - Light: paper #ffffff / #f5f5f5.
+  - Primary: `bg-qa-accent` + **`text-qa-primary-fg`** (never `text-white`).
+  - Burnt orange `--qa-brand` #d25611 is for **marks only** (active tab edge, active nav rule, dots), never text.
+  - Links and focus: `--qa-link`.
+- **Contrast floor:** `qa-ink4` is #8f8f8f dark / #6a6a6a light, and amber/gold-ink is #856400 light. That keeps every label at 4.5:1 or better. Keep checking new pairs.
+- **Type:** Geist (`font-sans`) + Geist Mono (`font-mono`) via `next/font`. **Nothing below 12px**: no `text-[10px]` or `text-[11px]`.
+- **Shapes:** 4–12px radii (`rounded` badges, `rounded-md` controls, `rounded-lg` tiles, `rounded-xl` panels with `border border-hair`). `rounded-full` is only for dots, progress bars and swatches.
+- **Floating UI offsets:** anything fixed or sticky over the canvas uses `top-11` and `lg:left-[232px]` (see the Grade report sticky export bar, whose `IntersectionObserver` HEADER is 44).
+- **Privacy and truth:**
+  - **No internal system codes or Convex deployment names before the passcode** (sidebar, tab labels, homepage and status bar included).
+  - No "Upload" wording for grade files, no avatars or sign-in UI, and no "Connected" claims that nothing checks.
+- **Privacy principle:** satisfied by the status bar line, the homepage tool specs and the pipeline note. The long "About your data" section was intentionally removed (PRODUCT.md).
+- **Local-only:** `.impeccable/` (audit screenshots and reports) is gitignored.
 
 ## Deploy notes
 - Convex functions don't deploy through Vercel (`build` is just `next build`). After changing anything in `convex/`, run:

@@ -13,11 +13,11 @@ export interface QaToastMessage {
 const DOT: Record<QaToastTone, string> = {
   ok: 'bg-[#10b981]', // green: done
   info: 'bg-qa-gold', // gold: neutral notice
-  error: 'bg-qa-accent', // crimson: something failed
+  error: 'bg-[#ff6568]', // rose: something failed
 };
 
 /**
- * Floating action feedback on the Crimson Hall tonal surface. The live region stays mounted so
+ * Floating action feedback on the IDE tonal surface. The live region stays mounted so
  * screen readers announce each new message; dismissal is automatic (timer lives in the caller).
  */
 export function QaToast({ toast, onDismiss }: { toast: QaToastMessage | null; onDismiss: () => void }) {

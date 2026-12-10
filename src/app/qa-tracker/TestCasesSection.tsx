@@ -215,7 +215,7 @@ export function TestCasesSection({
         aria-expanded={showGuide}
         aria-label="What do these results mean?"
         title="What do these results mean?"
-        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+        className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
       >
         <HelpCircle className="h-4 w-4" aria-hidden />
       </button>
@@ -362,7 +362,7 @@ export function TestCasesSection({
                   type="button"
                   onClick={() => setActiveModule(selected ? null : mh.module)}
                   aria-pressed={selected}
-                  className={`flex flex-col gap-2 rounded-[16px] p-4 text-left transition-all duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                  className={`flex flex-col gap-2 rounded-lg p-4 text-left transition-all duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
                     selected ? 'bg-qa-ink text-qa-bg' : 'bg-qa-s1 text-qa-ink hover-fine:bg-qa-s2'
                   }`}
                 >
@@ -370,7 +370,7 @@ export function TestCasesSection({
                     <span className="truncate text-sm font-semibold">{mh.module}</span>
                     {mh.openBugs > 0 && (
                       <span
-                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs font-semibold tabular-nums ${
                           selected ? 'bg-qa-bg/15 text-qa-bg' : 'bg-qa-red-b text-qa-red-t'
                         }`}
                       >
@@ -439,7 +439,7 @@ export function TestCasesSection({
                       <button
                         type="button"
                         onClick={() => onJumpToBug(jumpQuery)}
-                        className="inline-flex items-center gap-1 rounded-full bg-qa-red-b px-2.5 py-0.5 text-xs font-semibold text-qa-red-t transition-transform duration-150 active:scale-[0.97] hover-fine:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                        className="inline-flex items-center gap-1 rounded-md bg-qa-red-b px-2.5 py-0.5 text-xs font-semibold text-qa-red-t transition-transform duration-150 active:scale-[0.97] hover-fine:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                         title="View linked defect in Bug log"
                       >
                         <Bug className="h-3 w-3" aria-hidden />
@@ -649,7 +649,7 @@ export function TestCasesSection({
                       <button
                         type="button"
                         onClick={() => void onUpdate(tc.id, { status: 'Pass' })}
-                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-full bg-qa-green-b px-3 text-xs font-medium text-qa-green-t transition-transform duration-150 active:scale-[0.97]"
+                        className="inline-flex min-h-[40px] items-center justify-center gap-1 rounded-md bg-qa-green-b px-3 text-xs font-medium text-qa-green-t transition-transform duration-150 active:scale-[0.97]"
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden />
                         Mark passed
@@ -657,7 +657,7 @@ export function TestCasesSection({
                       <button
                         type="button"
                         onClick={() => onLogDefectFromCase(tc)}
-                        className="inline-flex min-h-[40px] items-center justify-center rounded-full bg-qa-red-b px-3 text-xs font-medium text-qa-red-t transition-transform duration-150 active:scale-[0.97]"
+                        className="inline-flex min-h-[40px] items-center justify-center rounded-md bg-qa-red-b px-3 text-xs font-medium text-qa-red-t transition-transform duration-150 active:scale-[0.97]"
                       >
                         Log defect
                       </button>

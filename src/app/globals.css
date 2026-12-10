@@ -5,154 +5,164 @@
 @tailwind utilities;
 
 /*
-  Theme tokens (see DESIGN.md / PRODUCT.md). Crimson + gold in both themes: light is warm paper,
-  `.dark` on <html> is maroon-black. Components use the semantic
-  Tailwind colours (bg-surface, text-ink, border-hair ...) so they never need per-theme classes.
-  Colour beyond these tokens is reserved for functional status badges and dots.
+  Theme tokens (Paradev IDE-style carbon monochrome + crisp 1px hairlines).
+  Dark mode (`.dark` on <html>) is the default IDE view; light mode is crisp Swiss paper.
+  All semantic Tailwind colors (bg-qa-bg, bg-qa-s1, border-hair, text-qa-ink ...) resolve here.
 */
 :root {
   color-scheme: light;
-  --canvas: #faf6f1;
+  --canvas: #ffffff;
   --surface: #ffffff;
-  --surface-hover: #fbf7f2;
-  --panel: #ffffff; /* tables, drawer */
-  --thead: #faf6f1; /* kept at #fafafa so 11px labels stay >= 4.5:1 */
-  --rowhover: rgb(238 229 218 / 0.6); /* zinc-100/70 */
-  --hair: rgba(60, 20, 24, 0.09);
-  --hair-soft: rgba(60, 20, 24, 0.05);
-  --hair-strong: rgba(60, 20, 24, 0.2);
-  --edge-focus: rgba(0, 0, 0, 0.4);
-  --focusring: rgba(163, 19, 43, 0.7);
-  --accent: #a3132b; /* crimson: primary actions, active pills, progress */
-  --accent-soft: rgba(163, 19, 43, 0.08);
-  --accent-line: rgba(163, 19, 43, 0.2);
-  --brand: #a3132b; /* brand blue for text, links and highlights (5.17:1 on white) */
-  --capsule: rgba(255, 255, 255, 0.9);
-  --glow: rgba(163, 19, 43, 0.08);
-  --wash: rgba(0, 0, 0, 0.04);
-  --wash-strong: rgba(0, 0, 0, 0.07);
-  --scrim: rgba(9, 9, 11, 0.4);
-  --ink: #1d1113; /* primary */
-  --ink-2: #4c3d3f; /* secondary */
-  --ink-3: #6f5d5e; /* technical labels */
-  --foreground: var(--ink); /* used by typeset.css headings */
+  --surface-hover: #f5f5f5;
+  --panel: #ffffff;
+  --thead: #fafafa;
+  --rowhover: #f5f5f5;
+  --hair: #e5e5e5;
+  --hair-soft: #f0f0f0;
+  --hair-strong: #d4d4d4;
+  --edge-focus: rgba(0, 0, 0, 0.35);
+  --focusring: rgba(9, 99, 196, 0.65);
+  --accent: #171717;
+  --accent-soft: rgba(23, 23, 23, 0.06);
+  --accent-line: rgba(23, 23, 23, 0.16);
+  --brand: #d25611;
+  --capsule: rgba(255, 255, 255, 0.95);
+  --glow: rgba(0, 0, 0, 0.04);
+  --wash: rgba(0, 0, 0, 0.03);
+  --wash-strong: rgba(0, 0, 0, 0.06);
+  --scrim: rgba(10, 10, 10, 0.45);
+  --ink: #0a0a0a;
+  --ink-2: #404040;
+  --ink-3: #737373;
+  --foreground: var(--ink);
 
-  /* QA Tracker v2 tokens (light) */
-  --qa-bg: #faf6f1;
-  --qa-bar: #ffffff;
+  /* Paradev IDE tokens (light) */
+  --qa-bg: #ffffff;
+  --qa-bar: #fafafa;
   --qa-s1: #ffffff;
-  --qa-s2: #f6efe7;
-  --qa-s3: #eee5da;
-  --qa-s3b: #ebe1d5;
-  --qa-hov: #e2d5c6;
-  --qa-rowh: #fbf7f2;
-  --qa-track: #e6dacd;
+  --qa-s2: #f5f5f5;
+  --qa-s3: #efefef;
+  --qa-s3b: #ebebeb;
+  --qa-hov: #e5e5e5;
+  --qa-rowh: #f7f7f7;
+  --qa-track: #e5e5e5;
   --qa-seg: #ffffff;
   --qa-menu: #ffffff;
-  --qa-shadow: rgba(60, 20, 24, 0.14);
-  --qa-ink: #1d1113;
-  --qa-ink2: #47383a;
-  --qa-ink3: #5b4a4c;
-  --qa-ink4: #73605f;
-  --qa-link: #a3132b;
-  --qa-blue-t: #1d4ed8;
-  --qa-blue-b: #dbeafe;
+  --qa-shadow: rgba(0, 0, 0, 0.12);
+  --qa-ink: #0a0a0a;
+  --qa-ink2: #333333;
+  --qa-ink3: #595959;
+  --qa-ink4: #6a6a6a;
+  --qa-link: #0963c4;
+  --qa-blue-t: #0963c4;
+  --qa-blue-b: #e0f2fe;
   --qa-green-t: #047857;
-  --qa-green-b: #d1fae5;
+  --qa-green-b: #dcfce7;
   --qa-red-t: #be123c;
   --qa-red-b: #ffe4e6;
   --qa-violet-t: #6d28d9;
   --qa-violet-b: #ede9fe;
-  --qa-amber-t: #b45309;
+  --qa-amber-t: #856400;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 
-  /* Brand: crimson + gold (PRODUCT.md). accent = primary actions; gold = sparing emphasis. */
-  --qa-accent: #a3132b; /* white text 7.8:1 */
-  --qa-accent-h: #87101f;
-  --qa-gold: #e8a317; /* fills/dots only on light */
-  --qa-gold-ink: #8a5300; /* gold as text on light: 5.9:1 */
-  --qa-gold-soft: #fdf0d2;
-  --hero-from: #a3172f; /* crimson hero field */
-  --hero-to: #6e0c1d;
+  --qa-accent: #171717;
+  --qa-accent-h: #2c2c2c;
+  --qa-primary-fg: #fafafa;
+  --qa-brand: #d25611;
+  --qa-gold: #d97706;
+  --qa-gold-ink: #856400;
+  --qa-gold-soft: #fef3c7;
+  --hero-from: #fafafa;
+  --hero-to: #f5f5f5;
 }
 
 .dark {
   color-scheme: dark;
-  --canvas: #0f0a0b;
-  --surface: #1a1213;
-  --surface-hover: #211617;
-  --panel: #150e0f;
-  --thead: #171011;
-  --rowhover: #211617;
-  --hair: #2f2224;
-  --hair-soft: #231819;
-  --hair-strong: #45302f;
+  --canvas: #111111;
+  --surface: #171717;
+  --surface-hover: #212121;
+  --panel: #171717;
+  --thead: #171717;
+  --rowhover: #1e1e1e;
+  --hair: rgba(255, 255, 255, 0.1);
+  --hair-soft: rgba(255, 255, 255, 0.06);
+  --hair-strong: rgba(255, 255, 255, 0.16);
   --edge-focus: rgba(255, 255, 255, 0.3);
-  --focusring: rgba(243, 193, 78, 0.85);
-  --accent: #b8182f;
-  --brand: #f3c14e; /* 5.1:1 on #141414 */
-  --capsule: rgba(10, 10, 10, 0.85);
-  --glow: rgba(184, 24, 47, 0.12);
+  --focusring: rgba(56, 189, 248, 0.75);
+  --accent: #e5e5e5;
+  --brand: #d25611;
+  --capsule: rgba(17, 17, 17, 0.92);
+  --glow: rgba(255, 255, 255, 0.04);
   --wash: rgba(255, 255, 255, 0.04);
-  --wash-strong: rgba(255, 255, 255, 0.1);
-  --scrim: rgba(0, 0, 0, 0.8);
-  --ink: #f7f1ee;
-  --ink-2: #a8979a; /* 5.6:1 on cards */
-  --ink-3: #9d8c8f; /* 4.97:1 on #1a1a1a (the previous #7c818c is only 4.46:1 there) */
+  --wash-strong: rgba(255, 255, 255, 0.09);
+  --scrim: rgba(0, 0, 0, 0.75);
+  --ink: #fafafa;
+  --ink-2: #bebebe;
+  --ink-3: #9a9a9a;
 
-  /* QA Tracker v2 tokens (dark) */
-  --qa-bg: #0f0a0b;
-  --qa-bar: #140d0e;
-  --qa-s1: #1a1213;
-  --qa-s2: #211617;
-  --qa-s3: #291c1e;
-  --qa-s3b: #2e2022;
-  --qa-hov: #3b2729;
-  --qa-rowh: #1e1516;
-  --qa-track: #352527;
-  --qa-seg: #43292c;
-  --qa-menu: #251819;
-  --qa-shadow: rgba(0, 0, 0, 0.6);
-  --qa-ink: #f7f1ee;
-  --qa-ink2: #ddd0cd;
-  --qa-ink3: #b5a4a2;
-  --qa-ink4: #9a8886;
-  --qa-link: #f3c14e;
-  --qa-blue-t: #93c5fd;
-  --qa-blue-b: #0f1f3d;
-  --qa-green-t: #6ee7b7;
-  --qa-green-b: #06281d;
-  --qa-red-t: #fda4af;
-  --qa-red-b: #3a0d16;
+  /* Paradev IDE tokens (dark) */
+  --qa-bg: #111111;
+  --qa-bar: #111111;
+  --qa-s1: #171717;
+  --qa-s2: #1c1c1c;
+  --qa-s3: #262626;
+  --qa-s3b: #242424;
+  --qa-hov: #2e2e2e;
+  --qa-rowh: #1e1e1e;
+  --qa-track: #2a2a2a;
+  --qa-seg: #2e2e2e;
+  --qa-menu: #1c1c1c;
+  --qa-shadow: rgba(0, 0, 0, 0.65);
+  --qa-ink: #fafafa;
+  --qa-ink2: #d4d4d4;
+  --qa-ink3: #a1a1a1;
+  --qa-ink4: #8f8f8f;
+  --qa-link: #38bdf8;
+  --qa-blue-t: #7dd3fc;
+  --qa-blue-b: #0c2436;
+  --qa-green-t: #34d399;
+  --qa-green-b: #07271c;
+  --qa-red-t: #ff6568;
+  --qa-red-b: #321114;
   --qa-violet-t: #c4b5fd;
-  --qa-violet-b: #1f1638;
-  --qa-amber-t: #fcd34d;
+  --qa-violet-b: #1e1535;
+  --qa-amber-t: #fcbb00;
 
-  --qa-accent: #b8182f; /* white text 6.5:1 */
-  --qa-accent-h: #cc2239;
-  --qa-gold: #f3c14e;
-  --qa-gold-ink: #f3c14e; /* 11:1 on surfaces */
-  --qa-gold-soft: #3a2a0c;
-  --hero-from: #8a1428;
-  --hero-to: #4e0b17;
+  --qa-accent: #e5e5e5;
+  --qa-accent-h: #ffffff;
+  --qa-primary-fg: #171717;
+  --qa-brand: #d25611;
+  --qa-gold: #fcbb00;
+  --qa-gold-ink: #fcbb00;
+  --qa-gold-soft: #2e2307;
+  --hero-from: #171717;
+  --hero-to: #111111;
+}
+
+/* Subtle IDE architectural hairline grid for hero header */
+.ide-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--hair-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--hair-soft) 1px, transparent 1px);
+  background-size: 48px 48px;
 }
 
 body {
   color: var(--ink-2);
   background: var(--canvas);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
-  accent-color: var(--qa-accent); /* native checkboxes, radios, range */
-  caret-color: var(--qa-accent);
+  accent-color: var(--qa-brand);
+  caret-color: var(--qa-ink);
 }
 
 ::selection {
-  background: color-mix(in srgb, var(--qa-gold) 38%, transparent);
+  background: color-mix(in srgb, var(--qa-brand) 32%, transparent);
   color: var(--ink);
 }
 
-/* BrewedOps ambient dotted grid: a fixed, static layer that fades out toward the page edges. */
+/* Ambient dotted grid utility */
 .bg-grid-dots {
   background-image: radial-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 1px);
   background-size: 24px 24px;
@@ -163,7 +173,6 @@ body {
   background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
 }
 
-/* Static hero glow: one blue radial behind the centred hero. No animation. */
 .hero-glow {
   background: radial-gradient(ellipse 60% 70% at 50% 0%, var(--glow), transparent 70%);
 }
@@ -180,7 +189,7 @@ body {
   }
 }
 
-/* QA Tracker v2 motion primitives */
+/* QA Tracker motion primitives */
 @keyframes qaBarGrow {
   from {
     transform: scaleX(0);
@@ -228,7 +237,7 @@ body {
   }
 }
 
-/* Contained scroll boxes (Bug log list and board columns): thin scrollbar in the theme's tones. */
+/* Contained scroll boxes: thin scrollbar in the theme's tones. */
 .qa-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--qa-hov) transparent;
@@ -239,7 +248,7 @@ body {
 }
 .qa-scroll::-webkit-scrollbar-thumb {
   background: var(--qa-hov);
-  border-radius: 999px;
+  border-radius: 4px;
 }
 .qa-scroll::-webkit-scrollbar-track {
   background: transparent;
@@ -263,14 +272,13 @@ body {
   }
 }
 
-/* Headings use the display face (Manrope); body and UI stay on Inter. */
 h1,
 h2,
 h3 {
-  font-family: var(--font-display), var(--font-inter), system-ui, sans-serif;
+  font-family: var(--font-geist-sans), system-ui, sans-serif;
 }
 
-/* Grade report sticky export bar: slides down from under the header; instant for reduced motion. */
+/* Grade report sticky export bar */
 @keyframes qaStickyIn {
   from {
     opacity: 0;
@@ -286,7 +294,7 @@ h3 {
   }
 }
 
-/* QA tracker toast: rises in; instant for reduced motion. */
+/* QA tracker toast */
 @keyframes qaToastIn {
   from {
     opacity: 0;

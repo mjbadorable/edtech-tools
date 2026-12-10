@@ -283,19 +283,19 @@ export function BugsSection({
             const colTone = QA_STATUS_PILL(colStatus);
             const colBugs = filtered.filter((b) => b.status === colStatus);
             return (
-              <section key={colStatus} className="flex flex-col rounded-[20px] bg-qa-s2 p-3.5">
+              <section key={colStatus} className="flex flex-col rounded-xl bg-qa-s2 p-3.5">
                 <header className="mb-3 flex items-center justify-between gap-2 px-1.5">
                   <div className="flex items-center gap-2">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: colTone.dot }} aria-hidden />
                     <h3 className="text-sm font-semibold text-qa-ink">{colStatus}</h3>
                   </div>
-                  <span className="rounded-full bg-qa-s3b px-2.5 py-0.5 text-xs font-medium text-qa-ink2 tabular-nums">
+                  <span className="rounded-md bg-qa-s3b px-2.5 py-0.5 text-xs font-medium text-qa-ink2 tabular-nums">
                     {colBugs.length}
                   </span>
                 </header>
 
                 {colBugs.length === 0 ? (
-                  <p className="rounded-[14px] bg-qa-s1/60 px-4 py-6 text-center text-xs text-qa-ink4">
+                  <p className="rounded-lg bg-qa-s1/60 px-4 py-6 text-center text-xs text-qa-ink4">
                     No defects here
                   </p>
                 ) : (
@@ -307,14 +307,14 @@ export function BugsSection({
                       const next = nextBugStatus(b.status);
                       const { qaNote } = parseBugRemarks(b.actualResult, b.expectedResult);
                       return (
-                        <article key={b.id} className="space-y-3 rounded-[16px] bg-qa-s1 p-4">
+                        <article key={b.id} className="space-y-3 rounded-lg bg-qa-s1 p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                             {b.testCaseCode ? (
                               onJumpToTestCase ? (
                                 <button
                                   type="button"
                                   onClick={() => onJumpToTestCase(b.testCaseCode)}
-                                  className="inline-flex items-center gap-1 rounded-full bg-qa-s2 px-2.5 py-1 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                  className="inline-flex items-center gap-1 rounded-md bg-qa-s2 px-2.5 py-1 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                                   title="Open linked test case"
                                 >
                                   <span>{b.testCaseCode}</span>
@@ -340,7 +340,7 @@ export function BugsSection({
                               <button
                                 type="button"
                                 onClick={() => void onStatusChange(b.id, next)}
-                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-full bg-qa-s3 px-3 text-xs font-medium text-qa-ink transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.97] hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                className="inline-flex min-h-[36px] flex-1 items-center justify-center gap-1.5 rounded-md bg-qa-s3 px-3 text-xs font-medium text-qa-ink transition-transform duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.97] hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                               >
                                 <span>Move to {next}</span>
                                 <ArrowRight className="h-3.5 w-3.5" aria-hidden />
@@ -358,7 +358,7 @@ export function BugsSection({
                                   aria-haspopup="menu"
                                   aria-expanded={open}
                                   onClick={toggle}
-                                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-qa-s3 text-qa-ink2 transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-qa-s3 text-qa-ink2 transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                                 >
                                   <MoreHorizontal className="h-4 w-4" aria-hidden />
                                 </button>
@@ -420,7 +420,7 @@ export function BugsSection({
             return (
               <article
                 key={b.id}
-                className="flex flex-wrap items-start justify-between gap-4 rounded-[16px] bg-qa-s1 p-5 transition-colors duration-200"
+                className="flex flex-wrap items-start justify-between gap-4 rounded-lg bg-qa-s1 p-5 transition-colors duration-200"
               >
                 <div className="min-w-0 flex-1 space-y-2.5" style={{ flexBasis: '480px' }}>
                   <div className="flex flex-wrap items-center gap-2 text-sm text-qa-ink3">
@@ -429,7 +429,7 @@ export function BugsSection({
                         <button
                           type="button"
                           onClick={() => onJumpToTestCase(b.testCaseCode)}
-                          className="inline-flex items-center gap-1 rounded-full bg-qa-s2 px-2.5 py-0.5 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                          className="inline-flex items-center gap-1 rounded-md bg-qa-s2 px-2.5 py-0.5 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
                           title="Jump to linked test case"
                         >
                           <span>{b.testCaseCode}</span>

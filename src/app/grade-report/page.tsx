@@ -72,7 +72,7 @@ function StatCard({
       type="button"
       onClick={(e) => onOpen(e.currentTarget)}
       aria-label={`${label}: ${value}. View details`}
-      className={`cursor-pointer rounded-[20px] bg-qa-s1 p-6 text-left transition-[transform,background-color] duration-150 ease-[cubic-bezier(.23,1,.32,1)] hover-fine:bg-qa-rowh active:scale-[0.97] ${RING}`}
+      className={`cursor-pointer rounded-xl border border-hair bg-qa-s1 p-6 text-left transition-[transform,background-color] duration-150 ease-[cubic-bezier(.23,1,.32,1)] hover-fine:bg-qa-rowh active:scale-[0.97] ${RING}`}
     >
       <div className="flex items-center justify-between">
         <span className={LABEL}>{label}</span>
@@ -83,7 +83,7 @@ function StatCard({
           {value.toLocaleString()}
         </span>
         {badge && (
-          <span className={`tabular-nums rounded-full px-2.5 py-0.5 text-sm font-medium ${badge.cls}`}>
+          <span className={`tabular-nums rounded-md px-2.5 py-0.5 text-sm font-medium ${badge.cls}`}>
             {badge.text}
           </span>
         )}
@@ -100,7 +100,7 @@ function PeriodBars({ periods }: { periods: PeriodProgress }) {
     { key: 'FINAL', label: 'Final' },
   ] as const;
   return (
-    <div className="rounded-[20px] bg-qa-s1 p-6">
+    <div className="rounded-xl border border-hair bg-qa-s1 p-6">
       <h3 className="text-base font-semibold text-qa-ink">Exam period progress</h3>
       <p className="mt-0.5 text-sm text-qa-ink3">
         Classes with grades submitted, out of classes that have the period.
@@ -176,9 +176,9 @@ function Warnings({ warnings, parseErrors }: { warnings: Warning[]; parseErrors:
   if (warnings.length === 0 && parseErrors.length === 0) return null;
   const count = warnings.length + (parseErrors.length ? 1 : 0);
   return (
-    <details className="group min-w-0 rounded-[20px] bg-qa-s1 text-sm">
+    <details className="group min-w-0 rounded-xl border border-hair bg-qa-s1 text-sm">
       <summary
-        className={`flex min-h-[52px] cursor-pointer list-none items-center gap-2.5 rounded-[20px] px-5 py-3 font-semibold text-qa-ink ${RING}`}
+        className={`flex min-h-[52px] cursor-pointer list-none items-center gap-2.5 rounded-xl px-5 py-3 font-semibold text-qa-ink ${RING}`}
       >
         <AlertTriangle className="h-4 w-4 shrink-0 text-qa-amber-t" aria-hidden />
         <span className="min-w-0">
@@ -205,7 +205,7 @@ function Warnings({ warnings, parseErrors }: { warnings: Warning[]; parseErrors:
               role="region"
               aria-label={`${w.code === 'COLLEGE_PROGRAM_MISMATCH' ? 'College mismatch' : w.code === 'UNMAPPED_PROGRAM' ? 'Unmapped program' : 'Flagged'} rows`}
               tabIndex={0}
-              className={`qa-scroll mt-2.5 max-h-64 max-w-full overflow-auto overscroll-contain rounded-[14px] bg-qa-s2 ${RING}`}
+              className={`qa-scroll mt-2.5 max-h-64 max-w-full overflow-auto overscroll-contain rounded-lg bg-qa-s2 ${RING}`}
             >
               <table className="w-full min-w-[640px] border-separate border-spacing-0 text-left text-sm">
                 <thead className="sticky top-0 z-[1] bg-qa-s3 text-xs font-semibold text-qa-ink3">
@@ -303,7 +303,7 @@ export default function GradeReportPage() {
       setShowStickyBar(false);
       return;
     }
-    const HEADER = 60; // AppChrome header height
+    const HEADER = 44; // AppChrome IDE tab bar height (h-11)
     const io = new IntersectionObserver(
       ([entry]) => setShowStickyBar(!entry.isIntersecting && entry.boundingClientRect.top < HEADER),
       { rootMargin: `-${HEADER}px 0px 0px 0px` },
@@ -488,7 +488,7 @@ export default function GradeReportPage() {
         {/* 3-step progress row */}
         <ol className="flex flex-wrap items-center gap-2 pt-1 text-sm">
           <li
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 font-medium ${
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-md px-4 font-medium ${
               !report ? 'bg-qa-ink text-qa-bg' : 'bg-qa-green-b text-qa-green-t'
             }`}
           >
@@ -496,7 +496,7 @@ export default function GradeReportPage() {
           </li>
           <ChevronRight className="h-4 w-4 text-qa-ink4" aria-hidden />
           <li
-            className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 font-medium ${
+            className={`inline-flex min-h-[40px] items-center gap-2 rounded-md px-4 font-medium ${
               report && !preview ? 'bg-qa-ink text-qa-bg' : preview ? 'bg-qa-green-b text-qa-green-t' : 'bg-qa-s3 text-qa-ink4'
             }`}
           >
@@ -508,7 +508,7 @@ export default function GradeReportPage() {
               type="button"
               disabled={!report || exporting}
               onClick={(e) => report && void previewReport(e.currentTarget)}
-              className={`inline-flex min-h-[40px] items-center gap-2 rounded-full px-4 font-medium transition-colors ${RING} ${
+              className={`inline-flex min-h-[40px] items-center gap-2 rounded-md px-4 font-medium transition-colors ${RING} ${
                 preview
                   ? 'bg-qa-ink text-qa-bg'
                   : report
@@ -535,7 +535,7 @@ export default function GradeReportPage() {
               setDragging(false);
               handleFile(e.dataTransfer.files[0]);
             }}
-            className={`flex flex-col items-center justify-center gap-4 rounded-[20px] px-6 py-14 text-center transition-[background-color,box-shadow] duration-150 ${
+            className={`flex flex-col items-center justify-center gap-4 rounded-xl px-6 py-14 text-center transition-[background-color,box-shadow] duration-150 ${
               dragging ? 'bg-qa-gold-soft ring-2 ring-qa-link' : 'bg-qa-s1'
             }`}
           >
@@ -574,7 +574,7 @@ export default function GradeReportPage() {
           {error && (
             <p
               role="alert"
-              className="flex items-start gap-2.5 rounded-[14px] bg-qa-red-b px-4 py-3 text-sm font-medium text-qa-red-t"
+              className="flex items-start gap-2.5 rounded-lg bg-qa-red-b px-4 py-3 text-sm font-medium text-qa-red-t"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               <span>{error}</span>
@@ -582,7 +582,7 @@ export default function GradeReportPage() {
           )}
 
           {/* Report settings row before a file is chosen */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-qa-s1 px-6 py-4 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hair bg-qa-s1 px-6 py-4 text-sm">
             <p className="text-qa-ink3">
               <strong className="font-semibold text-qa-ink">Report settings:</strong> Letterhead ready (CICT default or
               custom) · Signatories: 2 set
@@ -619,7 +619,7 @@ export default function GradeReportPage() {
         <div className="space-y-6">
           <div
             ref={toolbarRef}
-            className="flex flex-wrap items-center justify-between gap-3 rounded-[20px] bg-qa-s1 p-4 text-sm text-qa-ink3"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hair bg-qa-s1 p-4 text-sm text-qa-ink3"
           >
             <span className="inline-flex items-center gap-2 min-w-0">
               <FileSpreadsheet className="h-4 w-4 shrink-0 text-qa-ink4" aria-hidden />
@@ -678,14 +678,14 @@ export default function GradeReportPage() {
           {exportError && (
             <p
               role="alert"
-              className="flex items-start gap-2.5 rounded-[14px] bg-qa-red-b px-4 py-3 text-sm font-medium text-qa-red-t"
+              className="flex items-start gap-2.5 rounded-lg bg-qa-red-b px-4 py-3 text-sm font-medium text-qa-red-t"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
               {exportError}
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[20px] bg-qa-s1 p-5 text-sm text-qa-ink3">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-hair bg-qa-s1 p-5 text-sm text-qa-ink3">
             <div className="min-w-0 max-w-xl space-y-0.5">
               <p className="font-semibold text-qa-ink">Group colleges by</p>
               <p>
@@ -694,7 +694,7 @@ export default function GradeReportPage() {
                   : 'Faculty are counted under the college that owns the sections they teach. Special Class and unmapped codes keep their MasterSoft college.'}
               </p>
             </div>
-            <div role="group" aria-label="Group colleges by" className="inline-flex rounded-full bg-qa-s3 p-1">
+            <div role="group" aria-label="Group colleges by" className="inline-flex rounded-md bg-qa-s3 p-1">
               {([
                 ['faculty', 'MasterSoft faculty college'],
                 ['section', 'Teaching section college'],
@@ -704,7 +704,7 @@ export default function GradeReportPage() {
                   type="button"
                   aria-pressed={grouping === key}
                   onClick={() => changeGrouping(key)}
-                  className={`min-h-[40px] rounded-full px-4 text-sm font-medium transition-colors duration-150 ${RING} ${
+                  className={`min-h-[40px] rounded-md px-4 text-sm font-medium transition-colors duration-150 ${RING} ${
                     grouping === key ? 'bg-qa-ink text-qa-bg' : 'text-qa-ink2 hover-fine:text-qa-ink'
                   }`}
                 >
@@ -744,7 +744,7 @@ export default function GradeReportPage() {
 
           <section
             aria-label="College breakdown"
-            className="overflow-hidden rounded-[20px] bg-qa-s1 p-2 sm:p-4"
+            className="overflow-hidden rounded-xl border border-hair bg-qa-s1 p-2 sm:p-4"
           >
             <div className="px-4 py-4">
               <h3 className="text-base font-semibold text-qa-ink">College breakdown</h3>
@@ -792,7 +792,7 @@ export default function GradeReportPage() {
                       {STATUSES.map((s) => (
                         <td key={s} className="px-4 py-3.5 text-right">
                           <span
-                            className={`inline-block min-w-10 rounded-full px-2.5 py-0.5 text-center tabular-nums font-medium ${
+                            className={`inline-block min-w-10 rounded-md px-2.5 py-0.5 text-center tabular-nums font-medium ${
                               c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-qa-ink4'
                             }`}
                           >
@@ -816,7 +816,7 @@ export default function GradeReportPage() {
         </div>
       )}
 
-      <section className="rounded-[20px] bg-qa-s1 p-7 sm:p-8 space-y-6">
+      <section className="rounded-xl border border-hair bg-qa-s1 p-7 sm:p-8 space-y-6">
         <h2 className="text-base font-semibold text-qa-ink">How classes are counted</h2>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <ul className="space-y-3 text-sm leading-relaxed text-qa-ink2">
@@ -851,7 +851,7 @@ export default function GradeReportPage() {
                 desc: 'No examination periods have been submitted for any assigned class.',
               },
             ].map((item) => (
-              <div key={item.title} className="flex items-start gap-3 rounded-[14px] bg-qa-s2 p-4 text-sm">
+              <div key={item.title} className="flex items-start gap-3 rounded-lg bg-qa-s2 p-4 text-sm">
                 <span
                   className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
                   style={{ backgroundColor: item.dot }}
@@ -867,18 +867,18 @@ export default function GradeReportPage() {
         </div>
       </section>
     </div>
-    {/* Sticky export bar: a plain surface step under the app header, no blur. */}
+    {/* Sticky export bar: sits under the 44px IDE tab bar and right of the 232px explorer (AppChrome), no blur. */}
     {report && showStickyBar && (
       <div
         role="region"
         aria-label="Report actions"
-        className="qa-sticky-bar fixed inset-x-0 top-[60px] z-30 bg-qa-bar shadow-[0_10px_24px_-18px_var(--qa-shadow)]"
+        className="qa-sticky-bar fixed inset-x-0 top-11 z-30 border-b border-hair bg-qa-bar lg:left-[232px]"
       >
-        <div className="mx-auto flex max-w-[1240px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-2 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-2.5">
             <FileSpreadsheet className="hidden h-4 w-4 shrink-0 text-qa-ink4 sm:block" aria-hidden />
             <span className="truncate text-sm font-semibold text-qa-ink">{semester || fileName}</span>
-            <span className="hidden shrink-0 rounded-full bg-qa-s3 px-2.5 py-0.5 text-xs font-semibold text-qa-ink2 md:inline-flex">
+            <span className="hidden shrink-0 rounded-md bg-qa-s3 px-2.5 py-0.5 text-xs font-semibold text-qa-ink2 md:inline-flex">
               {grouping === 'faculty' ? 'By MasterSoft faculty college' : 'By teaching section college'}
             </span>
             {exportError && (

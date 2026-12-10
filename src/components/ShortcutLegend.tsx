@@ -41,7 +41,7 @@ export default function ShortcutLegend({ onClose }: { onClose: () => void }) {
         {ITEMS.map((i) => (
           <div key={i.keys} className="flex items-start gap-3">
             <dt>
-              <kbd className="inline-block min-w-7 rounded border border-hair-strong bg-surface px-1.5 py-0.5 text-center font-mono text-[11px] text-ink">
+              <kbd className="inline-block min-w-7 rounded border border-hair-strong bg-surface px-1.5 py-0.5 text-center font-mono text-xs text-ink">
                 {i.keys}
               </kbd>
             </dt>
@@ -49,7 +49,7 @@ export default function ShortcutLegend({ onClose }: { onClose: () => void }) {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-[11px] text-ink-3">Shortcuts are off while you type in a field or a dialog is open.</p>
+      <p className="mt-3 text-xs text-ink-3">Shortcuts are off while you type in a field or a dialog is open.</p>
     </div>
   );
 }

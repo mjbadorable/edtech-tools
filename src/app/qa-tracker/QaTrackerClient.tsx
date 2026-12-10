@@ -101,7 +101,7 @@ function PasscodeGate({ onUnlock }: { onUnlock: (code: string) => void }) {
   return (
     <form onSubmit={handleSubmit} className={`${QA_PANEL} mx-auto max-w-md space-y-5 p-8`}>
       <div className="flex items-center gap-3.5">
-        <span className="inline-flex h-11 w-11 items-center justify-center rounded-full bg-qa-s2 text-qa-link">
+        <span className="inline-flex h-11 w-11 items-center justify-center rounded-md bg-qa-s2 text-qa-link">
           <Lock className="h-5 w-5" aria-hidden />
         </span>
         <div>
@@ -698,7 +698,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                   maxLength={100}
                   disabled={savingName}
                   autoFocus
-                  className="min-h-[52px] min-w-0 flex-1 basis-[420px] rounded-[14px] bg-qa-s3 px-4 font-bold text-qa-ink outline-none ring-2 ring-qa-link/60 transition-shadow focus:ring-qa-link"
+                  className="min-h-[52px] min-w-0 flex-1 basis-[420px] rounded-lg bg-qa-s3 px-4 font-bold text-qa-ink outline-none ring-2 ring-qa-link/60 transition-shadow focus:ring-qa-link"
                   style={{ fontSize: 'clamp(22px, 2.6vw, 32px)', letterSpacing: '-0.02em' }}
                 />
                 <button type="submit" disabled={savingName} className={QA_BTN_PRIMARY}>
@@ -1001,7 +1001,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                   >
                     <div className="flex min-w-0 flex-1 items-center gap-3.5">
                       <span
-                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
+                        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${
                           g.state === 'met'
                             ? 'bg-qa-green-b text-qa-green-t'
                             : g.state === 'failed'
@@ -1122,11 +1122,11 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                   syncUrl(next);
                 }
               }}
-              className="relative grid w-full max-w-[680px] grid-cols-4 rounded-full bg-qa-s1 p-1"
+              className="relative grid w-full max-w-[680px] grid-cols-4 rounded-md bg-qa-s1 p-1"
             >
               <span
                 aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/4)] rounded-full bg-qa-ink transition-transform duration-[260ms] ease-[cubic-bezier(.77,0,.175,1)]"
+                className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/4)] rounded-md bg-qa-ink transition-transform duration-[260ms] ease-[cubic-bezier(.77,0,.175,1)]"
                 style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
               />
               {(
@@ -1148,7 +1148,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                       setTab(key);
                       syncUrl(key);
                     }}
-                    className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium tabular-nums transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                    className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium tabular-nums transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
                       active ? 'text-qa-bg' : 'text-qa-ink3 hover-fine:text-qa-ink'
                     }`}
                   >

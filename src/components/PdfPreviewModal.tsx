@@ -89,14 +89,14 @@ export default function PdfPreviewModal({
       <div
         ref={panelRef}
         onClick={(e) => e.stopPropagation()}
-        className="flex w-full max-w-5xl flex-col gap-3 rounded-[20px] bg-qa-s1 p-4 shadow-2xl sm:p-5"
+        className="flex w-full max-w-5xl flex-col gap-3 rounded-xl border border-hair bg-qa-s1 p-4 shadow-2xl sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h3 id="pdf-preview-title" className="text-base font-bold tracking-tight text-qa-ink">
               {title}
             </h3>
-            <span className="mt-1 inline-block rounded-full bg-qa-s3 px-2.5 py-0.5 text-xs font-medium text-qa-ink3">
+            <span className="mt-1 inline-block rounded-md bg-qa-s3 px-2.5 py-0.5 text-xs font-medium text-qa-ink3">
               A4 portrait · built in your browser
             </span>
           </div>
@@ -110,7 +110,7 @@ export default function PdfPreviewModal({
               type="button"
               onClick={onClose}
               aria-label="Close preview (Esc)"
-              className={`inline-flex h-11 w-11 items-center justify-center rounded-full bg-qa-s3 text-qa-ink2 transition-colors duration-150 hover-fine:bg-qa-hov hover-fine:text-qa-ink active:scale-[0.97] ${RING}`}
+              className={`inline-flex h-11 w-11 items-center justify-center rounded-md bg-qa-s3 text-qa-ink2 transition-colors duration-150 hover-fine:bg-qa-hov hover-fine:text-qa-ink active:scale-[0.97] ${RING}`}
             >
               <X className="h-4 w-4" aria-hidden />
             </button>
@@ -118,7 +118,7 @@ export default function PdfPreviewModal({
         </div>
 
         {letterheadNudge && onSetLetterhead && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-qa-gold-soft px-4 py-2.5 text-sm text-qa-ink2">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-qa-gold-soft px-4 py-2.5 text-sm text-qa-ink2">
             <p className="flex min-w-0 items-start gap-2">
               <Info className="mt-0.5 h-4 w-4 shrink-0 text-qa-gold-ink" aria-hidden />
               <span>
@@ -135,7 +135,7 @@ export default function PdfPreviewModal({
         <div className="relative">
           {!loaded && (
             <div
-              className="absolute inset-0 flex items-center justify-center rounded-[14px] bg-qa-s2"
+              className="absolute inset-0 flex items-center justify-center rounded-lg bg-qa-s2"
               role="status"
             >
               <Loader2 className="h-6 w-6 animate-spin text-qa-ink3 motion-reduce:animate-none" aria-hidden />
@@ -147,7 +147,7 @@ export default function PdfPreviewModal({
               src={`${url}#toolbar=0`}
               title="VPAA report preview"
               onLoad={() => setLoaded(true)}
-              className="h-[70vh] w-full rounded-[14px] bg-white md:h-[78vh]"
+              className="h-[70vh] w-full rounded-lg bg-white md:h-[78vh]"
             />
           )}
         </div>
