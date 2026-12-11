@@ -24,6 +24,20 @@ export type FacultyStatus = (typeof FACULTY_STATUSES)[number];
 
 export type Period = "PRELIM" | "MID TERM" | "FINAL";
 
+export type ApprovalStage =
+  | "COMPLETED"
+  | "SUBMITTED_TO_DEAN"
+  | "SUBMITTED_TO_PROGRAM_HEAD"
+  | "PENDING";
+
+export interface ApprovalCounts {
+  completed: number;
+  submittedToDean: number;
+  submittedToProgramHead: number;
+  pending: number;
+  total: number;
+}
+
 export interface ClassRecord {
   key: string;
   college: string;
@@ -38,6 +52,8 @@ export interface ClassRecord {
   complete: boolean;
   /** Period -> submitted? Only periods that exist for this class. */
   periods: Partial<Record<Period, boolean>>;
+  /** Period -> approval pipeline stage (Faculty -> Program Head -> Dean). */
+  approvals: Partial<Record<Period, ApprovalStage>>;
 }
 
 export interface FlaggedRow {
@@ -67,6 +83,8 @@ export interface Summary {
   counts: StatusCounts;
   /** Classes with a submitted period vs. classes expected to have it. */
   periods: PeriodProgress;
+  /** Exam-row approval pipeline counts (Completed / To Dean / To Program Head / Pending). */
+  approvals: ApprovalCounts;
 }
 export interface CollegeSummary extends Summary {
   college: string;
@@ -93,6 +111,26 @@ const normalizePeriod = (exam: string): Period | null => {
 };
 
 const isSubmitted = (status: string) => squash(status).toUpperCase() === "SUBMITTED";
+const isApproved = (val: unknown) => typeof val === "string" && squash(val).toUpperCase() === "APPROVED";
+
+const STAGE_RANK: Record<ApprovalStage, number> = {
+  PENDING: 0,
+  SUBMITTED_TO_PROGRAM_HEAD: 1,
+  SUBMITTED_TO_DEAN: 2,
+  COMPLETED: 3,
+};
+
+/** Classify one exam row along the Faculty -> Program Head (Academic Supervisor) -> Dean pipeline. */
+export function classifyApprovalStage(
+  row: Pick<RawRow, "Status" | "Status by Program Head" | "Status by Dean">,
+): ApprovalStage {
+  if (!isSubmitted(row.Status)) return "PENDING";
+  const phApproved = isApproved(row["Status by Program Head"]);
+  const deanApproved = isApproved(row["Status by Dean"]);
+  if (phApproved && deanApproved) return "COMPLETED";
+  if (phApproved) return "SUBMITTED_TO_DEAN";
+  return "SUBMITTED_TO_PROGRAM_HEAD";
+}
 
 /**
  * Academic program from a MasterSoft section name: everything before the year/section suffix.
@@ -128,7 +166,14 @@ function canonicalPrograms(names: string[]): (name: string) => string {
 export function buildClasses(rows: RawRow[]): ClassRecord[] {
   const groups = new Map<
     string,
-    { college: string; subject: string; section: string; teacher: string; periods: Map<Period, boolean> }
+    {
+      college: string;
+      subject: string;
+      section: string;
+      teacher: string;
+      periods: Map<Period, boolean>;
+      approvals: Map<Period, ApprovalStage>;
+    }
   >();
   for (const r of rows) {
     const period = normalizePeriod(r.EXAM);
@@ -145,10 +190,16 @@ export function buildClasses(rows: RawRow[]): ClassRecord[] {
         section: squash(r["Section Name"]),
         teacher,
         periods: new Map(),
+        approvals: new Map(),
       };
       groups.set(key, g);
     }
     g.periods.set(period, (g.periods.get(period) ?? false) || isSubmitted(r.Status));
+    const nextStage = classifyApprovalStage(r);
+    const prevStage = g.approvals.get(period);
+    if (!prevStage || STAGE_RANK[nextStage] > STAGE_RANK[prevStage]) {
+      g.approvals.set(period, nextStage);
+    }
   }
   const programName = canonicalPrograms([...groups.values()].map((g) => extractProgram(g.section)));
   return [...groups].map(([key, g]) => {
@@ -168,6 +219,7 @@ export function buildClasses(rows: RawRow[]): ClassRecord[] {
       submittedCount,
       complete,
       periods: Object.fromEntries(g.periods),
+      approvals: Object.fromEntries(g.approvals),
     };
   });
 }
@@ -189,12 +241,27 @@ function summarize(classes: ClassRecord[]): Summary {
     "MID TERM": { submitted: 0, total: 0 },
     FINAL: { submitted: 0, total: 0 },
   };
-  for (const c of classes)
+  const approvals: ApprovalCounts = {
+    completed: 0,
+    submittedToDean: 0,
+    submittedToProgramHead: 0,
+    pending: 0,
+    total: 0,
+  };
+  for (const c of classes) {
     for (const [p, done] of Object.entries(c.periods) as [Period, boolean][]) {
       periods[p].total++;
       if (done) periods[p].submitted++;
     }
-  return { total: byTeacher.size, counts, periods };
+    for (const stage of Object.values(c.approvals) as ApprovalStage[]) {
+      approvals.total++;
+      if (stage === "COMPLETED") approvals.completed++;
+      else if (stage === "SUBMITTED_TO_DEAN") approvals.submittedToDean++;
+      else if (stage === "SUBMITTED_TO_PROGRAM_HEAD") approvals.submittedToProgramHead++;
+      else approvals.pending++;
+    }
+  }
+  return { total: byTeacher.size, counts, periods, approvals };
 }
 
 /** College-level (unique faculty per college) and university-level (deduplicated across colleges). */
@@ -228,6 +295,7 @@ export function computeReport(rows: RawRow[]): Report {
 }
 
 export type PeriodState = "SUBMITTED" | "PENDING" | "N/A";
+export type PeriodApprovalState = ApprovalStage | "N/A";
 
 export interface ClassDetail {
   college: string;
@@ -237,6 +305,9 @@ export interface ClassDetail {
   prelim: PeriodState;
   midTerm: PeriodState;
   final: PeriodState;
+  prelimStage: PeriodApprovalState;
+  midTermStage: PeriodApprovalState;
+  finalStage: PeriodApprovalState;
 }
 
 export interface FacultyDetail {
@@ -297,6 +368,8 @@ function scopedClasses(rows: RawRow[], college?: string, program?: string): Clas
 function toClassDetail(c: ClassRecord): ClassDetail {
   const state = (p: Period): PeriodState =>
     c.periods[p] === true ? "SUBMITTED" : p !== "FINAL" && c.finalOnly ? "N/A" : "PENDING";
+  const stage = (p: Period): PeriodApprovalState =>
+    c.approvals[p] ?? (p !== "FINAL" && c.finalOnly ? "N/A" : "PENDING");
   return {
     college: c.college,
     program: c.program,
@@ -305,7 +378,15 @@ function toClassDetail(c: ClassRecord): ClassDetail {
     prelim: state("PRELIM"),
     midTerm: state("MID TERM"),
     final: state("FINAL"),
+    prelimStage: stage("PRELIM"),
+    midTermStage: stage("MID TERM"),
+    finalStage: stage("FINAL"),
   };
+}
+
+/** Approval pipeline summary for all real-instructor classes in an optional college / program scope. */
+export function computeApprovalSummary(rows: RawRow[], college?: string, program?: string): ApprovalCounts {
+  return summarize(scopedClasses(rows, college, program)).approvals;
 }
 
 /**

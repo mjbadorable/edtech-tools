@@ -15,6 +15,7 @@ const config: Config = {
         sans: ['var(--font-geist-sans)', 'system-ui', '-apple-system', 'sans-serif'],
         display: ['var(--font-geist-sans)', 'system-ui', '-apple-system', 'sans-serif'],
         mono: ['var(--font-geist-mono)', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        pixel: ['var(--font-pixel)', 'var(--font-geist-mono)', 'monospace'],
       },
       colors: {
         canvas: 'var(--canvas)',

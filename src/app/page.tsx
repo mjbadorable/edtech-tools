@@ -10,6 +10,7 @@ import {
   Lock,
   UsersRound,
 } from 'lucide-react';
+import { PixelBannerStrip } from '@/components/PixelBannerStrip';
 
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link';
@@ -70,9 +71,6 @@ export default function HomePage() {
             >
               Academic Operations Command Center
             </h1>
-            <p className="text-sm leading-relaxed text-qa-ink3 sm:text-base">
-              Local-first MasterSoft grade reporting and Convex-backed QA tracking in one workspace.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -91,6 +89,7 @@ export default function HomePage() {
             </Link>
           </div>
         </div>
+        <PixelBannerStrip />
       </section>
 
       {/* 2-Pane IDE Split View */}

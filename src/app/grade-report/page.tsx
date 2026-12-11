@@ -22,6 +22,8 @@ import {
   computeReport,
   formatSemester,
   parseRows,
+  type ApprovalCounts,
+  type FacultyStatus,
   type ParseError,
   type PeriodProgress,
   type RawRow,
@@ -287,7 +289,11 @@ export default function GradeReportPage() {
   const previewOpenerRef = useRef<HTMLElement | null>(null);
   // Letterhead nudge: whether a custom letterhead is saved, and the preview scope to reopen after setting one.
   const [hasCustomLetterhead, setHasCustomLetterhead] = useState(true);
-  const lastPreviewScope = useRef<{ college?: string | null; program?: string | null }>({});
+  const lastPreviewScope = useRef<{
+    college?: string | null;
+    program?: string | null;
+    statusFilter?: FacultyStatus;
+  }>({});
   const reopenPreviewAfterLetterhead = useRef(false);
   const [showLegend, setShowLegend] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -314,66 +320,82 @@ export default function GradeReportPage() {
 
   // The PDF library is loaded on demand so it never weighs on the initial page load.
   // Everything is built in the browser from the rows already in memory; nothing is uploaded.
-  const buildPdfBlob = useCallback(async (college?: string | null, program?: string | null) => {
-    await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
-    const { renderVpaaPdfBlob } = await import('@/lib/vpaa-report/pdf');
-    const model = buildVpaaModel(viewRows, new Date(), college ?? undefined, program ?? undefined, grouping);
-    const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
-    const blob = renderVpaaPdfBlob(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() });
-    return {
-      blob,
-      fileName: reportFileName(model.semester, model.college, model.program, model.grouping),
-      title:
-        model.college || model.program || model.grouping === 'section'
-          ? `Report Preview — ${[
-              model.college,
-              model.program ? formatProgramLabel(model.program) : undefined,
-              model.grouping === 'section' ? 'By teaching section' : undefined,
-            ]
-              .filter(Boolean)
-              .join(' · ')}`
-          : undefined,
-    };
-  }, [viewRows, grouping]);
+  const buildPdfBlob = useCallback(
+    async (college?: string | null, program?: string | null, statusFilter?: FacultyStatus) => {
+      await new Promise((resolve) => requestAnimationFrame(resolve)); // let the button repaint first
+      const { renderVpaaPdfBlob } = await import('@/lib/vpaa-report/pdf');
+      const model = buildVpaaModel(viewRows, new Date(), college ?? undefined, program ?? undefined, grouping, statusFilter);
+      const letterhead = await getActiveLetterhead(); // saved custom one, else the bundled CICT default
+      const blob = renderVpaaPdfBlob(model, { letterhead: letterhead ?? undefined, signatories: loadSignatories() });
+      const statusLabel = statusFilter ? STATUS_STYLE[statusFilter].label : undefined;
+      return {
+        blob,
+        fileName: reportFileName(model.semester, model.college, model.program, model.grouping, model.statusFilter),
+        title:
+          model.college || model.program || model.statusFilter || model.grouping === 'section'
+            ? `Report Preview — ${[
+                model.college ?? (model.statusFilter ? 'All Colleges' : undefined),
+                model.program ? formatProgramLabel(model.program) : undefined,
+                statusLabel,
+                model.grouping === 'section' ? 'By teaching section' : undefined,
+              ]
+                .filter(Boolean)
+                .join(' · ')}`
+            : undefined,
+      };
+    },
+    [viewRows, grouping],
+  );
 
-  const previewReport = useCallback(async (opener: HTMLElement | null, college?: string | null, program?: string | null) => {
-    previewOpenerRef.current = opener;
-    lastPreviewScope.current = { college, program };
-    setExporting(true);
-    setExportError(null);
-    try {
-      const [built, stored] = await Promise.all([
-        buildPdfBlob(college, program),
-        loadStoredLetterhead().catch(() => null),
-      ]);
-      setHasCustomLetterhead(Boolean(stored));
-      setPreview(built);
-    } catch {
-      setExportError('The PDF could not be generated. Choose the file again and retry.');
-    } finally {
-      setExporting(false);
-    }
-  }, [buildPdfBlob]);
+  const previewReport = useCallback(
+    async (
+      opener: HTMLElement | null,
+      college?: string | null,
+      program?: string | null,
+      statusFilter?: FacultyStatus,
+    ) => {
+      previewOpenerRef.current = opener;
+      lastPreviewScope.current = { college, program, statusFilter };
+      setExporting(true);
+      setExportError(null);
+      try {
+        const [built, stored] = await Promise.all([
+          buildPdfBlob(college, program, statusFilter),
+          loadStoredLetterhead().catch(() => null),
+        ]);
+        setHasCustomLetterhead(Boolean(stored));
+        setPreview(built);
+      } catch {
+        setExportError('The PDF could not be generated. Choose the file again and retry.');
+      } finally {
+        setExporting(false);
+      }
+    },
+    [buildPdfBlob],
+  );
 
-  const downloadReport = useCallback(async (college?: string | null, program?: string | null) => {
-    setExporting(true);
-    setExportError(null);
-    try {
-      const { blob, fileName: outName } = await buildPdfBlob(college, program);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = outName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    } catch {
-      setExportError('The PDF could not be generated. Choose the file again and retry.');
-    } finally {
-      setExporting(false);
-    }
-  }, [buildPdfBlob]);
+  const downloadReport = useCallback(
+    async (college?: string | null, program?: string | null, statusFilter?: FacultyStatus) => {
+      setExporting(true);
+      setExportError(null);
+      try {
+        const { blob, fileName: outName } = await buildPdfBlob(college, program, statusFilter);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = outName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {
+        setExportError('The PDF could not be generated. Choose the file again and retry.');
+      } finally {
+        setExporting(false);
+      }
+    },
+    [buildPdfBlob],
+  );
 
   const openDrill = useCallback((filter: DrillFilter, opener: HTMLElement | null) => {
     openerRef.current = opener;
@@ -742,6 +764,104 @@ export default function GradeReportPage() {
 
           <PeriodBars periods={u.periods} />
 
+          {/* Submission & Approval Pipeline */}
+          {(() => {
+            const a: ApprovalCounts = u.approvals;
+            const submitted = a.completed + a.submittedToDean + a.submittedToProgramHead;
+            const pctStr = (n: number) => (a.total === 0 ? '0%' : `${((n / a.total) * 100).toFixed(1)}%`);
+            const widthPct = (n: number) => (a.total === 0 ? 0 : (n / a.total) * 100);
+            const tiles = [
+              {
+                label: 'Completed',
+                count: a.completed,
+                share: pctStr(a.completed),
+                sub: 'Approved by Dean',
+                dot: '#00bb7f',
+                tone: 'text-qa-green-t',
+              },
+              {
+                label: 'Submitted to the Dean',
+                count: a.submittedToDean,
+                share: pctStr(a.submittedToDean),
+                sub: 'Pending on Dean',
+                dot: '#38bdf8',
+                tone: 'text-qa-blue-t',
+              },
+              {
+                label: 'Submitted to the Program Head',
+                count: a.submittedToProgramHead,
+                share: pctStr(a.submittedToProgramHead),
+                sub: 'Pending on Academic Supervisor',
+                dot: '#fcbb00',
+                tone: 'text-qa-amber-t',
+              },
+            ];
+            return (
+              <section
+                aria-label="Submission and approval pipeline"
+                className="space-y-4 rounded-xl border border-hair bg-qa-s1 p-5 sm:p-6"
+              >
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <h3 className="text-base font-semibold text-qa-ink">Submission &amp; approval pipeline</h3>
+                  <p className="font-mono text-xs text-qa-ink3 tabular-nums">
+                    {submitted.toLocaleString()} submitted / {a.total.toLocaleString()} exam rows ·{' '}
+                    {a.pending.toLocaleString()} not yet submitted
+                  </p>
+                </div>
+
+                <div
+                  className="flex h-2.5 w-full overflow-hidden rounded-full bg-qa-track"
+                  role="img"
+                  aria-label={`Completed ${pctStr(a.completed)}, Submitted to Dean ${pctStr(a.submittedToDean)}, Submitted to Program Head ${pctStr(a.submittedToProgramHead)}`}
+                >
+                  {a.completed > 0 && (
+                    <div
+                      className="h-full bg-[#00bb7f]"
+                      style={{ width: `${widthPct(a.completed)}%` }}
+                    />
+                  )}
+                  {a.submittedToDean > 0 && (
+                    <div
+                      className="h-full bg-[#38bdf8]"
+                      style={{ width: `${widthPct(a.submittedToDean)}%` }}
+                    />
+                  )}
+                  {a.submittedToProgramHead > 0 && (
+                    <div
+                      className="h-full bg-[#fcbb00]"
+                      style={{ width: `${widthPct(a.submittedToProgramHead)}%` }}
+                    />
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {tiles.map((t) => (
+                    <div
+                      key={t.label}
+                      className="space-y-1.5 rounded-lg border border-hair-soft bg-qa-s2 p-4"
+                    >
+                      <p className="flex items-center gap-2 text-xs font-medium text-qa-ink2">
+                        <span
+                          className="h-2 w-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: t.dot }}
+                          aria-hidden
+                        />
+                        <span>{t.label}</span>
+                      </p>
+                      <p className="flex items-baseline gap-2 tabular-nums">
+                        <span className={`font-mono text-2xl font-bold tracking-tight ${t.tone}`}>
+                          {t.count.toLocaleString()}
+                        </span>
+                        <span className="font-mono text-xs text-qa-ink3">({t.share})</span>
+                      </p>
+                      <p className="text-xs text-qa-ink4">{t.sub}</p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })()}
+
           <section
             aria-label="College breakdown"
             className="overflow-hidden rounded-xl border border-hair bg-qa-s1 p-2 sm:p-4"
@@ -754,17 +874,20 @@ export default function GradeReportPage() {
             </div>
             {/* Bounded scroll container so the sticky header has something to stick within. */}
             <div className="max-h-[32rem] overflow-auto">
-              <table className="w-full min-w-[780px] border-separate border-spacing-0 text-left text-sm">
-                <thead className="sticky top-0 z-10 bg-qa-s2 text-sm font-medium text-qa-ink3">
+              <table className="w-full min-w-[980px] border-separate border-spacing-0 text-left text-sm">
+                <thead className="sticky top-0 z-10 bg-qa-s2 text-xs font-medium text-qa-ink3">
                   <tr>
-                    <th scope="col" className="rounded-l-xl px-4 py-3 font-medium">College name</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Unique faculty</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Fully encoded</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Partially encoded</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Not yet encoded</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Prelim %</th>
-                    <th scope="col" className="px-4 py-3 font-medium text-right">Mid Term %</th>
-                    <th scope="col" className="rounded-r-xl px-4 py-3 font-medium text-right">Final %</th>
+                    <th scope="col" className="rounded-l-lg px-4 py-3 font-medium">College name</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Faculty</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Fully</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Partial</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Not yet</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Prelim %</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Mid Term %</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Final %</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">Completed</th>
+                    <th scope="col" className="px-3 py-3 font-medium text-right">@ Dean</th>
+                    <th scope="col" className="rounded-r-lg px-3 py-3 font-medium text-right">@ Prog. Head</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -788,11 +911,11 @@ export default function GradeReportPage() {
                           {c.college}
                         </button>
                       </th>
-                      <td className="px-4 py-3.5 text-right tabular-nums font-medium text-qa-ink">{c.total}</td>
+                      <td className="px-3 py-3.5 text-right tabular-nums font-medium text-qa-ink">{c.total}</td>
                       {STATUSES.map((s) => (
-                        <td key={s} className="px-4 py-3.5 text-right">
+                        <td key={s} className="px-3 py-3.5 text-right">
                           <span
-                            className={`inline-block min-w-10 rounded-md px-2.5 py-0.5 text-center tabular-nums font-medium ${
+                            className={`inline-block min-w-9 rounded-md px-2 py-0.5 text-center tabular-nums font-medium ${
                               c.counts[s] > 0 ? STATUS_STYLE[s].cell : 'text-qa-ink4'
                             }`}
                           >
@@ -803,6 +926,23 @@ export default function GradeReportPage() {
                       <PeriodCell label={`${c.college} Prelim`} period={c.periods.PRELIM} />
                       <PeriodCell label={`${c.college} Mid Term`} period={c.periods['MID TERM']} />
                       <PeriodCell label={`${c.college} Final`} period={c.periods.FINAL} />
+                      <td className="px-3 py-3.5 text-right font-mono text-xs font-semibold tabular-nums text-qa-green-t">
+                        {c.approvals.completed.toLocaleString()}
+                      </td>
+                      <td
+                        className={`px-3 py-3.5 text-right font-mono text-xs font-semibold tabular-nums ${
+                          c.approvals.submittedToDean > 0 ? 'text-qa-blue-t' : 'text-qa-ink4'
+                        }`}
+                      >
+                        {c.approvals.submittedToDean.toLocaleString()}
+                      </td>
+                      <td
+                        className={`px-3 py-3.5 text-right font-mono text-xs font-semibold tabular-nums ${
+                          c.approvals.submittedToProgramHead > 0 ? 'text-qa-amber-t' : 'text-qa-ink4'
+                        }`}
+                      >
+                        {c.approvals.submittedToProgramHead.toLocaleString()}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -810,7 +950,10 @@ export default function GradeReportPage() {
             </div>
             <p className="px-4 py-3 text-sm text-qa-ink3">
               College rows sum to more than the university total when faculty teach in several colleges. Period figures
-              under {LOW_COMPLETION}% are marked in gold.
+              under {LOW_COMPLETION}% are marked in gold.{' '}
+              <strong className="font-medium text-qa-ink2">Completed</strong> = approved by Program Head &amp; Dean ·{' '}
+              <strong className="font-medium text-qa-ink2">@ Dean</strong> = pending Dean approval ·{' '}
+              <strong className="font-medium text-qa-ink2">@ Prog. Head</strong> = pending Program Head (Academic Supervisor) review.
             </p>
           </section>
         </div>
@@ -922,8 +1065,10 @@ export default function GradeReportPage() {
         rows={viewRows}
         initial={drill}
         onClose={closeDrill}
-        onPreviewReport={(college, program, opener) => previewReport(opener, college, program)}
-        onDownloadReport={(college, program) => downloadReport(college, program)}
+        onPreviewReport={(college, program, opener, statusFilter) =>
+          previewReport(opener, college, program, statusFilter)
+        }
+        onDownloadReport={(college, program, statusFilter) => downloadReport(college, program, statusFilter)}
         exporting={exporting}
         suspended={modalOpen || showLegend}
       />
@@ -962,8 +1107,8 @@ export default function GradeReportPage() {
           if (reopenPreviewAfterLetterhead.current) {
             // Came from the preview nudge: rebuild the same preview so the new letterhead shows right away.
             reopenPreviewAfterLetterhead.current = false;
-            const { college, program } = lastPreviewScope.current;
-            void previewReport(previewOpenerRef.current, college, program);
+            const { college, program, statusFilter } = lastPreviewScope.current;
+            void previewReport(previewOpenerRef.current, college, program, statusFilter);
             return;
           }
           requestAnimationFrame(() => letterheadOpenerRef.current?.focus());

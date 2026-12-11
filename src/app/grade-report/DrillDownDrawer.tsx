@@ -2,13 +2,20 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Check, Copy, Download, Eye, Loader2, Search, X } from 'lucide-react';
-import { listFaculty, listPrograms, type FacultyStatus, type PeriodState, type RawRow } from '@/lib/grade-engine';
+import {
+  computeApprovalSummary,
+  listFaculty,
+  listPrograms,
+  type FacultyStatus,
+  type PeriodApprovalState,
+  type RawRow,
+} from '@/lib/grade-engine';
 import { formatProgramLabel } from '@/lib/grade-engine/degree-titles';
 import { BTN_GHOST, BTN_PRIMARY, PILL_ACTIVE } from '@/components/buttonStyles';
 import { useShortcuts } from '@/components/useShortcuts';
 import { buildVpaaModel } from '@/lib/vpaa-report/model';
 import { buildCollegeSummaryText } from '@/lib/vpaa-report/summary';
-import { PERIOD_PILL, STATUS_STYLE, STATUSES } from './status-style';
+import { STATUS_STYLE, STATUSES } from './status-style';
 
 export type DrillFilter = { status: FacultyStatus | 'ALL'; college: string | null };
 
@@ -17,12 +24,19 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select, textarea, [tabindex]:not([tabindex="-1"])';
 const RING = 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-focusring';
 
-const PERIOD_LABEL: Record<PeriodState, string> = { SUBMITTED: 'Submitted', PENDING: 'Pending', 'N/A': 'N/A' };
+const STAGE_PILL: Record<PeriodApprovalState, { label: string; cls: string }> = {
+  COMPLETED: { label: 'Completed', cls: 'bg-qa-green-b text-qa-green-t' },
+  SUBMITTED_TO_DEAN: { label: '@ Dean', cls: 'bg-qa-blue-b text-qa-blue-t' },
+  SUBMITTED_TO_PROGRAM_HEAD: { label: '@ Prog. Head', cls: 'bg-qa-gold-soft text-qa-gold-ink' },
+  PENDING: { label: 'Pending', cls: 'bg-qa-red-b text-qa-red-t' },
+  'N/A': { label: 'N/A', cls: 'bg-qa-s2 text-qa-ink4' },
+};
 
-function PeriodPill({ state }: { state: PeriodState }) {
+function PeriodPill({ stage }: { stage: PeriodApprovalState }) {
+  const { label, cls } = STAGE_PILL[stage];
   return (
-    <span className={`inline-block rounded-md px-2 py-0.5 text-xs font-medium ${PERIOD_PILL[state]}`}>
-      {PERIOD_LABEL[state]}
+    <span className={`inline-block whitespace-nowrap rounded px-2 py-0.5 font-mono text-xs font-medium ${cls}`}>
+      {label}
     </span>
   );
 }
@@ -39,8 +53,13 @@ export default function DrillDownDrawer({
   rows: RawRow[];
   initial: DrillFilter;
   onClose: () => void;
-  onPreviewReport?: (college: string | null, program: string | null, opener: HTMLElement | null) => void;
-  onDownloadReport?: (college: string | null, program: string | null) => void;
+  onPreviewReport?: (
+    college: string | null,
+    program: string | null,
+    opener: HTMLElement | null,
+    statusFilter?: FacultyStatus,
+  ) => void;
+  onDownloadReport?: (college: string | null, program: string | null, statusFilter?: FacultyStatus) => void;
   exporting?: boolean;
   suspended?: boolean;
 }) {
@@ -115,6 +134,10 @@ export default function DrillDownDrawer({
 
   // Derived in memory from the already-parsed rows; the workbook is never re-read.
   const programs = useMemo(() => listPrograms(rows, college ?? undefined), [rows, college]);
+  const approvals = useMemo(
+    () => computeApprovalSummary(rows, college ?? undefined, program || undefined),
+    [rows, college, program],
+  );
   const scoped = useMemo(
     () => listFaculty(rows, college ?? undefined, program || undefined),
     [rows, college, program],
@@ -166,7 +189,14 @@ export default function DrillDownDrawer({
     e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
   };
 
-  const scopeLabel = [college ?? 'All Colleges', program].filter(Boolean).join(' · ');
+  const activeStatusFilter: FacultyStatus | undefined = status === 'ALL' ? undefined : status;
+  const scopeLabel = [
+    college ?? 'All Colleges',
+    program,
+    activeStatusFilter ? STATUS_STYLE[activeStatusFilter].label : undefined,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   // "/" jumps to search and "p" previews, both only while this drawer is the active layer.
   useShortcuts(
@@ -176,7 +206,7 @@ export default function DrillDownDrawer({
       },
       p: () => {
         if (exporting || !onPreviewReport) return false;
-        onPreviewReport(college, program || null, previewBtnRef.current);
+        onPreviewReport(college, program || null, previewBtnRef.current, activeStatusFilter);
       },
     },
     !suspended,
@@ -184,7 +214,9 @@ export default function DrillDownDrawer({
 
   // Copies a plain-text status summary; if the clipboard is blocked, shows it selected for manual copy.
   const copySummary = async () => {
-    const text = buildCollegeSummaryText(buildVpaaModel(rows, new Date(), college ?? undefined, program || undefined));
+    const text = buildCollegeSummaryText(
+      buildVpaaModel(rows, new Date(), college ?? undefined, program || undefined, 'faculty', activeStatusFilter),
+    );
     window.clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(text);
@@ -229,7 +261,7 @@ export default function DrillDownDrawer({
                   ref={previewBtnRef}
                   type="button"
                   disabled={exporting}
-                  onClick={(e) => onPreviewReport(college, program || null, e.currentTarget)}
+                  onClick={(e) => onPreviewReport(college, program || null, e.currentTarget, activeStatusFilter)}
                   aria-label={`Preview PDF report for ${scopeLabel}`}
                   className={BTN_PRIMARY}
                 >
@@ -238,14 +270,18 @@ export default function DrillDownDrawer({
                   ) : (
                     <Eye className="h-3.5 w-3.5" aria-hidden />
                   )}
-                  {exporting ? 'Generating…' : 'Preview Report'}
+                  {exporting
+                    ? 'Generating…'
+                    : activeStatusFilter === 'NOT YET ENCODED'
+                      ? 'Preview Not Yet PDF'
+                      : 'Preview Report'}
                 </button>
               )}
               {onDownloadReport && (
                 <button
                   type="button"
                   disabled={exporting}
-                  onClick={() => onDownloadReport(college, program || null)}
+                  onClick={() => onDownloadReport(college, program || null, activeStatusFilter)}
                   aria-label={`Download PDF report for ${scopeLabel}`}
                   className={BTN_GHOST}
                 >
@@ -291,6 +327,29 @@ export default function DrillDownDrawer({
               />
             </div>
           )}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-hair-soft bg-qa-s2 px-3.5 py-2.5 text-xs tabular-nums">
+            <span className="font-semibold text-qa-ink">
+              {program ? 'Program approval pipeline:' : 'Approval pipeline:'}
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-qa-ink2">
+              <span className="h-2 w-2 rounded-full bg-[#00bb7f]" aria-hidden />
+              Completed: <strong className="font-mono text-qa-green-t">{approvals.completed.toLocaleString()}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-qa-ink2">
+              <span className="h-2 w-2 rounded-full bg-[#38bdf8]" aria-hidden />
+              To Dean: <strong className="font-mono text-qa-blue-t">{approvals.submittedToDean.toLocaleString()}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-qa-ink2">
+              <span className="h-2 w-2 rounded-full bg-[#fcbb00]" aria-hidden />
+              To Prog. Head:{' '}
+              <strong className="font-mono text-qa-amber-t">{approvals.submittedToProgramHead.toLocaleString()}</strong>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-qa-ink3">
+              <span className="h-2 w-2 rounded-full bg-qa-ink4" aria-hidden />
+              Pending: <strong className="font-mono">{approvals.pending.toLocaleString()}</strong>
+            </span>
+          </div>
+
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter by status" onKeyDown={onTabKeys}>
               {tabs.map((t) => (
@@ -380,13 +439,13 @@ export default function DrillDownDrawer({
                         {c.subject} <span className="font-mono text-ink-3">· {c.section}</span>
                       </td>
                       <td className="px-4 py-3.5 align-top">
-                        <PeriodPill state={c.prelim} />
+                        <PeriodPill stage={c.prelimStage} />
                       </td>
                       <td className="px-4 py-3.5 align-top">
-                        <PeriodPill state={c.midTerm} />
+                        <PeriodPill stage={c.midTermStage} />
                       </td>
                       <td className="px-4 py-3.5 align-top">
-                        <PeriodPill state={c.final} />
+                        <PeriodPill stage={c.finalStage} />
                       </td>
                       <td className="px-4 py-3.5 align-top">
                         {i === 0 && (

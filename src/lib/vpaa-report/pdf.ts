@@ -1,6 +1,6 @@
 import { jsPDF } from 'jspdf';
 import autoTable, { type CellDef, type RowInput } from 'jspdf-autotable';
-import type { FacultyStatus, PeriodState } from '../grade-engine';
+import type { ApprovalCounts, FacultyStatus, PeriodState } from '../grade-engine';
 import { formatProgramLabel } from '../grade-engine/degree-titles';
 import type { FacultyGroup, ProgramSection, VpaaModel } from './model';
 import { DEFAULT_SIGNATORIES, normalizeSignatories, type ReportSignatories, type SignatoryInfo } from './signatories';
@@ -43,6 +43,9 @@ const DEFINITIONS: [string, string][] = [
     'Applies when at least one examination grade has been submitted, but one or more required grades are still pending.',
   ],
   ['Not Yet Encoded', 'Applies when no examination grade has been submitted for any assigned class.'],
+  ['Done (Completed)', 'Exam grades submitted and approved by both the Program Head (Academic Supervisor) and the Dean.'],
+  ['@ Dean', 'Exam grades approved by the Program Head and awaiting final approval by the Dean.'],
+  ['@ Prog.Hd', 'Exam grades submitted by faculty and awaiting review by the Program Head (Academic Supervisor).'],
 ];
 
 const INK: [number, number, number] = [17, 17, 17];
@@ -171,6 +174,18 @@ function drawTitle(ctx: Ctx, y: number): number {
     doc.text(`Reporting Period: ${m.semester}`, PAGE_W / 2, nextY, { align: 'center' });
     nextY += 5.5;
   }
+  if (m.statusFilter) {
+    const label =
+      m.statusFilter === 'NOT YET ENCODED'
+        ? 'Not Yet Encoded Faculty Only'
+        : m.statusFilter === 'PARTIALLY ENCODED'
+          ? 'Partially Encoded Faculty Only'
+          : 'Fully Encoded Faculty Only';
+    doc.setFont('helvetica', 'bold').setFontSize(8.5).setTextColor(...STATUS_COLOR[m.statusFilter]);
+    doc.text(`Filtered View: ${label}`, PAGE_W / 2, nextY, { align: 'center' });
+    doc.setTextColor(...INK);
+    nextY += 4;
+  }
   if (m.grouping === 'section') {
     doc.setFont('helvetica', 'italic').setFontSize(7.5).setTextColor(...MUTED);
     doc.text('Colleges grouped by teaching section (the college that owns each program)', PAGE_W / 2, nextY, { align: 'center' });
@@ -213,10 +228,10 @@ function drawKpis(ctx: Ctx, y: number, k: Kpi, headLabel: string, gap = 7): numb
 }
 
 /** Heading plus one horizontal bar per exam period. Shared by page 1 and every program section. */
-function drawProgress(ctx: Ctx, y: number, progress: VpaaModel['progress'], title: string, gap = 5): number {
+function drawProgress(ctx: Ctx, y: number, progress: VpaaModel['progress'], title: string, gap = 5, rowStep = 5.8): number {
   const { doc } = ctx;
   heading(doc, title, y);
-  y += 4.5;
+  y += 4.2;
   const items = [
     ['Prelim', progress.prelim],
     ['Mid Term', progress.midTerm],
@@ -230,9 +245,22 @@ function drawProgress(ctx: Ctx, y: number, progress: VpaaModel['progress'], titl
     doc.setFillColor(...BAR_TRACK).rect(barX, y, barW, 2.8, 'F');
     if (s.pct) doc.setFillColor(...progressColor(s.pct)).rect(barX, y, (barW * s.pct) / 100, 2.8, 'F');
     doc.text(`${pct(s.pct)}  (${s.submitted} of ${s.total} classes)`, barX + barW + 4, y + 2.3);
-    y += 5.8;
+    y += rowStep;
   }
   return y + gap;
+}
+
+/** Compact 1-line approval pipeline summary strip (Completed / Submitted to Dean / Submitted to Program Head / Pending). */
+function drawApprovalStrip(doc: jsPDF, y: number, a: ApprovalCounts, gap = 3): number {
+  const h = 4.4;
+  doc.setFillColor(...WASH).rect(MX, y, CONTENT_W, h, 'F');
+  doc.setDrawColor(...HAIR).setLineWidth(0.15).rect(MX, y, CONTENT_W, h, 'S');
+  doc.setFont('helvetica', 'bold').setFontSize(6.8).setTextColor(...INK);
+  doc.text('APPROVAL PIPELINE:', MX + 2.5, y + 3.1);
+  const text = `${a.completed} Completed  |  ${a.submittedToDean} Submitted to Dean  |  ${a.submittedToProgramHead} Submitted to Program Head  |  ${a.pending} Not Yet Submitted`;
+  doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...INK);
+  doc.text(text, MX + 34, y + 3.1);
+  return y + h + gap;
 }
 
 function drawColleges(ctx: Ctx, y: number): number {
@@ -248,6 +276,9 @@ function drawColleges(ctx: Ctx, y: number): number {
     pct(m.progress.prelim.pct),
     pct(m.progress.midTerm.pct),
     pct(m.progress.final.pct),
+    m.approvals.completed,
+    m.approvals.submittedToDean,
+    m.approvals.submittedToProgramHead,
   ].map((content) => ({ content, styles: { fontStyle: 'bold', fillColor: WASH } }) as CellDef);
   const rows: RowInput[] = m.colleges.map((c) => [
     c.college,
@@ -258,28 +289,36 @@ function drawColleges(ctx: Ctx, y: number): number {
     pct(c.prelimPct),
     pct(c.midTermPct),
     pct(c.finalPct),
+    c.approvals.completed,
+    c.approvals.submittedToDean,
+    c.approvals.submittedToProgramHead,
   ]);
   if (!m.college) rows.push(total);
   autoTable(doc, {
     ...tableBase(ctx),
     startY: y + 2,
-    head: [['College', 'Faculty', 'Fully', 'Partial', 'Not Yet', 'Prelim %', 'Mid Term %', 'Final %']],
+    head: [['College', 'Fac', 'Fully', 'Part', 'Not Yet', 'Pre %', 'Mid %', 'Fin %', 'Done', '@ Dean', '@ Prog.Hd']],
     body: rows,
+    // Page 1 must also hold the definitions and signatures, so its summary rows are a little tighter.
+    styles: { ...tableBase(ctx).styles, cellPadding: { top: 0.95, bottom: 0.95, left: 1.4, right: 1.4 } },
     columnStyles: {
-      0: { cellWidth: 62 },
-      1: { ...num, cellWidth: 16 },
-      2: { ...num, cellWidth: 16 },
-      3: { ...num, cellWidth: 16 },
-      4: { ...num, cellWidth: 16 },
-      5: { ...num, cellWidth: 17 },
-      6: { ...num, cellWidth: 18 },
-      7: { ...num, cellWidth: 17 },
+      0: { cellWidth: 58 },
+      1: { ...num, cellWidth: 10 },
+      2: { ...num, cellWidth: 10 },
+      3: { ...num, cellWidth: 10 },
+      4: { ...num, cellWidth: 12 },
+      5: { ...num, cellWidth: 11 },
+      6: { ...num, cellWidth: 11 },
+      7: { ...num, cellWidth: 11 },
+      8: { ...num, cellWidth: 11 },
+      9: { ...num, cellWidth: 13 },
+      10: { ...num, cellWidth: 21 },
     },
     didParseCell: (d) => {
       if (d.section === 'head' && d.column.index > 0) d.cell.styles.halign = 'right';
     },
   });
-  let end = lastY(doc) + 3;
+  let end = lastY(doc) + 2;
   if (m.excludedPlaceholderRows > 0) {
     doc.setFont('helvetica', 'italic').setFontSize(7).setTextColor(...MUTED);
     doc.text(
@@ -293,13 +332,15 @@ function drawColleges(ctx: Ctx, y: number): number {
 }
 
 const DEF_TERM_W = 30;
+const DEF_LINE_H = 3.1;
+const DEF_GAP = 1.3;
 const defLines = (doc: jsPDF, text: string) => {
   doc.setFont('helvetica', 'normal').setFontSize(7.5);
   return doc.splitTextToSize(text, CONTENT_W - 6 - DEF_TERM_W) as string[];
 };
 
 function definitionsHeight(doc: jsPDF): number {
-  return 3 + 4.5 + DEFINITIONS.reduce((h, [, text]) => h + defLines(doc, text).length * 3.2 + 1.8, 0) + 1;
+  return 3 + 4.5 + DEFINITIONS.reduce((h, [, text]) => h + defLines(doc, text).length * DEF_LINE_H + DEF_GAP, 0) + 1;
 }
 
 function drawDefinitions(doc: jsPDF, y: number): number {
@@ -315,21 +356,42 @@ function drawDefinitions(doc: jsPDF, y: number): number {
     doc.setFont('helvetica', 'normal').setTextColor(...INK);
     for (const line of defLines(doc, text)) {
       doc.text(line, MX + 3 + DEF_TERM_W, cy);
-      cy += 3.2;
+      cy += DEF_LINE_H;
     }
-    cy += 1.8;
+    cy += DEF_GAP;
   }
   return y + h;
 }
 
-const SIG_H = 30;
+const SIG_TITLE_W = { preparedBy: 80, notedBy: 84 } as const;
+
+/** Label at +0, line at +13, name at +17.5, title lines from +22 every 3.6mm: the block grows with long titles. */
+function signaturesHeight(doc: jsPDF, sig: ReportSignatories): number {
+  doc.setFont('helvetica', 'normal').setFontSize(8);
+  const lines = Math.max(
+    (doc.splitTextToSize(sig.preparedBy.title, SIG_TITLE_W.preparedBy) as string[]).length,
+    (doc.splitTextToSize(sig.notedBy.title, SIG_TITLE_W.notedBy) as string[]).length,
+    1,
+  );
+  return 22 + (lines - 1) * 3.6 + 0.6;
+}
 
 function drawSignatures(doc: jsPDF, y: number, sig: ReportSignatories) {
   const cols = [
-    { x: MX, label: 'Prepared by:', who: sig.preparedBy, w: 80 },
-    { x: 110, label: 'Noted by:', who: sig.notedBy, w: 84 },
+    { x: MX, label: 'Prepared by:', who: sig.preparedBy, w: SIG_TITLE_W.preparedBy },
+    { x: 110, label: 'Noted by:', who: sig.notedBy, w: SIG_TITLE_W.notedBy },
   ];
   for (const c of cols) {
+    // The e-signature is drawn FIRST, in a box that starts below the label (480x126 aspect, 49mm x 12.9mm,
+    // resting just over the line). The label and line are drawn after it, so even an opaque image can't hide them.
+    if (c.who.signatureDataUrl) {
+      try {
+        const format = /^data:image\/jpe?g/.test(c.who.signatureDataUrl) ? 'JPEG' : 'PNG';
+        doc.addImage(c.who.signatureDataUrl, format, c.x + 4, y + 0.8, 49, 12.9, undefined, 'FAST');
+      } catch {
+        // Ignore malformed image data so PDF generation never fails.
+      }
+    }
     doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...INK);
     doc.text(c.label, c.x, y);
     doc.setDrawColor(...INK).setLineWidth(0.2);
@@ -353,17 +415,23 @@ function drawPage1(ctx: Ctx) {
     : ctx.m.college
       ? 'College Faculty Headcount'
       : 'Institutional Faculty Headcount';
-  y = drawKpis(ctx, y, ctx.m.kpis, headLabel);
-  y = drawProgress(ctx, y, ctx.m.progress, 'Overall examination progress');
+  y = drawKpis(ctx, y, ctx.m.kpis, headLabel, 3.5);
+  y = drawProgress(ctx, y, ctx.m.progress, 'Overall examination progress', 2, 5.0);
+  y = drawApprovalStrip(doc, y, ctx.m.approvals, 3);
   y = drawColleges(ctx, y);
 
-  const sigTop = SAFE_BOTTOM_MM - SIG_H;
+  const sigTop = SAFE_BOTTOM_MM - signaturesHeight(doc, ctx.signatories);
   const defH = definitionsHeight(doc);
   if (y + 2 + defH + 4 <= sigTop) {
     drawDefinitions(doc, y + 2);
     drawSignatures(doc, sigTop, ctx.signatories); // pinned to the bottom of the printable area
+  } else if (y + 4 <= sigTop) {
+    // Many colleges: page 1 still ends signed; only the definitions box continues at the top of the next page.
+    drawSignatures(doc, sigTop, ctx.signatories);
+    ctx.addPage();
+    drawDefinitions(doc, SAFE_TOP_MM + 4);
   } else {
-    // Many colleges: definitions and signatures continue on the next page, still inside the safe window.
+    // The summary itself fills page 1: definitions and signatures continue on the next page, inside the safe window.
     ctx.addPage();
     const end = drawDefinitions(doc, SAFE_TOP_MM + 4);
     drawSignatures(doc, Math.min(sigTop, end + 8), ctx.signatories);
@@ -392,7 +460,7 @@ const PROGRAM_GAP = 4;
 // Approximate height of a one-line program band + KPI box + progress bars (about 59-61 mm when rendered).
 // It only decides when to start a new page; the keep-with-next margin below absorbs the 3-5 mm of slack,
 // and the layout tests assert that nothing is ever drawn past SAFE_BOTTOM_MM.
-const PROGRAM_BODY_H = 56;
+const PROGRAM_BODY_H = 54;
 
 /** Room a faculty block needs before it may start on this page (mirrors the split rule in placeFaculty). */
 function facultyNeed(doc: jsPDF, f: FacultyGroup): number {
@@ -555,9 +623,10 @@ function drawProgramIntro(ctx: Ctx, p: ProgramSection, y: number): number {
     y,
     { headcount: s.total, fully: s.counts['FULLY ENCODED'], partial: s.counts['PARTIALLY ENCODED'], notYet: s.counts['NOT YET ENCODED'] },
     'Program Faculty Headcount',
-    5,
+    3.5,
   );
-  return drawProgress(ctx, y, p.progress, 'Examination progress', 3);
+  y = drawProgress(ctx, y, p.progress, 'Examination progress', 0.8, 5.1);
+  return drawApprovalStrip(ctx.doc, y, s.approvals, 1.5);
 }
 
 function drawDetail(ctx: Ctx) {
@@ -570,7 +639,15 @@ function drawDetail(ctx: Ctx) {
     doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...INK);
     doc.text(g.college, MX, y);
     doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...MUTED);
-    doc.text('Faculty status by program: Not Yet Encoded, Partially Encoded and Fully Encoded', MX, y + 5);
+    const detailSub =
+      m.statusFilter === 'NOT YET ENCODED'
+        ? 'Filtered by status: Not Yet Encoded faculty only'
+        : m.statusFilter === 'PARTIALLY ENCODED'
+          ? 'Filtered by status: Partially Encoded faculty only'
+          : m.statusFilter === 'FULLY ENCODED'
+            ? 'Filtered by status: Fully Encoded faculty only'
+            : 'Faculty status by program: Not Yet Encoded, Partially Encoded and Fully Encoded';
+    doc.text(detailSub, MX, y + 5);
     y += 11;
 
     g.programs.forEach((p, i) => {
