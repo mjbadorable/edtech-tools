@@ -87,6 +87,20 @@ export const qaApi = {
     },
     string
   >('qaTracker:createMilestone'),
+  updateMilestone: makeFunctionReference<
+    'mutation',
+    {
+      passcode: string;
+      milestoneId: string;
+      title: string;
+      phase: string;
+      targetDate: string;
+      status: MilestoneStatus;
+      owner: string;
+      notes: string;
+    },
+    null
+  >('qaTracker:updateMilestone'),
   updateMilestonePhase: makeFunctionReference<
     'mutation',
     { passcode: string; milestoneId: string; phase: string },

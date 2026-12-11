@@ -174,6 +174,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const updateSystemName = useMutation(qaApi.updateSystemName);
   const deleteSystem = useMutation(qaApi.deleteSystem);
   const createMilestone = useMutation(qaApi.createMilestone);
+  const updateMilestone = useMutation(qaApi.updateMilestone);
   const updateMilestoneStatus = useMutation(qaApi.updateMilestoneStatus);
   const updateMilestonePhase = useMutation(qaApi.updateMilestonePhase);
   const deleteMilestone = useMutation(qaApi.deleteMilestone);
@@ -1186,6 +1187,15 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                       owner,
                       notes: '',
                     });
+                  }}
+                  onUpdate={async (milestoneId, patch) => {
+                    try {
+                      await updateMilestone({ passcode, milestoneId, ...patch });
+                      flash('ok', `“${patch.title}” saved.`);
+                    } catch (err) {
+                      flash('error', cleanError(err, 'Could not save milestone changes.'));
+                      throw err;
+                    }
                   }}
                   onStatusChange={async (milestoneId, status) => {
                     const title = milestones.find((m) => m.id === milestoneId)?.title ?? 'Milestone';

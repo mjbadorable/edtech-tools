@@ -1,14 +1,18 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar as CalendarIcon,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   List,
   MoreHorizontal,
+  Pencil,
   Plus,
+  X,
 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
@@ -41,6 +45,8 @@ import {
 } from '@/lib/qa-tracker/v2Helpers';
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const EDIT_FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export type TimelineFilter = 'All' | 'Overdue' | MilestoneStatus;
 
@@ -51,6 +57,17 @@ interface Props {
   filter: TimelineFilter;
   onFilterChange: (f: TimelineFilter) => void;
   onAdd: (input: { title: string; phase: string; targetDate: string; owner: string }) => Promise<void>;
+  onUpdate: (
+    milestoneId: string,
+    patch: {
+      title: string;
+      phase: string;
+      targetDate: string;
+      status: MilestoneStatus;
+      owner: string;
+      notes: string;
+    },
+  ) => Promise<void>;
   onStatusChange: (milestoneId: string, status: MilestoneStatus) => Promise<void>;
   onPhaseChange: (milestoneId: string, phase: string) => Promise<void>;
   onDelete: (milestoneId: string) => Promise<void>;
@@ -63,6 +80,7 @@ export function TimelineSection({
   filter,
   onFilterChange,
   onAdd,
+  onUpdate,
   onStatusChange,
   onPhaseChange,
   onDelete,
@@ -70,6 +88,104 @@ export function TimelineSection({
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const [editingMs, setEditingMs] = useState<QaMilestone | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPhase, setEditPhase] = useState<string>('Phase 1');
+  const [editDate, setEditDate] = useState('');
+  const [editStatus, setEditStatus] = useState<MilestoneStatus>('Not Started');
+  const [editOwner, setEditOwner] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const editPanelRef = useRef<HTMLDivElement>(null);
+  const editTitleRef = useRef<HTMLInputElement>(null);
+  const editReturnFocusRef = useRef<HTMLElement | null>(null);
+  const savingEditRef = useRef(false);
+  savingEditRef.current = savingEdit;
+  const editOpen = editingMs !== null;
+
+  function openEdit(m: QaMilestone) {
+    // Remember where to send focus on close. From a row's ⋯ menu the focused item is about to
+    // unmount, so use that menu's trigger button (QaMenu renders trigger + menu as siblings).
+    const active = document.activeElement as HTMLElement | null;
+    const menu = active?.closest<HTMLElement>('[role="menu"]');
+    editReturnFocusRef.current = menu ? (menu.parentElement?.querySelector<HTMLElement>('button') ?? null) : active;
+    setEditingMs(m);
+    setEditTitle(m.title);
+    setEditPhase(resolveMilestonePhase(m));
+    setEditDate(m.targetDate);
+    setEditStatus(m.status);
+    setEditOwner(m.owner);
+    setEditNotes(m.notes);
+  }
+
+  function closeEdit() {
+    setEditingMs(null);
+    const target = editReturnFocusRef.current;
+    requestAnimationFrame(() => {
+      if (target?.isConnected) target.focus();
+    });
+  }
+
+  useEffect(() => {
+    if (!editOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || savingEditRef.current) return;
+      // An open Phase/Status dropdown owns Escape: QaMenu closes itself, the dialog stays open.
+      if (e.defaultPrevented || editPanelRef.current?.querySelector('[role="menu"]')) return;
+      closeEdit();
+    };
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKey);
+    // Focus the title after the row menu's own focus-return frame, so it is not pulled back behind the dialog.
+    const raf = requestAnimationFrame(() => editTitleRef.current?.focus());
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prev;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editOpen]);
+
+  function trapEditTab(e: React.KeyboardEvent<HTMLDivElement>) {
+    if (e.key !== 'Tab' || !editPanelRef.current) return;
+    const items = [...editPanelRef.current.querySelectorAll<HTMLElement>(EDIT_FOCUSABLE)].filter(
+      (el) => el.offsetParent !== null,
+    );
+    if (items.length === 0) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const inside = editPanelRef.current.contains(document.activeElement);
+    if (e.shiftKey && (document.activeElement === first || !inside)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (document.activeElement === last || !inside)) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  async function handleEditSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!editingMs || !editTitle.trim() || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      await onUpdate(editingMs.id, {
+        title: editTitle.trim(),
+        phase: editPhase,
+        targetDate: editDate.trim(),
+        status: editStatus,
+        owner: editOwner.trim(),
+        notes: editNotes.trim(),
+      });
+      closeEdit();
+    } catch {
+      // The parent already showed an error toast; keep the dialog open so nothing typed is lost.
+    } finally {
+      setSavingEdit(false);
+    }
+  }
   const [collapsedPhases, setCollapsedPhases] = useState<Record<string, boolean>>({});
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(milestones, cat.selected), [milestones, cat.selected]);
@@ -363,6 +479,7 @@ export function TimelineSection({
                               currentPhase={pg.phase}
                               todayIso={todayIso}
                               categoryApi={categoryApi}
+                              onEdit={openEdit}
                               onStatusChange={onStatusChange}
                               onPhaseChange={onPhaseChange}
                               onDelete={onDelete}
@@ -453,7 +570,11 @@ export function TimelineSection({
                 </p>
                 <p className="mt-0.5 text-base font-semibold text-qa-ink">{selectedMs.title}</p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={() => openEdit(selectedMs)} className={QA_BTN_SECONDARY}>
+                  <Pencil className="h-3.5 w-3.5" aria-hidden />
+                  Edit
+                </button>
                 <StatusMenu status={selectedMs.status} onSelect={(st) => void onStatusChange(selectedMs.id, st)} />
                 <button type="button" onClick={() => setSelectedMsId(null)} className={QA_BTN_SECONDARY}>
                   Close
@@ -463,6 +584,237 @@ export function TimelineSection({
           )}
         </div>
       )}
+
+      {/* Edit milestone dialog (portaled to document.body so it sits cleanly above the sticky header and .qa-stagger stacking context) */}
+      {editingMs &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-ms-title"
+            onKeyDown={trapEditTab}
+          >
+            <div
+              className="absolute inset-0 bg-scrim"
+              aria-hidden
+              onClick={() => {
+                if (!savingEdit) closeEdit();
+              }}
+            />
+            <div ref={editPanelRef} className="relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-hair bg-qa-s1 shadow-2xl">
+              <div className="flex items-center justify-between gap-4 border-b border-hair px-5 py-4">
+                <h3 id="edit-ms-title" className="text-base font-semibold text-qa-ink">
+                  Edit milestone
+                </h3>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  disabled={savingEdit}
+                  onClick={closeEdit}
+                  className={QA_BTN_ICON}
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+              <form
+                onSubmit={handleEditSubmit}
+                data-qa-scroll
+                className="space-y-4 overflow-y-auto p-5"
+              >
+                <label className="block space-y-1.5 text-xs font-medium text-qa-ink2">
+                  <span>Milestone title</span>
+                  <input
+                    ref={editTitleRef}
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    className={QA_INPUT}
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-medium text-qa-ink2">Phase</span>
+                    <QaMenu
+                      align="left"
+                      widthClass="w-full min-w-[200px]"
+                      wrapClass="relative block w-full"
+                      trigger={({ open, toggle, ref }) => (
+                        <button
+                          ref={ref}
+                          type="button"
+                          aria-haspopup="menu"
+                          aria-expanded={open}
+                          onClick={toggle}
+                          className={`${QA_INPUT} flex items-center justify-between gap-2 text-left`}
+                        >
+                          <span className="truncate">{editPhase}</span>
+                          <ChevronDown
+                            className={`h-4 w-4 shrink-0 text-qa-ink3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                            aria-hidden
+                          />
+                        </button>
+                      )}
+                    >
+                      {(close) => (
+                        <div className="space-y-0.5">
+                          {MILESTONE_PHASES.map((ph) => {
+                            const selected = editPhase === ph;
+                            return (
+                              <button
+                                key={ph}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={selected}
+                                onClick={() => {
+                                  setEditPhase(ph);
+                                  close();
+                                }}
+                                className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-md px-3 text-left text-sm transition-colors ${
+                                  selected
+                                    ? 'bg-qa-s3 font-medium text-qa-ink'
+                                    : 'text-qa-ink2 hover-fine:bg-qa-hov hover-fine:text-qa-ink'
+                                }`}
+                              >
+                                <span>{ph}</span>
+                                {selected && <Check className="h-3.5 w-3.5 text-qa-ink" aria-hidden />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </QaMenu>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <span className="block text-xs font-medium text-qa-ink2">Status</span>
+                    <QaMenu
+                      align="left"
+                      widthClass="w-full min-w-[200px]"
+                      wrapClass="relative block w-full"
+                      trigger={({ open, toggle, ref }) => {
+                        const tone = QA_STATUS_PILL(editStatus);
+                        return (
+                          <button
+                            ref={ref}
+                            type="button"
+                            aria-haspopup="menu"
+                            aria-expanded={open}
+                            onClick={toggle}
+                            className={`${QA_INPUT} flex items-center justify-between gap-2 text-left`}
+                          >
+                            <span className="inline-flex min-w-0 items-center gap-2">
+                              <span
+                                className="h-2 w-2 shrink-0 rounded-full"
+                                style={{ backgroundColor: tone.dot }}
+                                aria-hidden
+                              />
+                              <span className="truncate">{editStatus}</span>
+                            </span>
+                            <ChevronDown
+                              className={`h-4 w-4 shrink-0 text-qa-ink3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+                              aria-hidden
+                            />
+                          </button>
+                        );
+                      }}
+                    >
+                      {(close) => (
+                        <div className="space-y-0.5">
+                          {MILESTONE_STATUSES.map((st) => {
+                            const stTone = QA_STATUS_PILL(st);
+                            const selected = editStatus === st;
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={selected}
+                                onClick={() => {
+                                  setEditStatus(st);
+                                  close();
+                                }}
+                                className={`flex min-h-[36px] w-full items-center justify-between gap-2 rounded-md px-3 text-left text-sm transition-colors ${
+                                  selected
+                                    ? 'bg-qa-s3 font-medium text-qa-ink'
+                                    : 'text-qa-ink2 hover-fine:bg-qa-hov hover-fine:text-qa-ink'
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <span
+                                    className="h-2 w-2 shrink-0 rounded-full"
+                                    style={{ backgroundColor: stTone.dot }}
+                                    aria-hidden
+                                  />
+                                  <span>{st}</span>
+                                </span>
+                                {selected && <Check className="h-3.5 w-3.5 text-qa-ink" aria-hidden />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </QaMenu>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1.5 text-xs font-medium text-qa-ink2">
+                    <span>Target date</span>
+                    <input
+                      type="date"
+                      value={editDate}
+                      onChange={(e) => setEditDate(e.target.value)}
+                      className={QA_INPUT}
+                    />
+                  </label>
+
+                  <label className="block space-y-1.5 text-xs font-medium text-qa-ink2">
+                    <span>Responsible</span>
+                    <input
+                      maxLength={80}
+                      value={editOwner}
+                      onChange={(e) => setEditOwner(e.target.value)}
+                      placeholder="e.g. EdTech, Developers"
+                      className={QA_INPUT}
+                    />
+                  </label>
+                </div>
+
+                <label className="block space-y-1.5 text-xs font-medium text-qa-ink2">
+                  <span>Notes</span>
+                  <textarea
+                    rows={3}
+                    maxLength={400}
+                    value={editNotes}
+                    onChange={(e) => setEditNotes(e.target.value)}
+                    placeholder="Optional context, MOM reference, or deliverables"
+                    className={`${QA_INPUT} py-2.5`}
+                  />
+                </label>
+
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={savingEdit}
+                    onClick={closeEdit}
+                    className={QA_BTN_SECONDARY}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" disabled={savingEdit || editTitle.trim().length < 2} className={QA_BTN_PRIMARY}>
+                    {savingEdit ? 'Saving…' : 'Save changes'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -521,6 +873,7 @@ function MonthGroupRows({
   currentPhase,
   todayIso,
   categoryApi,
+  onEdit,
   onStatusChange,
   onPhaseChange,
   onDelete,
@@ -532,6 +885,7 @@ function MonthGroupRows({
   currentPhase: string;
   todayIso: string;
   categoryApi: CategoryApi;
+  onEdit: (m: QaMilestone) => void;
   onStatusChange: (id: string, st: MilestoneStatus) => Promise<void>;
   onPhaseChange: (id: string, phase: string) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
@@ -559,6 +913,11 @@ function MonthGroupRows({
           >
             <td className="px-4 py-3.5 font-medium text-qa-ink">
               <div>{m.title}</div>
+              {m.notes && (
+                <p className="mt-0.5 max-w-prose whitespace-pre-line text-xs font-normal text-qa-ink3 [overflow-wrap:anywhere]">
+                  {m.notes}
+                </p>
+              )}
               <div className="mt-1.5">
                 <QaCategoryPicker api={categoryApi} itemId={m.id} itemLabel={m.title} value={m.categoryIds} />
               </div>
@@ -594,6 +953,18 @@ function MonthGroupRows({
               >
                 {(close) => (
                   <div className="space-y-0.5">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close();
+                        onEdit(m);
+                      }}
+                      className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-sm font-medium text-qa-ink hover-fine:bg-qa-hov"
+                    >
+                      <Pencil className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
+                      Edit milestone
+                    </button>
                     {MILESTONE_PHASES.filter((ph) => ph !== currentPhase).map((ph) => (
                       <button
                         key={ph}
