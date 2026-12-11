@@ -17,57 +17,90 @@ export function PixelBannerStrip() {
       {/* Animation Stage */}
       <div
         aria-hidden="true"
-        className="relative h-8 flex-1 overflow-hidden rounded-md border border-hair-soft bg-qa-bg/80"
+        className="relative h-12 flex-1 overflow-hidden rounded-md border border-hair-soft bg-qa-bg/80"
       >
         {mode === 'walker' ? (
           <div className="relative h-full w-full">
-            {/* Pixel ground dashes */}
-            <div className="pixel-ground absolute inset-x-0 bottom-1 h-[2px] opacity-35" />
+            {/* Scrolling desert pixel ground */}
+            <div className="pixel-ground pixel-ground-scroll absolute inset-x-0 bottom-1 h-[2px] opacity-40" />
 
-            {/* Ambient pixel stars / sparkles */}
+            {/* Subtle drifting pixel clouds */}
             <svg
-              className="pointer-events-none absolute inset-0 h-full w-full text-qa-ink4 opacity-45"
+              className="pointer-events-none absolute inset-0 h-full w-full text-qa-ink4 opacity-30"
               shapeRendering="crispEdges"
             >
-              <rect x="14%" y="6" width="2" height="2" fill="currentColor" />
-              <rect x="38%" y="9" width="2" height="2" fill="currentColor" />
-              <rect x="63%" y="5" width="2" height="2" fill="currentColor" />
-              <rect x="84%" y="8" width="2" height="2" fill="currentColor" />
+              <rect x="24%" y="6" width="10" height="2" fill="currentColor" />
+              <rect x="26%" y="4" width="6" height="2" fill="currentColor" />
+              <rect x="68%" y="8" width="12" height="2" fill="currentColor" />
+              <rect x="70%" y="6" width="6" height="2" fill="currentColor" />
             </svg>
 
-            {/* Walking pixel mascot (burnt-orange #d25611 matching --qa-brand) */}
-            <div className="pixel-walk-track absolute inset-x-0 bottom-1.5">
-              <div className="pixel-bob">
-                <svg
-                  width="26"
-                  height="20"
-                  viewBox="0 0 13 10"
-                  shapeRendering="crispEdges"
-                  className="block"
-                >
-                  {/* Head / body */}
-                  <rect x="2" y="1" width="9" height="5" fill="#d25611" />
-                  {/* Side ears / arms */}
-                  <rect x="1" y="3" width="1" height="2" fill="#d25611" />
-                  <rect x="11" y="3" width="1" height="2" fill="#d25611" />
-                  {/* Eyes */}
-                  <rect x="4" y="2" width="1" height="2" className="fill-qa-bg" />
-                  <rect x="8" y="2" width="1" height="2" className="fill-qa-bg" />
-                  {/* Animated walking legs (Frame A & Frame B alternate) */}
-                  <g className="pixel-legs-a">
-                    <rect x="3" y="6" width="1" height="3" fill="#d25611" />
-                    <rect x="5" y="6" width="1" height="2" fill="#d25611" />
-                    <rect x="7" y="6" width="1" height="2" fill="#d25611" />
-                    <rect x="9" y="6" width="1" height="3" fill="#d25611" />
-                  </g>
-                  <g className="pixel-legs-b">
-                    <rect x="2" y="6" width="1" height="2" fill="#d25611" />
-                    <rect x="4" y="6" width="1" height="3" fill="#d25611" />
-                    <rect x="8" y="6" width="1" height="3" fill="#d25611" />
-                    <rect x="10" y="6" width="1" height="2" fill="#d25611" />
-                  </g>
-                </svg>
-              </div>
+            {/* Scrolling pixel cacti (synchronized to Claude's jump at left: 12%) */}
+            <div className="pixel-cactus-1 absolute inset-x-0 bottom-1.5">
+              <svg
+                width="14"
+                height="18"
+                viewBox="0 0 7 9"
+                shapeRendering="crispEdges"
+                className="block text-qa-green-t"
+              >
+                <rect x="3" y="0" width="1" height="9" fill="currentColor" />
+                <rect x="1" y="2" width="1" height="3" fill="currentColor" />
+                <rect x="2" y="4" width="1" height="1" fill="currentColor" />
+                <rect x="5" y="1" width="1" height="4" fill="currentColor" />
+                <rect x="4" y="4" width="1" height="1" fill="currentColor" />
+              </svg>
+            </div>
+            <div className="pixel-cactus-2 absolute inset-x-0 bottom-1.5">
+              <svg
+                width="18"
+                height="14"
+                viewBox="0 0 9 7"
+                shapeRendering="crispEdges"
+                className="block text-qa-green-t"
+              >
+                <rect x="2" y="1" width="1" height="6" fill="currentColor" />
+                <rect x="0" y="3" width="1" height="2" fill="currentColor" />
+                <rect x="1" y="4" width="1" height="1" fill="currentColor" />
+                <rect x="6" y="0" width="1" height="7" fill="currentColor" />
+                <rect x="4" y="2" width="1" height="2" fill="currentColor" />
+                <rect x="5" y="3" width="1" height="1" fill="currentColor" />
+                <rect x="8" y="2" width="1" height="2" fill="currentColor" />
+                <rect x="7" y="3" width="1" height="1" fill="currentColor" />
+              </svg>
+            </div>
+
+            {/* Running & cactus-jumping pixel Claude mascot (burnt-orange #d25611) */}
+            <div className="pixel-dino-jump absolute bottom-1.5 left-[12%]">
+              <svg
+                width="26"
+                height="20"
+                viewBox="0 0 13 10"
+                shapeRendering="crispEdges"
+                className="block"
+              >
+                {/* Head / body */}
+                <rect x="2" y="1" width="9" height="5" fill="#d25611" />
+                {/* Side ears / arms */}
+                <rect x="1" y="3" width="1" height="2" fill="#d25611" />
+                <rect x="11" y="3" width="1" height="2" fill="#d25611" />
+                {/* Eyes */}
+                <rect x="4" y="2" width="1" height="2" className="fill-qa-bg" />
+                <rect x="8" y="2" width="1" height="2" className="fill-qa-bg" />
+                {/* Animated running legs */}
+                <g className="pixel-legs-a">
+                  <rect x="3" y="6" width="1" height="3" fill="#d25611" />
+                  <rect x="5" y="6" width="1" height="2" fill="#d25611" />
+                  <rect x="7" y="6" width="1" height="2" fill="#d25611" />
+                  <rect x="9" y="6" width="1" height="3" fill="#d25611" />
+                </g>
+                <g className="pixel-legs-b">
+                  <rect x="2" y="6" width="1" height="2" fill="#d25611" />
+                  <rect x="4" y="6" width="1" height="3" fill="#d25611" />
+                  <rect x="8" y="6" width="1" height="3" fill="#d25611" />
+                  <rect x="10" y="6" width="1" height="2" fill="#d25611" />
+                </g>
+              </svg>
             </div>
           </div>
         ) : (

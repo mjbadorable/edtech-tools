@@ -72,22 +72,6 @@ export default function HomePage() {
               Academic Operations Command Center
             </h1>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/grade-report"
-              className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-md bg-qa-accent px-4 text-sm font-semibold text-qa-primary-fg hover-fine:bg-qa-accent-h ${PRESS} ${FOCUS}`}
-            >
-              <span>Open Grade Report</span>
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Link>
-            <Link
-              href="/qa-tracker"
-              className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-md border border-hair bg-qa-bg px-4 text-sm font-medium text-qa-ink hover-fine:border-hair-strong hover-fine:bg-qa-s3 ${PRESS} ${FOCUS}`}
-            >
-              <span>Open QA Tracker</span>
-            </Link>
-          </div>
         </div>
         <PixelBannerStrip />
       </section>
