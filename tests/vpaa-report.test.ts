@@ -510,16 +510,16 @@ describe("renderVpaaPdf: program sections", () => {
     expect(t).toContain("1. ALL DONE");
     expect(t).not.toContain("Accounting");
   });
-  it("flows two small programs of one college onto the same page", () => {
+  it("starts each program of a college on its own clean page", () => {
     const two = [
       ...cls([false, false, false], { "Teacher Name": "Alpha", "Section Name": "BS IT 1-A", "Subject Name": "Web" }),
       ...cls([true, false, false], { "Teacher Name": "Beta", "Section Name": "BS CpE 1-A", "Subject Name": "Logic" }),
     ];
     const d = renderVpaaPdf(buildVpaaModel(two, NOW));
     const pages = pagesOf(d).slice(1);
-    const labelPages = pages.filter((p) => runs(p).some((r) => r.text.startsWith("BS IT")) && runs(p).some((r) => r.text.startsWith("BS CpE")));
-    expect(pages).toHaveLength(1);
-    expect(labelPages).toHaveLength(1);
+    const shared = pages.filter((p) => runs(p).some((r) => r.text.startsWith("BS IT")) && runs(p).some((r) => r.text.startsWith("BS CpE")));
+    expect(pages).toHaveLength(2);
+    expect(shared).toHaveLength(0);
   });
 
   describe("on a large multi-program college", () => {
