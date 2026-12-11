@@ -310,22 +310,31 @@ h3 {
   }
 }
 
-/* Overview retro pixel banner animations (Walker & Space Impact) */
+/* Overview retro pixel banner animations (Dino Cactus Runner & Space Impact) */
 .pixel-ground {
   background-image: repeating-linear-gradient(
     to right,
     var(--qa-ink4) 0 4px,
     transparent 4px 12px
   );
+  background-size: 12px 2px;
 }
-/* The track spans the strip, so 100% = the strip's own width (not the viewport): edge to edge at any size. */
-@keyframes pixelWalkAcross {
-  0% { transform: translateX(-28px); }
-  100% { transform: translateX(100%); }
+@keyframes pixelGroundScroll {
+  from { background-position: 0 0; }
+  to { background-position: -12px 0; }
 }
-@keyframes pixelBob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-2px); }
+.pixel-ground-scroll {
+  animation: pixelGroundScroll 260ms linear infinite;
+}
+/* Cacti travel across the strip's own width (100% -> -4%) so jump timing matches at every screen width. */
+@keyframes pixelCactusRun {
+  0% { transform: translateX(100%); }
+  100% { transform: translateX(-4%); }
+}
+/* Synchronized with the two cacti (passing left: 12% at 34.5% and 84.5% of the 4.4s loop). */
+@keyframes pixelDinoJump {
+  0%, 26%, 43%, 76%, 93%, 100% { transform: translateY(0); }
+  34.5%, 84.5% { transform: translateY(-21px); }
 }
 @keyframes pixelFrameA {
   0%, 49.9% { opacity: 1; }
@@ -335,17 +344,20 @@ h3 {
   0%, 49.9% { opacity: 0; }
   50%, 100% { opacity: 1; }
 }
-.pixel-walk-track {
-  animation: pixelWalkAcross 14s linear infinite;
+.pixel-cactus-1 {
+  animation: pixelCactusRun 4.4s linear infinite;
 }
-.pixel-bob {
-  animation: pixelBob 360ms steps(2) infinite;
+.pixel-cactus-2 {
+  animation: pixelCactusRun 4.4s linear -2.2s infinite;
+}
+.pixel-dino-jump {
+  animation: pixelDinoJump 4.4s cubic-bezier(0.33, 0.85, 0.45, 1) infinite;
 }
 .pixel-legs-a {
-  animation: pixelFrameA 360ms steps(1) infinite;
+  animation: pixelFrameA 240ms steps(1) infinite;
 }
 .pixel-legs-b {
-  animation: pixelFrameB 360ms steps(1) infinite;
+  animation: pixelFrameB 240ms steps(1) infinite;
 }
 
 .pixel-stars {
@@ -392,8 +404,10 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pixel-walk-track,
-  .pixel-bob,
+  .pixel-ground-scroll,
+  .pixel-cactus-1,
+  .pixel-cactus-2,
+  .pixel-dino-jump,
   .pixel-legs-a,
   .pixel-legs-b,
   .pixel-stars,
@@ -404,8 +418,11 @@ h3 {
   .pixel-invader-2 {
     animation: none !important;
   }
-  .pixel-walk-track {
-    left: 20px;
+  .pixel-cactus-1 {
+    transform: translateX(48%);
+  }
+  .pixel-cactus-2 {
+    transform: translateX(78%);
   }
   .pixel-legs-b {
     opacity: 0;
