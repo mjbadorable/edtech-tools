@@ -264,6 +264,37 @@ export const createMilestone = mutation({
   },
 });
 
+export const updateMilestone = mutation({
+  args: {
+    passcode: v.string(),
+    milestoneId: v.id('qaMilestones'),
+    title: v.string(),
+    phase: v.string(),
+    targetDate: v.string(),
+    status: milestoneStatusValidator,
+    owner: v.string(),
+    notes: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const existing = await ctx.db.get(args.milestoneId);
+    if (!existing) throw new Error('Milestone not found.');
+    const title = trimCap(args.title, 120);
+    if (title.length < 2) throw new Error('Milestone title must be at least 2 characters.');
+    const now = Date.now();
+    await ctx.db.patch(args.milestoneId, {
+      title,
+      phase: trimCap(args.phase, 40) || 'Phase 1',
+      targetDate: trimCap(args.targetDate, 20),
+      status: args.status,
+      owner: trimCap(args.owner, 80),
+      notes: trimCap(args.notes, 400),
+      updatedAt: now,
+    });
+    await ctx.db.patch(existing.systemId, { updatedAt: now });
+  },
+});
+
 export const updateMilestonePhase = mutation({
   args: {
     passcode: v.string(),

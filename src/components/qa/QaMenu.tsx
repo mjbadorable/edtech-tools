@@ -10,10 +10,18 @@ interface QaMenuProps {
   }) => React.ReactNode;
   align?: 'left' | 'right';
   widthClass?: string;
+  /** Wrapper layout; defaults to inline. Pass "relative block w-full" for a full-width form field trigger. */
+  wrapClass?: string;
   children: (close: () => void) => React.ReactNode;
 }
 
-export function QaMenu({ trigger, align = 'right', widthClass = 'w-64', children }: QaMenuProps) {
+export function QaMenu({
+  trigger,
+  align = 'right',
+  widthClass = 'w-64',
+  wrapClass = 'relative inline-block',
+  children,
+}: QaMenuProps) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -49,6 +57,7 @@ export function QaMenu({ trigger, align = 'right', widthClass = 'w-64', children
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
+        e.stopPropagation();
         setOpen(false);
         requestAnimationFrame(() => triggerRef.current?.focus());
       }
@@ -58,22 +67,23 @@ export function QaMenu({ trigger, align = 'right', widthClass = 'w-64', children
         setOpen(false);
       }
     };
-    document.addEventListener('keydown', onKey);
+    // Capture phase so an open menu intercepts Escape before any parent modal's Escape handler.
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('mousedown', onPointerDown);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('mousedown', onPointerDown);
     };
   }, [open]);
 
   return (
-    <div ref={wrapRef} className="relative inline-block">
+    <div ref={wrapRef} className={wrapClass}>
       {trigger({ open, toggle: () => setOpen((v) => !v), ref: triggerRef })}
       {open && (
         <div
           ref={menuRef}
           role="menu"
-          className={`qa-menu absolute z-50 ${dropUp ? 'bottom-full mb-2' : 'mt-2'} ${widthClass} rounded-[14px] bg-qa-menu p-1.5 ${
+          className={`qa-menu absolute z-50 ${dropUp ? 'bottom-full mb-2' : 'mt-2'} ${widthClass} rounded-lg border border-hair bg-qa-menu p-1.5 ${
             align === 'right' ? 'right-0' : 'left-0'
           }`}
           style={dropUp ? { transformOrigin: align === 'right' ? 'bottom right' : 'bottom left' } : undefined}
