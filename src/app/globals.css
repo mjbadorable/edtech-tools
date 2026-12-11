@@ -379,13 +379,13 @@ h3 {
 @keyframes pixelLaserFly {
   0% { transform: translate(0, -50%); opacity: 1; }
   85% { opacity: 1; }
-  100% { transform: translate(420px, -50%); opacity: 0; }
+  100% { transform: translate(100%, -50%); opacity: 0; }
 }
-@keyframes pixelInvaderDrift {
-  0% { transform: translateX(24px); opacity: 0; }
-  8% { opacity: 1; }
-  88% { opacity: 1; }
-  100% { transform: translateX(-520px); opacity: 0; }
+@keyframes pixelSpaceDrift {
+  0% { transform: translateX(102%); opacity: 0; }
+  4% { opacity: 1; }
+  94% { opacity: 1; }
+  100% { transform: translateX(-6%); opacity: 0; }
 }
 .pixel-ship-bob {
   animation: pixelShipBob 1.8s ease-in-out infinite;
@@ -396,11 +396,29 @@ h3 {
 .pixel-laser-2 {
   animation: pixelLaserFly 1.3s linear 0.65s infinite;
 }
+.pixel-planet-drift {
+  animation: pixelSpaceDrift 28s linear -8s infinite;
+}
+.pixel-moon-drift {
+  animation: pixelSpaceDrift 22s linear -15s infinite;
+}
+.pixel-rock-1 {
+  animation: pixelSpaceDrift 8.5s linear -2s infinite;
+}
+.pixel-rock-2 {
+  animation: pixelSpaceDrift 11s linear -6.5s infinite;
+}
+.pixel-debris-1 {
+  animation: pixelSpaceDrift 6.5s linear -1s infinite;
+}
+.pixel-debris-2 {
+  animation: pixelSpaceDrift 7.8s linear -4.2s infinite;
+}
 .pixel-invader-1 {
-  animation: pixelInvaderDrift 7s linear infinite;
+  animation: pixelSpaceDrift 7.5s linear -0.8s infinite;
 }
 .pixel-invader-2 {
-  animation: pixelInvaderDrift 9.5s linear 2.5s infinite;
+  animation: pixelSpaceDrift 9.8s linear -4.5s infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -414,6 +432,12 @@ h3 {
   .pixel-ship-bob,
   .pixel-laser-1,
   .pixel-laser-2,
+  .pixel-planet-drift,
+  .pixel-moon-drift,
+  .pixel-rock-1,
+  .pixel-rock-2,
+  .pixel-debris-1,
+  .pixel-debris-2,
   .pixel-invader-1,
   .pixel-invader-2 {
     animation: none !important;
@@ -423,6 +447,30 @@ h3 {
   }
   .pixel-cactus-2 {
     transform: translateX(78%);
+  }
+  .pixel-planet-drift {
+    transform: translateX(68%);
+  }
+  .pixel-moon-drift {
+    transform: translateX(34%);
+  }
+  .pixel-rock-1 {
+    transform: translateX(46%);
+  }
+  .pixel-rock-2 {
+    transform: translateX(84%);
+  }
+  .pixel-debris-1 {
+    transform: translateX(28%);
+  }
+  .pixel-debris-2 {
+    transform: translateX(58%);
+  }
+  .pixel-invader-1 {
+    transform: translateX(88%);
+  }
+  .pixel-invader-2 {
+    transform: translateX(52%);
   }
   .pixel-legs-b {
     opacity: 0;

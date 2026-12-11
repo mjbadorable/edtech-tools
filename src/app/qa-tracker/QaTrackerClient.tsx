@@ -209,6 +209,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const nameInputRef = useRef<HTMLInputElement>(null);
   const editNameBtnRef = useRef<HTMLButtonElement>(null);
   const [toast, setToast] = useState<QaToastMessage | null>(null);
+  const tabsSectionRef = useRef<HTMLElement>(null);
 
   // "/" focuses the active tab's search (useShortcuts already ignores keys typed into fields).
   useShortcuts(
@@ -281,6 +282,10 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     if (nextTab === 'cases' && nextFilter) setCasesFilter(nextFilter as 'All' | TestCaseStatus);
     if (nextTab === 'bugs' && nextFilter) setBugFilter(nextFilter as BugFilter);
     syncUrl(nextTab, nextFilter);
+    requestAnimationFrame(() => {
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      tabsSectionRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    });
   }
 
   const systems = useMemo(() => data?.systems ?? [], [data?.systems]);
@@ -1109,7 +1114,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
           </section>
 
           {/* 4. Sliding Segmented Tabs */}
-          <section className="space-y-6">
+          <section ref={tabsSectionRef} className="scroll-mt-16 space-y-6">
             <div
               role="tablist"
               aria-label="QA workspace sections"
