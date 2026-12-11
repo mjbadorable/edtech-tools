@@ -309,3 +309,105 @@ h3 {
     animation: none;
   }
 }
+
+/* Overview retro pixel banner animations (Walker & Space Impact) */
+.pixel-ground {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--qa-ink4) 0 4px,
+    transparent 4px 12px
+  );
+}
+/* The track spans the strip, so 100% = the strip's own width (not the viewport): edge to edge at any size. */
+@keyframes pixelWalkAcross {
+  0% { transform: translateX(-28px); }
+  100% { transform: translateX(100%); }
+}
+@keyframes pixelBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+@keyframes pixelFrameA {
+  0%, 49.9% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+@keyframes pixelFrameB {
+  0%, 49.9% { opacity: 0; }
+  50%, 100% { opacity: 1; }
+}
+.pixel-walk-track {
+  animation: pixelWalkAcross 14s linear infinite;
+}
+.pixel-bob {
+  animation: pixelBob 360ms steps(2) infinite;
+}
+.pixel-legs-a {
+  animation: pixelFrameA 360ms steps(1) infinite;
+}
+.pixel-legs-b {
+  animation: pixelFrameB 360ms steps(1) infinite;
+}
+
+.pixel-stars {
+  background-image:
+    radial-gradient(var(--qa-ink4) 1px, transparent 1px),
+    radial-gradient(var(--qa-ink4) 1px, transparent 1px);
+  background-size: 48px 24px, 72px 30px;
+  background-position: 0 4px, 24px 16px;
+  animation: pixelStarsScroll 6s linear infinite;
+}
+@keyframes pixelStarsScroll {
+  from { background-position: 0 4px, 24px 16px; }
+  to { background-position: -48px 4px, -48px 16px; }
+}
+@keyframes pixelShipBob {
+  0%, 100% { transform: translateY(-50%) translateY(-3px); }
+  50% { transform: translateY(-50%) translateY(3px); }
+}
+@keyframes pixelLaserFly {
+  0% { transform: translate(0, -50%); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate(420px, -50%); opacity: 0; }
+}
+@keyframes pixelInvaderDrift {
+  0% { transform: translateX(24px); opacity: 0; }
+  8% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translateX(-520px); opacity: 0; }
+}
+.pixel-ship-bob {
+  animation: pixelShipBob 1.8s ease-in-out infinite;
+}
+.pixel-laser-1 {
+  animation: pixelLaserFly 1.3s linear infinite;
+}
+.pixel-laser-2 {
+  animation: pixelLaserFly 1.3s linear 0.65s infinite;
+}
+.pixel-invader-1 {
+  animation: pixelInvaderDrift 7s linear infinite;
+}
+.pixel-invader-2 {
+  animation: pixelInvaderDrift 9.5s linear 2.5s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-walk-track,
+  .pixel-bob,
+  .pixel-legs-a,
+  .pixel-legs-b,
+  .pixel-stars,
+  .pixel-ship-bob,
+  .pixel-laser-1,
+  .pixel-laser-2,
+  .pixel-invader-1,
+  .pixel-invader-2 {
+    animation: none !important;
+  }
+  .pixel-walk-track {
+    left: 20px;
+  }
+  .pixel-legs-b {
+    opacity: 0;
+  }
+}

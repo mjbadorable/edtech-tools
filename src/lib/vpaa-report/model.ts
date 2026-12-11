@@ -5,6 +5,7 @@ import {
   formatSemester,
   listFacultyByProgram,
   listOutstanding,
+  type ApprovalCounts,
   type FacultyStatus,
   type OutstandingRow,
   type ProgramSummary,
@@ -28,6 +29,7 @@ export interface CollegeRow {
   prelimPct: number | null;
   midTermPct: number | null;
   finalPct: number | null;
+  approvals: ApprovalCounts;
 }
 
 /** One instructor within one program: a single header, all pending classes nested under it. */
@@ -56,12 +58,15 @@ export interface VpaaModel {
   college?: string;
   /** Set when the report is limited to one academic program. */
   program?: string;
+  /** Optional faculty status filter (e.g. 'NOT YET ENCODED' to list only not-yet-encoded faculty). */
+  statusFilter?: FacultyStatus;
   /** `section` when colleges were grouped by the college that owns each section's program. */
   grouping: Grouping;
   semester: string;
   generatedAt: string;
   kpis: { headcount: number; fully: number; partial: number; notYet: number };
   progress: { prelim: PeriodStat; midTerm: PeriodStat; final: PeriodStat };
+  approvals: ApprovalCounts;
   colleges: CollegeRow[];
   /** Every college and every program that has faculty, grouped college -> program -> status tier. */
   groups: {
@@ -111,23 +116,37 @@ export function formatTimestamp(d: Date): string {
   return `${date}, ${time}`;
 }
 
-export function reportFileName(semester: string, college?: string, program?: string, grouping: Grouping = 'faculty'): string {
+const STATUS_FILE_TAG: Record<FacultyStatus, string> = {
+  'NOT YET ENCODED': ' - Not Yet Encoded',
+  'PARTIALLY ENCODED': ' - Partially Encoded',
+  'FULLY ENCODED': ' - Fully Encoded',
+};
+
+export function reportFileName(
+  semester: string,
+  college?: string,
+  program?: string,
+  grouping: Grouping = 'faculty',
+  statusFilter?: FacultyStatus,
+): string {
   const code = college ? collegeCode(college) : '';
   const prog = program ? sanitizeFilenamePart(program) : '';
   const prefix = code ? (prog ? `${code} (${prog}) - ` : `${code} - `) : prog ? `${prog} - ` : '';
   const sem = formatFileSemester(semester);
   const mode = grouping === 'section' ? ' (By Section)' : '';
-  const base = `${prefix}Grade Encoding Status Report${sem ? ` ${sem}` : ''}${mode}`;
+  const filterTag = statusFilter ? STATUS_FILE_TAG[statusFilter] : '';
+  const base = `${prefix}Grade Encoding Status Report${filterTag}${sem ? ` ${sem}` : ''}${mode}`;
   return `${base}.pdf`;
 }
 
-/** Pure data for the VPAA report; the renderer only draws it. Optionally scoped to one college and program. */
+/** Pure data for the VPAA report; the renderer only draws it. Optionally scoped to one college, program, and status. */
 export function buildVpaaModel(
   rows: RawRow[],
   now: Date,
   college?: string,
   program?: string,
   grouping: Grouping = 'faculty',
+  statusFilter?: FacultyStatus,
 ): VpaaModel {
   const wantedCollege = college ? squash(college) : undefined;
   const wantedProgram = program ? squash(program) : undefined;
@@ -145,6 +164,7 @@ export function buildVpaaModel(
     prelimPct: pctOf(c.periods.PRELIM.submitted, c.periods.PRELIM.total),
     midTermPct: pctOf(c.periods['MID TERM'].submitted, c.periods['MID TERM'].total),
     finalPct: pctOf(c.periods.FINAL.submitted, c.periods.FINAL.total),
+    approvals: c.approvals,
   }));
 
   // Pending class rows per "college|program", so a program's tiers can show only what is still owed.
@@ -174,17 +194,22 @@ export function buildVpaaModel(
             midTerm: stat(summary.periods['MID TERM']),
             final: stat(summary.periods.FINAL),
           },
-          notYet: tier('NOT YET ENCODED'),
-          partial: tier('PARTIALLY ENCODED'),
-          fully: faculty.filter((f) => f.status === 'FULLY ENCODED').map((f) => f.teacher),
+          notYet: !statusFilter || statusFilter === 'NOT YET ENCODED' ? tier('NOT YET ENCODED') : [],
+          partial: !statusFilter || statusFilter === 'PARTIALLY ENCODED' ? tier('PARTIALLY ENCODED') : [],
+          fully:
+            !statusFilter || statusFilter === 'FULLY ENCODED'
+              ? faculty.filter((f) => f.status === 'FULLY ENCODED').map((f) => f.teacher)
+              : [],
         };
-      }),
+      })
+      .filter((p) => !statusFilter || p.notYet.length + p.partial.length + p.fully.length > 0),
     };
-  });
+  }).filter((g) => !statusFilter || g.programs.length > 0);
 
   return {
     college: wantedCollege ? (colleges[0]?.college ?? wantedCollege) : undefined,
     program: wantedProgram,
+    statusFilter,
     grouping,
     semester: formatSemester(scopedRows) || formatSemester(rows),
     generatedAt: formatTimestamp(now),
@@ -195,6 +220,7 @@ export function buildVpaaModel(
       notYet: u.counts['NOT YET ENCODED'],
     },
     progress: { prelim: stat(u.periods.PRELIM), midTerm: stat(u.periods['MID TERM']), final: stat(u.periods.FINAL) },
+    approvals: u.approvals,
     colleges,
     groups,
     excludedPlaceholderRows: report.warnings.reduce((n, w) => n + w.rowCount, 0),

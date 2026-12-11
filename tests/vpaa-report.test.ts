@@ -315,6 +315,20 @@ describe("configurable signatories", () => {
     expect(normalizeSignatories({ notedBy: { name: 5 } }).notedBy.name).toBe(DEFAULT_SIGNATORIES.notedBy.name);
     expect(normalizeSignatories({ preparedBy: { name: "x".repeat(500) } }).preparedBy.name).toHaveLength(120);
   });
+
+  it("keeps valid signature data URLs, drops invalid URLs, and stamps them on page 1", () => {
+    const png1x1 =
+      "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+    const clean = normalizeSignatories({
+      preparedBy: { name: "Marvin", title: "EdTech", signatureDataUrl: png1x1 },
+      notedBy: { name: "Micca", title: "Supervisor", signatureDataUrl: "javascript:alert(1)" },
+    });
+    expect(clean.preparedBy.signatureDataUrl).toBe(png1x1);
+    expect(clean.notedBy.signatureDataUrl).toBeUndefined();
+
+    const doc = renderVpaaPdf(buildVpaaModel(rows, NOW), { signatories: clean });
+    expect(pagesOf(doc)[0]).toMatch(/\/I\d+ Do/);
+  });
 });
 
 describe("progress bar colours", () => {
@@ -560,5 +574,84 @@ describe("renderVpaaPdf: program sections", () => {
       expect(t).toContain("1. TEACHER 0-0");
       expect(t.filter((x) => /^[0-9]+\. TEACHER 0-/.test(x)).length).toBeGreaterThan(10);
     });
+  });
+
+  it("filters the report to Not Yet Encoded faculty across all colleges when statusFilter is set", () => {
+    const m = buildVpaaModel(rows, NOW, undefined, undefined, "faculty", "NOT YET ENCODED");
+    expect(m.statusFilter).toBe("NOT YET ENCODED");
+    expect(m.groups.length).toBeGreaterThan(0);
+    for (const g of m.groups) {
+      for (const p of g.programs) {
+        expect(p.notYet.length).toBeGreaterThan(0);
+        expect(p.partial).toEqual([]);
+        expect(p.fully).toEqual([]);
+      }
+    }
+    expect(reportFileName("1st Sem, AY 2026-2027", undefined, undefined, "faculty", "NOT YET ENCODED")).toBe(
+      "Grade Encoding Status Report - Not Yet Encoded 1st Sem AY-26-27.pdf",
+    );
+    const t = allText(renderVpaaPdf(m));
+    expect(t).toContain("Filtered View: Not Yet Encoded Faculty Only");
+    expect(t.some((s) => s.startsWith("PARTIALLY ENCODED ("))).toBe(false);
+    expect(t.some((s) => s.startsWith("FULLY ENCODED ("))).toBe(false);
+  });
+});
+
+describe("renderVpaaPdf: page 1 fit with a full institution (audit regression)", () => {
+  const COLLEGES = [
+    "College of Business",
+    "College of Criminal Justice",
+    "College of Technology",
+    "College of Liberal Arts Sciences and Education",
+    "College of Nursing",
+    "College of Law",
+    "College of Pharmacy and Medical Technology",
+    "College of Hospitality Management",
+  ];
+  const many = COLLEGES.flatMap((college, ci) =>
+    [0, 1, 2].flatMap((i) =>
+      cls([i > 0, i > 1, false], {
+        "College Name": college,
+        "Teacher Name": `Faculty ${ci}-${i}`,
+        "Section Name": `SEC${ci} ${i + 1}-A`,
+        "Subject Name": `Subject ${ci}-${i}`,
+      }),
+    ),
+  );
+  for (const filter of [undefined, "NOT YET ENCODED"] as const) {
+    it(`keeps the definitions and both signatures on page 1 with 8 colleges${filter ? " (status-filtered)" : ""}`, () => {
+      const doc = renderVpaaPdf(buildVpaaModel(many, NOW, undefined, undefined, "faculty", filter));
+      const page1 = runs(pagesOf(doc)[0]);
+      const text = page1.map((r) => r.text).join(" ");
+      expect(text).toContain("DEFINITIONS");
+      expect(text).toContain("Prepared by:");
+      expect(text).toContain("Noted by:");
+      for (const r of page1) if (!isFooter(r.text)) expect(r.yMm, r.text).toBeLessThanOrEqual(SAFE_BOTTOM_MM);
+    });
+  }
+
+  it("draws an e-signature image before its label, so an opaque image can never cover the label", () => {
+    const doc = renderVpaaPdf(buildVpaaModel(rows, NOW), {
+      signatories: normalizeSignatories({
+        preparedBy: { name: "A", title: "B", signatureDataUrl: TINY_PNG },
+        notedBy: { name: "C", title: "D", signatureDataUrl: TINY_PNG },
+      }),
+    });
+    const page1 = pagesOf(doc)[0];
+    const firstImage = page1.search(/\/I\w*\s+Do/);
+    expect(firstImage).toBeGreaterThan(-1);
+    expect(page1.indexOf("(Prepared by:) Tj")).toBeGreaterThan(firstImage);
+    expect(page1.indexOf("(Noted by:) Tj")).toBeGreaterThan(firstImage);
+  });
+});
+
+describe("renderVpaaPdf: long signatory titles stay inside the safe window (audit regression)", () => {
+  it("grows the signature block for a three-line title instead of printing past the bottom", () => {
+    const longTitle = "Supervisor, Laboratories & Educational Technology, Office of the Vice President for Academic Affairs and Research";
+    const doc = renderVpaaPdf(buildVpaaModel(rows, NOW), {
+      signatories: normalizeSignatories({ preparedBy: { name: "A", title: longTitle }, notedBy: { name: "B", title: longTitle } }),
+    });
+    for (const [i, page] of pagesOf(doc).entries())
+      for (const r of runs(page)) if (!isFooter(r.text)) expect(r.yMm, `page ${i + 1}: ${r.text}`).toBeLessThanOrEqual(SAFE_BOTTOM_MM);
   });
 });

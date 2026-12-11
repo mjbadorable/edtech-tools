@@ -3,7 +3,9 @@ import {
   rawRowSchema,
   normalizeTeacherName,
   buildClasses,
+  classifyApprovalStage,
   classifyFaculty,
+  computeApprovalSummary,
   computeReport,
   parseRows,
   listFaculty,
@@ -393,5 +395,54 @@ describe("filterRowsByProgram", () => {
   it("can be limited to one college and returns nothing for an unknown program", () => {
     expect(filterRowsByProgram(mixed, "BS IT", "Some Other College")).toEqual([]);
     expect(filterRowsByProgram(mixed, "NOPE")).toEqual([]);
+  });
+});
+
+describe("approval pipeline tracking", () => {
+  it("classifies rows into Completed, Submitted to Dean, Submitted to Program Head, and Pending", () => {
+    expect(
+      classifyApprovalStage({ Status: "Submitted", "Status by Program Head": "Approved", "Status by Dean": "Approved" }),
+    ).toBe("COMPLETED");
+    expect(
+      classifyApprovalStage({ Status: "Submitted", "Status by Program Head": "Approved", "Status by Dean": "Pending" }),
+    ).toBe("SUBMITTED_TO_DEAN");
+    expect(
+      classifyApprovalStage({ Status: "Submitted", "Status by Program Head": "Pending", "Status by Dean": "Pending" }),
+    ).toBe("SUBMITTED_TO_PROGRAM_HEAD");
+    expect(
+      classifyApprovalStage({ Status: "Pending", "Status by Program Head": "Pending", "Status by Dean": "Pending" }),
+    ).toBe("PENDING");
+  });
+
+  it("rolls up approval counts across university, college, and program scopes", () => {
+    const rows: RawRow[] = [
+      row({ "College Name": "College of Business", "Section Name": "BSA 1-A", exam: "Prelim", Status: "Submitted", "Status by Program Head": "Approved", "Status by Dean": "Approved" }),
+      row({ "College Name": "College of Business", "Section Name": "BSA 1-A", exam: "Mid Term", Status: "Submitted", "Status by Program Head": "Approved", "Status by Dean": "Pending" }),
+      row({ "College Name": "College of Business", "Section Name": "BSA 1-A", exam: "Final", Status: "Submitted", "Status by Program Head": "Pending", "Status by Dean": "Pending" }),
+      row({ "College Name": "College of Business", "Section Name": "BSBA 1-A", exam: "Final", Status: "Pending", "Status by Program Head": "Pending", "Status by Dean": "Pending" }),
+    ];
+
+    const rep = computeReport(rows);
+    expect(rep.university.approvals).toEqual({
+      completed: 1,
+      submittedToDean: 1,
+      submittedToProgramHead: 1,
+      pending: 1,
+      total: 4,
+    });
+
+    const bsa = computeApprovalSummary(rows, "College of Business", "BSA");
+    expect(bsa).toEqual({
+      completed: 1,
+      submittedToDean: 1,
+      submittedToProgramHead: 1,
+      pending: 0,
+      total: 3,
+    });
+
+    const [faculty] = listFaculty(rows, "College of Business", "BSA");
+    expect(faculty.classes[0].prelimStage).toBe("COMPLETED");
+    expect(faculty.classes[0].midTermStage).toBe("SUBMITTED_TO_DEAN");
+    expect(faculty.classes[0].finalStage).toBe("SUBMITTED_TO_PROGRAM_HEAD");
   });
 });

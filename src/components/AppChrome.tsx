@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClipboardCheck, Command, FileSpreadsheet, LayoutGrid, Menu, Search, Terminal, UsersRound, X } from 'lucide-react';
+import { ClipboardCheck, Command, FileSpreadsheet, LayoutGrid, Menu, Search, UsersRound, X } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 const FOCUS =
@@ -128,11 +128,11 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
     <div className="flex h-full flex-col bg-qa-s1 text-qa-ink">
       {/* Brand Header */}
       <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-hair px-3.5">
-        <Link href="/" className={`inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-qa-ink ${FOCUS}`}>
-          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-hair bg-qa-s3 text-qa-ink">
-            <Terminal className="h-3.5 w-3.5" aria-hidden />
-          </span>
-          <span>EdTech Tools</span>
+        <Link
+          href="/"
+          className={`inline-flex items-center font-pixel text-[15px] font-bold uppercase leading-none tracking-[0.06em] text-qa-ink transition-opacity hover-fine:opacity-85 ${FOCUS}`}
+        >
+          EDTECH TOOLS
         </Link>
         {inDrawer ? (
           <button

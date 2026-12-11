@@ -97,6 +97,32 @@ Verified: `npm run typecheck`, `npm test` (200 passing), `npm run build`.
 - **Privacy principle:** satisfied by the status bar line, the homepage tool specs and the pipeline note. The long "About your data" section was intentionally removed (PRODUCT.md).
 - **Local-only:** `.impeccable/` (audit screenshots and reports) is gitignored.
 
+## 9. Pixel wordmark and Overview banner
+- `EDTECH TOOLS` uses **Silkscreen** (`font-pixel`, `next/font/google`) in the sidebar and mobile drawer (`AppChrome.tsx`). It's for the wordmark only; don't use it for body text or labels.
+- `src/components/PixelBannerStrip.tsx` is a pure-SVG strip at the bottom of the `/` command header with a **Walker / Space** toggle (28px, focus ring). It's `aria-hidden` decoration.
+  - The walker track spans the strip (`inset-x-0`), and `@keyframes pixelWalkAcross` goes to `translateX(100%)` of the **strip**. Never use viewport units (`100vw`), which overshoot on wide screens.
+  - Every animation is turned off under `prefers-reduced-motion` (globals.css), leaving a static scene.
+
+## 10. Grade report: submission and approval pipeline, status-filtered PDFs, e-signatures
+- **Data truth (confirmed against a real 9,877-row MasterSoft export, 2026-12-11):** `Status by Program Head` and `Status by Dean` literally contain **"Approved"** or **"Pending"**. `classifyApprovalStage` in `src/lib/grade-engine/index.ts` matches only "APPROVED" (case-insensitive):
+  - not `Status = Submitted` → `PENDING`
+  - submitted, Program Head not approved → `SUBMITTED_TO_PROGRAM_HEAD`
+  - Program Head approved → `SUBMITTED_TO_DEAN`
+  - both approved → `COMPLETED`
+  - Counted per class × exam period; when rows repeat, the most advanced stage wins.
+- **UI:** the approval pipeline panel and three columns (Completed, @ Dean, @ Prog. Head) on `/grade-report`; the pipeline strip and stage pills in `DrillDownDrawer.tsx`; approval counts in Copy summary.
+- **Status filter:** the drawer's active tab (`NOT YET ENCODED` / `PARTIALLY ENCODED` / `FULLY ENCODED`) flows to `buildVpaaModel(..., statusFilter)` and `reportFileName(..., statusFilter)`.
+  - Only the **detail pages** are filtered; colleges and programs with 0 matches are dropped. Page 1 figures stay institution-wide and carry a "Filtered View" line.
+  - The letterhead nudge's reopen path keeps `{ college, program, statusFilter }`.
+- **E-signatures (`signatories.ts`, `SignatoriesModal.tsx`, `pdf.ts`):**
+  - Uploads are redrawn client-side onto a transparent 480×126 PNG and stored in `localStorage` only. The stored-value check accepts only `data:image/png|jpeg;base64` and is length-capped.
+  - The PDF stamps the image **before** the "Prepared by:" / "Noted by:" label, in a 49×12.9mm box starting below the label, so even an opaque (white-background) image can't hide the label or line.
+- **PDF Page 1 layout rules (`pdf.ts`), tested in `tests/vpaa-report.test.ts` ("audit regression"):**
+  - With 8 long-named colleges, Page 1 must hold the title, KPIs, progress, the approval strip, the 11-column summary (College column 58mm), the 6-item Definitions box and both signatures.
+  - If that ever can't fit: the **signatures stay on Page 1** and only the Definitions box moves to the top of page 2. If the summary itself fills Page 1, both move to page 2.
+  - The signature block height comes from the signatory titles (`signaturesHeight`), so a three-line title never crosses the 250mm safe bottom.
+  - Keep the approval definitions to one line each. If you add Page 1 content, re-run the 8-college regression test.
+
 ## Deploy notes
 - Convex functions don't deploy through Vercel (`build` is just `next build`). After changing anything in `convex/`, run:
   - `npx convex dev --once` to update the dev deployment, and

@@ -2,6 +2,8 @@
 export interface SignatoryInfo {
   name: string;
   title: string;
+  /** Optional transparent PNG/JPEG data URL stamped above the signature line on Page 1. */
+  signatureDataUrl?: string;
 }
 
 export interface ReportSignatories {
@@ -16,6 +18,9 @@ export const DEFAULT_SIGNATORIES: ReportSignatories = {
 
 export const SIGNATORIES_STORAGE_KEY = 'vpaa-report-signatories';
 const MAX_LEN = 120;
+const MAX_SIG_LEN = 400_000;
+// PNG/JPEG only: the two formats the PDF renderer stamps (uploads are always normalized to PNG).
+const SIG_DATA_URL_RE = /^data:image\/(?:png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/;
 
 function clean(v: unknown, fallback: string): string {
   if (typeof v !== 'string') return fallback;
@@ -23,13 +28,30 @@ function clean(v: unknown, fallback: string): string {
   return t || fallback; // a blank field falls back to the default instead of printing an empty signature
 }
 
+function cleanSignature(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const trimmed = v.trim();
+  if (!trimmed || trimmed.length > MAX_SIG_LEN) return undefined;
+  return SIG_DATA_URL_RE.test(trimmed) ? trimmed : undefined;
+}
+
 /** Accepts anything (stored JSON may be stale or hand-edited) and returns a complete, trimmed value. */
 export function normalizeSignatories(raw: unknown): ReportSignatories {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, Record<string, unknown> | undefined>;
   const d = DEFAULT_SIGNATORIES;
+  const prepSig = cleanSignature(r.preparedBy?.signatureDataUrl);
+  const notedSig = cleanSignature(r.notedBy?.signatureDataUrl);
   return {
-    preparedBy: { name: clean(r.preparedBy?.name, d.preparedBy.name), title: clean(r.preparedBy?.title, d.preparedBy.title) },
-    notedBy: { name: clean(r.notedBy?.name, d.notedBy.name), title: clean(r.notedBy?.title, d.notedBy.title) },
+    preparedBy: {
+      name: clean(r.preparedBy?.name, d.preparedBy.name),
+      title: clean(r.preparedBy?.title, d.preparedBy.title),
+      ...(prepSig ? { signatureDataUrl: prepSig } : {}),
+    },
+    notedBy: {
+      name: clean(r.notedBy?.name, d.notedBy.name),
+      title: clean(r.notedBy?.title, d.notedBy.title),
+      ...(notedSig ? { signatureDataUrl: notedSig } : {}),
+    },
   };
 }
 
