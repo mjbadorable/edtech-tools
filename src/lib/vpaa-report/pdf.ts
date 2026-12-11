@@ -455,12 +455,6 @@ function rowHeight(doc: jsPDF, c: FacultyGroup['classes'][number]): number {
 
 const BAR_H = 6.5;
 const TIER_HEAD_H = 7.5;
-const FIRST_BLOCK_MIN = 22; // header bar + one class row + breathing room
-const PROGRAM_GAP = 4;
-// Approximate height of a one-line program band + KPI box + progress bars (about 59-61 mm when rendered).
-// It only decides when to start a new page; the keep-with-next margin below absorbs the 3-5 mm of slack,
-// and the layout tests assert that nothing is ever drawn past SAFE_BOTTOM_MM.
-const PROGRAM_BODY_H = 54;
 
 /** Room a faculty block needs before it may start on this page (mirrors the split rule in placeFaculty). */
 function facultyNeed(doc: jsPDF, f: FacultyGroup): number {
@@ -651,15 +645,10 @@ function drawDetail(ctx: Ctx) {
     y += 11;
 
     g.programs.forEach((p, i) => {
-      // Programs flow on; start a new page only when the header, KPI box and bars (plus the start of
-      // the first status group, so they are never left alone at the bottom) do not fit.
-      const bandLines = (doc.splitTextToSize(formatProgramLabel(p.summary.program), CONTENT_W - 8) as string[]).length;
-      const need = bandLines * 4.4 + 3.4 + PROGRAM_BODY_H + TIER_HEAD_H + FIRST_BLOCK_MIN;
-      if (SAFE_BOTTOM_MM - y < need) {
+      // Every program begins cleanly at the top of its own page so no two programs ever share a page.
+      if (i > 0) {
         ctx.addPage();
         y = SAFE_TOP_MM + 9;
-      } else if (i > 0) {
-        y += PROGRAM_GAP;
       }
       y = drawProgramIntro(ctx, p, y);
       y = drawFacultyTier(ctx, y, 'NOT YET ENCODED', p.notYet);
