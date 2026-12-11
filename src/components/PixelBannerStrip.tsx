@@ -106,7 +106,100 @@ export function PixelBannerStrip() {
         ) : (
           <div className="relative h-full w-full">
             {/* Scrolling pixel starfield */}
-            <div className="pixel-stars absolute inset-0 opacity-40" />
+            <div className="pixel-stars absolute inset-0 opacity-50" />
+
+            {/* Distant ringed pixel planet (slow background parallax) */}
+            <div className="pixel-planet-drift absolute inset-x-0 top-1.5">
+              <svg
+                width="30"
+                height="20"
+                viewBox="0 0 15 10"
+                shapeRendering="crispEdges"
+                className="block text-qa-ink3 opacity-60"
+              >
+                {/* Back ring */}
+                <rect x="0" y="5" width="3" height="1" fill="#d25611" opacity="0.7" />
+                <rect x="12" y="4" width="3" height="1" fill="#d25611" opacity="0.7" />
+                {/* Planet sphere */}
+                <rect x="5" y="1" width="5" height="1" fill="currentColor" />
+                <rect x="4" y="2" width="7" height="6" fill="currentColor" />
+                <rect x="5" y="8" width="5" height="1" fill="currentColor" />
+                {/* Surface crater */}
+                <rect x="6" y="3" width="2" height="1" className="fill-qa-bg" opacity="0.45" />
+                <rect x="8" y="6" width="1" height="1" className="fill-qa-bg" opacity="0.45" />
+                {/* Front ring */}
+                <rect x="2" y="5" width="11" height="1" fill="#d25611" />
+                <rect x="1" y="6" width="4" height="1" fill="#d25611" opacity="0.8" />
+                <rect x="10" y="4" width="4" height="1" fill="#d25611" opacity="0.8" />
+              </svg>
+            </div>
+
+            {/* Small distant pixel moon */}
+            <div className="pixel-moon-drift absolute inset-x-0 bottom-1.5">
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 7 7"
+                shapeRendering="crispEdges"
+                className="block text-qa-ink4 opacity-45"
+              >
+                <rect x="2" y="0" width="3" height="1" fill="currentColor" />
+                <rect x="1" y="1" width="5" height="5" fill="currentColor" />
+                <rect x="2" y="6" width="3" height="1" fill="currentColor" />
+                <rect x="2" y="2" width="1" height="1" className="fill-qa-bg" opacity="0.6" />
+                <rect x="4" y="4" width="1" height="1" className="fill-qa-bg" opacity="0.6" />
+              </svg>
+            </div>
+
+            {/* Drifting pixel space rocks / asteroids */}
+            <div className="pixel-rock-1 absolute inset-x-0 top-2">
+              <svg
+                width="14"
+                height="12"
+                viewBox="0 0 7 6"
+                shapeRendering="crispEdges"
+                className="block text-qa-ink3"
+              >
+                <rect x="2" y="0" width="3" height="1" fill="currentColor" />
+                <rect x="1" y="1" width="5" height="3" fill="currentColor" />
+                <rect x="0" y="2" width="1" height="2" fill="currentColor" />
+                <rect x="6" y="2" width="1" height="1" fill="currentColor" />
+                <rect x="2" y="4" width="4" height="1" fill="currentColor" />
+                <rect x="2" y="2" width="1" height="1" className="fill-qa-bg" opacity="0.5" />
+                <rect x="4" y="3" width="1" height="1" className="fill-qa-bg" opacity="0.5" />
+              </svg>
+            </div>
+            <div className="pixel-rock-2 absolute inset-x-0 bottom-2">
+              <svg
+                width="12"
+                height="10"
+                viewBox="0 0 6 5"
+                shapeRendering="crispEdges"
+                className="block text-qa-ink4"
+              >
+                <rect x="1" y="0" width="3" height="1" fill="currentColor" />
+                <rect x="0" y="1" width="5" height="2" fill="currentColor" />
+                <rect x="1" y="3" width="4" height="1" fill="currentColor" />
+                <rect x="2" y="4" width="2" height="1" fill="currentColor" />
+                <rect x="2" y="1" width="1" height="1" className="fill-qa-bg" opacity="0.5" />
+              </svg>
+            </div>
+
+            {/* Floating pixel debris specks */}
+            <div className="pixel-debris-1 absolute inset-x-0 top-1.5">
+              <svg width="24" height="10" viewBox="0 0 12 5" shapeRendering="crispEdges" className="block text-qa-ink4">
+                <rect x="0" y="1" width="2" height="1" fill="currentColor" />
+                <rect x="6" y="4" width="1" height="1" fill="currentColor" />
+                <rect x="10" y="0" width="2" height="2" fill="currentColor" opacity="0.7" />
+              </svg>
+            </div>
+            <div className="pixel-debris-2 absolute inset-x-0 bottom-1">
+              <svg width="22" height="8" viewBox="0 0 11 4" shapeRendering="crispEdges" className="block text-qa-ink4">
+                <rect x="1" y="2" width="2" height="1" fill="currentColor" />
+                <rect x="5" y="0" width="1" height="1" fill="currentColor" />
+                <rect x="9" y="3" width="2" height="1" fill="currentColor" opacity="0.75" />
+              </svg>
+            </div>
 
             {/* Player Space Impact starfighter */}
             <div className="pixel-ship-bob absolute left-4 top-1/2 -translate-y-1/2">
@@ -128,11 +221,11 @@ export function PixelBannerStrip() {
             </div>
 
             {/* Laser bolts */}
-            <div className="pixel-laser-1 absolute left-11 top-1/2 h-[2px] w-3 -translate-y-1/2 bg-qa-brand" />
-            <div className="pixel-laser-2 absolute left-11 top-1/2 h-[2px] w-3 -translate-y-1/2 bg-qa-brand" />
+            <div className="pixel-laser-1 absolute left-11 right-0 top-1/2 h-[2px] -translate-y-1/2"><div className="h-full w-3 bg-qa-brand" /></div>
+            <div className="pixel-laser-2 absolute left-11 right-0 top-1/2 h-[2px] -translate-y-1/2"><div className="h-full w-3 bg-qa-brand" /></div>
 
             {/* Incoming pixel invaders */}
-            <div className="pixel-invader-1 absolute right-0 top-1.5">
+            <div className="pixel-invader-1 absolute inset-x-0 top-2">
               <svg
                 width="18"
                 height="12"
@@ -151,7 +244,7 @@ export function PixelBannerStrip() {
                 <rect x="7" y="4" width="1" height="1" fill="currentColor" />
               </svg>
             </div>
-            <div className="pixel-invader-2 absolute right-0 bottom-1.5">
+            <div className="pixel-invader-2 absolute inset-x-0 bottom-2">
               <svg
                 width="16"
                 height="10"
