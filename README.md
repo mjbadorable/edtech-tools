@@ -61,6 +61,8 @@ edtech-tools/
 
 ## System Architecture
 
+### Grade Encoding Report Pipeline (Local-First)
+
 ```mermaid
 flowchart LR
   X["MasterSoft .xlsx / .xls"] -->|SheetJS in-memory| P["grade-engine (Zod + Alignment)"]
@@ -68,6 +70,26 @@ flowchart LR
   D -->|buildVpaaModel| M["vpaa-report Model & Summary"]
   M -->|jsPDF + IndexedDB Letterhead| PDF["In-Browser Preview & A4 PDF"]
 ```
+
+### QA Tracker — Edit Milestone Component & Data Propagation
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/qa-edit-milestone-topology-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/diagrams/qa-edit-milestone-topology-light.svg" />
+  <img alt="Edit Milestone Component & Data Propagation" src="./docs/diagrams/qa-edit-milestone-topology-light.svg" />
+</picture>
+
+*Shows how the portaled Edit Milestone dialog (`TimelineSection.tsx`), custom `QaMenu` pickers (`QaMenu.tsx`), and `QaTrackerClient` connect through `qaApi.updateMilestone` (`convexRefs.ts`) to the passcode-gated Convex `updateMilestone` mutation (`convex/qaTracker.ts`).*
+
+### QA Tracker — Modal, Escape & Convex Save Sequence
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/diagrams/qa-edit-milestone-flow-dark.svg" />
+  <source media="(prefers-color-scheme: light)" srcset="./docs/diagrams/qa-edit-milestone-flow-light.svg" />
+  <img alt="Modal, Escape & Convex Save Sequence" src="./docs/diagrams/qa-edit-milestone-flow-light.svg" />
+</picture>
+
+*Traces opening the portaled dialog above the sticky header, intercepting `Escape` in the capture phase inside nested `QaMenu` dropdowns, and patching `qaMilestones` and `qaSystems.updatedAt` in Convex.*
 
 ---
 
