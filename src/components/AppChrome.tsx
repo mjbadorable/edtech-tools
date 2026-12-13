@@ -40,7 +40,6 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
   const router = useRouter();
   const isQa = pathname.startsWith('/qa-tracker');
-  const isGrade = pathname.startsWith('/grade-report');
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -278,15 +277,6 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
             <ThemeToggle
               className={`relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-hair bg-qa-s1 text-qa-ink2 transition-colors hover-fine:bg-qa-s3 hover-fine:text-qa-ink ${FOCUS}`}
             />
-
-            {!isGrade && (
-              <Link
-                href="/grade-report"
-                className={`hidden h-9 items-center justify-center rounded-md bg-qa-accent px-3 text-xs font-semibold text-qa-primary-fg transition-colors hover-fine:bg-qa-accent-h sm:inline-flex ${FOCUS}`}
-              >
-                Open Grade Report
-              </Link>
-            )}
           </div>
         </header>
 
