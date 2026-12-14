@@ -29,7 +29,7 @@ Verified: `npm run typecheck`, `npm test` (200 passing), `npm run build`.
 - Backend: `convex/qaTracker.ts` → `updateSystemName` mutation.
   - Args: `{ passcode: v.string(), systemId: v.id('qaSystems'), name: v.string() }`; calls `requirePasscode` first, same as the other mutations.
   - Name is cleaned by `cleanSystemName` in `convex/qaSystemName.ts`: collapses whitespace, trims, caps at 100 characters, throws on empty.
-- Client ref: `src/lib/qa-tracker/convexRefs.ts` → `qaApi.updateSystemName`.
+- Client adapter: `src/lib/qa-tracker/convexWorkspaceAdapter.ts` (typed via `convex/_generated/api`) → `workspace.ts`.
 - UI: `src/app/qa-tracker/QaTrackerClient.tsx`
   - A pencil button next to the system name opens an inline form (full-width input, Save/Cancel). Escape cancels; focus returns to the pencil.
   - Saving an unchanged name just closes the form. While editing, the "Switch system" menu is hidden.
@@ -124,7 +124,8 @@ Verified: `npm run typecheck`, `npm test` (200 passing), `npm run build`.
   - Keep the approval definitions to one line each. If you add Page 1 content, re-run the 8-college regression test.
 
 ## 11. Edit Milestone modal, `QaSelectField` & `MilestonePatch`
-- **Backend (`convex/qaTracker.ts`, `src/lib/qa-tracker/convexRefs.ts`):** `updateMilestone` mutation (passcode-gated, `title >= 2` chars, `trimCap` caps, patches `qaMilestones` and `qaSystems.updatedAt`). Shared `MilestonePatch` `type` lives in `src/lib/qa-tracker/types.ts`.
+- **Backend (`convex/qaTracker.ts`, `convex/_generated/api`):** `updateMilestone` mutation (passcode-gated, `title >= 2` chars, `trimCap` caps, patches `qaMilestones` and `qaSystems.updatedAt`). Shared `MilestonePatch` `type` lives in `src/lib/qa-tracker/types.ts`.
+- **QA Workspace (`workspace.ts`, `QaWorkspaceProvider.tsx`, adapters):** All QA tracker mutations, error unwrapping (`cleanError`), toast feedback, and lossless JSON/Excel import-export live behind `QaWorkspaceAdapter` (`convexWorkspaceAdapter.ts` in prod, `inMemoryWorkspaceAdapter.ts` in tests and `/qa-tracker/preview`). `convexRefs.ts` is deleted.
 - **UI (`src/app/qa-tracker/EditMilestoneModal.tsx`, `src/components/qa/QaSelectField.tsx`):**
   - Opened from row `⋯` → **Edit milestone** or Calendar view → **Edit**.
   - Portaled to `document.body` (`createPortal`) so it renders above the sticky `z-40` header and `.qa-stagger` transform layers.

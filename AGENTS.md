@@ -10,6 +10,7 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Context Pointers
 
+- **Naming domain concepts or modules:** read `GLOSSARY.md`.
 - **Editing `/qa-tracker` or `/grade-report`:** read `docs/handoff-qa-tracker-claude.md` for scroll-box (`data-qa-scroll`), portal, approval-pipeline, and PDF layout invariants.
 - **Changing UI, tokens, or layout:** read `DESIGN.md` ("The Operations IDE") and `PRODUCT.md`.
 - **Running `/code-review` or pre-deploy audits:** read `CODING_STANDARDS.md`.

@@ -74,4 +74,32 @@ describe("repo hygiene & pre-passcode privacy guards", () => {
     }
     expect(hits, hits.join("\n")).toEqual([]);
   });
+
+  it("pins xlsx in package.json to the patched SheetJS CDN tarball (never vulnerable npm 0.18.x)", () => {
+    const pkg = JSON.parse(readFileSync(join(ROOT, "package.json"), "utf8")) as {
+      dependencies?: Record<string, string>;
+    };
+    expect(pkg.dependencies?.xlsx ?? "").toMatch(/^https:\/\/cdn\.sheetjs\.com\/xlsx-0\.20\./);
+  });
+
+  it("routes every Excel read() in src/ through src/lib/xlsx-guard.ts", () => {
+    const guardRel = join("src", "lib", "xlsx-guard.ts");
+    const files = walk(join(ROOT, "src"), [".ts", ".tsx"]);
+    const hits: string[] = [];
+    for (const file of files) {
+      const rel = relative(ROOT, file);
+      if (rel === guardRel) continue;
+      const content = readFileSync(file, "utf8");
+      if (/import\s*\{[^}]*\bread\b[^}]*\}\s*from\s*['"]xlsx['"]/.test(content)) {
+        hits.push(rel);
+      }
+    }
+    expect(hits, hits.join("\n")).toEqual([]);
+  });
+
+  it("blocks /qa-tracker/preview outside development via notFound()", () => {
+    const content = readFileSync(join(ROOT, "src", "app", "qa-tracker", "preview", "page.tsx"), "utf8");
+    expect(content).toContain("process.env.NODE_ENV !== 'development'");
+    expect(content).toContain("notFound()");
+  });
 });

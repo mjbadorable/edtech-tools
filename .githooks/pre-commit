@@ -28,5 +28,10 @@ fi
 if git diff --cached --name-only -- 'convex/' | grep -q .; then
   echo ""
   echo "[pre-commit] convex/ files staged — remember to run 'npx convex deploy --yes' before pushing to Vercel."
+  if git diff --cached --name-only -- 'convex/' | grep -qv '^convex/_generated/'; then
+    if ! git diff --cached --name-only -- 'convex/_generated/' | grep -q .; then
+      echo "[pre-commit] convex/_generated/ is not staged — run 'npx convex codegen' if function signatures or exports changed."
+    fi
+  fi
   echo ""
 fi
