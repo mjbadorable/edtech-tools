@@ -8,8 +8,9 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 <!-- END:nextjs-agent-rules -->
 
-## Recent changes (read before editing /qa-tracker)
+## Context Pointers
 
-See `docs/handoff-qa-tracker-claude.md` for what changed most recently in the QA System Tracker: the bug log scroll box, drop-up menus, system rename and module health. Two key rules:
-- Scroll containers that hold a `QaMenu` need `data-qa-scroll`.
-- Changes under `convex/` need `npx convex deploy` for production; Vercel doesn't deploy Convex.
+- **Editing `/qa-tracker` or `/grade-report`:** read `docs/handoff-qa-tracker-claude.md` for scroll-box (`data-qa-scroll`), portal, approval-pipeline, and PDF layout invariants.
+- **Changing UI, tokens, or layout:** read `DESIGN.md` ("The Operations IDE") and `PRODUCT.md`.
+- **Running `/code-review` or pre-deploy audits:** read `CODING_STANDARDS.md`.
+- **Changing `convex/`:** deploy Convex (`npx convex deploy --yes`) before pushing frontend changes to Vercel; Vercel does not deploy Convex.
