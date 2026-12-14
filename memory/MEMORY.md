@@ -23,4 +23,5 @@ Granular historical branch handoffs (2026-11-10 to 2026-12-10) are archived in `
 ## Known Tooling Gotchas
 - **Windows drive case:** Run `npm test` from an uppercase `C:/...` path; lowercase `c:` can double-load Vitest.
 - **Dev QA preview:** Start dev with `NEXT_PUBLIC_QA_PREVIEW=1` to inspect `/qa-tracker/preview` with synthetic fixtures without needing `.env.local` passcode access (returns 404 in production).
-- **Existing advisory:** `npm audit` flags `xlsx` 0.18.5 (no upstream fix); tracked in Obsidian next steps.
+- **SheetJS source:** `xlsx` is pinned to the official CDN tarball `https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz` (sha512 `oLDq3jw7…H+3AJA==`); npm's registry copy stops at the vulnerable 0.18.5, so never `npm i xlsx` by name. Branch `fix/xlsx-security-caps` (2026-12-14): `npm audit` 4 high → 3 high (remaining: `convex`/`ws`, `dompurify` — out of scope).
+- **Workbook caps (`src/lib/xlsx-guard.ts`):** every Excel read goes through `readWorkbookGuarded` / `readFirstSheetJson` — 20 MB, 30 sheets, 50,000 rows per sheet (`sheetRows` + `!fullref`, so oversized sheets are rejected, not truncated). Check `File.size` with `assertWorkbookFileSize` before reading. 242/242 tests; browser-verified 9,877-row export parses with 0 network requests.

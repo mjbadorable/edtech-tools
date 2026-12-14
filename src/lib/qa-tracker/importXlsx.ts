@@ -3,7 +3,8 @@
  * test-case tabs. Nothing here touches the network. Tabs that hold accounts, passwords or portal
  * links are never read into the result (see `isSensitiveSheetName` / `hasSensitiveHeader`).
  */
-import { read, utils } from 'xlsx';
+import { utils, type WorkBook } from 'xlsx';
+import { WORKBOOK_LIMITS, WorkbookLimitError, readWorkbookGuarded, type WorkbookLimits } from '../xlsx-guard';
 import { MAX_IMPORT_ITEMS, bugKey, milestoneKey, testCaseKey } from '../../../convex/qaImportKeys';
 import {
   qaBugInputSchema,
@@ -325,14 +326,18 @@ function sheetKind(name: string): SheetKind {
   return 'unknown';
 }
 
-/** Parse a QA workbook held in memory. Throws only when the bytes are not a workbook at all. */
-export function parseQaWorkbook(data: ArrayBuffer | Uint8Array): QaImportResult {
+/**
+ * Parse a QA workbook held in memory. Throws when the bytes are not a workbook, or when the file
+ * is over a size, sheet-count or row cap (see `WORKBOOK_LIMITS`).
+ */
+export function parseQaWorkbook(data: ArrayBuffer | Uint8Array, limits: WorkbookLimits = WORKBOOK_LIMITS): QaImportResult {
   const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
   assertWorkbookBytes(bytes);
-  let wb: ReturnType<typeof read>;
+  let wb: WorkBook;
   try {
-    wb = read(bytes, { type: 'array' });
-  } catch {
+    wb = readWorkbookGuarded(bytes, limits);
+  } catch (e) {
+    if (e instanceof WorkbookLimitError) throw e;
     throw new Error('Could not read that file as an Excel workbook.');
   }
 

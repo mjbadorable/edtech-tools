@@ -190,7 +190,8 @@ describe("parseRows", () => {
 
 describe("xlsx round trip (same options as the upload page)", () => {
   it("parses a workbook with numeric cells into a report", async () => {
-    const { read, write, utils } = await import("xlsx");
+    const { write, utils } = await import("xlsx");
+    const { readFirstSheetJson } = await import("../src/lib/xlsx-guard");
     const data = [...ug([true, true, true]), ...grad(true, { "Teacher Name": "Ana Cruz" })].map((r) => ({
       ...r,
       "Section Name": r["Section Name"] === "BSCE-1A" ? 101 : r["Section Name"],
@@ -198,8 +199,7 @@ describe("xlsx round trip (same options as the upload page)", () => {
     const wb = utils.book_new();
     utils.book_append_sheet(wb, utils.json_to_sheet(data), "Sheet1");
     const buf = write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
-    const sheet = read(buf, { type: "array" });
-    const raw = utils.sheet_to_json<unknown>(sheet.Sheets[sheet.SheetNames[0]], { defval: null, raw: false });
+    const raw = readFirstSheetJson(buf);
     const { rows, errors } = parseRows(raw);
     expect(errors).toEqual([]);
     expect(computeReport(rows).university.counts["FULLY ENCODED"]).toBe(2);
