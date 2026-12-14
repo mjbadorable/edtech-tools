@@ -1,0 +1,288 @@
+import { describe, it, expect } from 'vitest';
+import { utils, write } from 'xlsx';
+import {
+  buildQaBackup,
+  cleanError,
+  createQaWorkspaceActions,
+  type QaNotice,
+  type QaWorkspaceAdapter,
+} from '../src/lib/qa-tracker/workspace';
+import {
+  createInMemoryQaWorkspaceAdapter,
+  type InMemoryQaWorkspaceAdapter,
+} from '../src/lib/qa-tracker/inMemoryWorkspaceAdapter';
+import { parseQaWorkbook } from '../src/lib/qa-tracker/importXlsx';
+import { parseQaBackupJson } from '../src/lib/qa-tracker/metrics';
+import { CATEGORY_COLORS, type QaTestCaseDraft } from '../src/lib/qa-tracker/types';
+
+/** A workspace driven only through its public interface, with every toast captured. */
+function setup(
+  adapter: QaWorkspaceAdapter & Pick<InMemoryQaWorkspaceAdapter, 'getSnapshot'> = createInMemoryQaWorkspaceAdapter(),
+) {
+  const notices: QaNotice[] = [];
+  const ws = createQaWorkspaceActions({
+    adapter,
+    getSnapshot: adapter.getSnapshot,
+    notify: (tone, text) => notices.push({ tone, text }),
+  });
+  return { adapter, ws, notices, snap: () => adapter.getSnapshot() };
+}
+
+const SYSTEM = { name: 'Work Flow Deliverable Management System', code: 'wfdms', environmentUrl: '', owner: 'EdTech', version: '' };
+
+/** A test case carrying every optional field the old import and backup paths dropped. */
+const FULL_CASE: QaTestCaseDraft = {
+  code: 'ADM-01',
+  module: 'Admin',
+  testType: 'Negative',
+  roleScope: 'Super Admin',
+  scenario: 'S'.repeat(400),
+  expectedResult: 'Role picker appears after login',
+  actualResult: 'Picker missing on second login',
+  bugTicket: 'ADM-001',
+  testedBy: 'QA Lead',
+  dateTested: '2026-12-01',
+  status: 'Major',
+  notes: 'Retest after hotfix',
+};
+
+describe('QA Workspace: systems', () => {
+  it('creates, renames, moves phase, and deletes a system with toasts', async () => {
+    const { ws, notices, snap } = setup();
+    const id = await ws.createSystem(SYSTEM);
+    expect(id).toBeTruthy();
+    expect(snap().systems[0]).toMatchObject({ code: 'WFDMS', phase: 'In QA' });
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: 'Registered WFDMS.' });
+
+    expect(await ws.renameSystem(id!, '  WFDMS   v2 ')).toBe(true);
+    expect(snap().systems[0].name).toBe('WFDMS v2');
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: 'System name updated.' });
+
+    expect(await ws.renameSystem(id!, '   ')).toBe(false);
+    expect(notices.at(-1)).toEqual({ tone: 'error', text: 'System name cannot be empty.' });
+
+    expect(await ws.setSystemPhase(id!, 'UAT')).toBe(true);
+    expect(snap().systems[0].phase).toBe('UAT');
+
+    await ws.addMilestone(id!, { title: 'Kickoff', phase: 'Phase 1', targetDate: '', owner: '' });
+    expect(await ws.deleteSystem(id!)).toBe(true);
+    expect(snap().systems).toHaveLength(0);
+    expect(snap().milestones).toHaveLength(0);
+  });
+});
+
+describe('QA Workspace: milestones', () => {
+  it('adds, edits every field, changes status and phase, and deletes', async () => {
+    const { ws, notices, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    expect(await ws.addMilestone(sys, { title: 'UAT Walkthrough', phase: 'Phase 2', targetDate: '2026-12-20', owner: 'QA' })).toBe(true);
+    const ms = snap().milestones[0];
+    expect(ms).toMatchObject({ title: 'UAT Walkthrough', phase: 'Phase 2', status: 'Not Started', sortOrder: 0 });
+
+    const patch = { title: 'UAT Sign-off', phase: 'Phase 3', targetDate: '2026-12-28', status: 'In Progress' as const, owner: 'Registrar', notes: 'Bring checklist' };
+    expect(await ws.updateMilestone(ms.id, patch)).toBe(true);
+    expect(snap().milestones[0]).toMatchObject(patch);
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: '“UAT Sign-off” saved.' });
+
+    await ws.setMilestoneStatus(ms.id, 'Done');
+    expect(snap().milestones[0].status).toBe('Done');
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: '“UAT Sign-off” marked Done.' });
+
+    await ws.setMilestonePhase(ms.id, 'General');
+    expect(snap().milestones[0].phase).toBe('General');
+    expect(notices.at(-1)).toEqual({ tone: 'info', text: '“UAT Sign-off” moved to General.' });
+
+    expect(await ws.deleteMilestone(ms.id)).toBe(true);
+    expect(snap().milestones).toHaveLength(0);
+  });
+
+  it('rejects a one-letter title on edit and reports why', async () => {
+    const { ws, notices, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addMilestone(sys, { title: 'Kickoff', phase: 'Phase 1', targetDate: '', owner: '' });
+    const ms = snap().milestones[0];
+    const ok = await ws.updateMilestone(ms.id, { title: 'K', phase: 'Phase 1', targetDate: '', status: 'Done', owner: '', notes: '' });
+    expect(ok).toBe(false);
+    expect(notices.at(-1)).toEqual({ tone: 'error', text: 'Milestone title must be at least 2 characters.' });
+    expect(snap().milestones[0].title).toBe('Kickoff');
+  });
+});
+
+describe('QA Workspace: test cases, defects, and minutes', () => {
+  it('numbers new test cases, updates optional fields, and deletes', async () => {
+    const { ws, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    const input = { module: 'Login', testType: 'UI' as const, roleScope: 'Faculty', scenario: 'Open login', expectedResult: 'Form shows', testedBy: 'QA' };
+    await ws.addTestCase(sys, input);
+    await ws.addTestCase(sys, input);
+    expect(snap().testCases.map((t) => t.code)).toEqual(['TC-001', 'TC-002']);
+
+    const tc = snap().testCases[0];
+    expect(await ws.updateTestCase(tc.id, { status: 'Fail', actualResult: 'Blank page', bugTicket: 'BUG-9' })).toBe(true);
+    expect(snap().testCases[0]).toMatchObject({ status: 'Fail', actualResult: 'Blank page', bugTicket: 'BUG-9', roleScope: 'Faculty' });
+
+    expect(await ws.deleteTestCase(tc.id)).toBe(true);
+    expect(snap().testCases.map((t) => t.code)).toEqual(['TC-002']);
+  });
+
+  it('logs a defect, moves it through statuses with toasts, and deletes it', async () => {
+    const { ws, notices, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addBug(sys, { title: 'Save freezes', severity: 'High', testCaseCode: 'TC-001', actualResult: 'Spinner', expectedResult: 'Saved' });
+    const bug = snap().bugs[0];
+    expect(bug).toMatchObject({ status: 'Open', severity: 'High', stepsToReproduce: '' });
+
+    await ws.setBugStatus(bug.id, 'Retest');
+    expect(notices.at(-1)).toEqual({ tone: 'info', text: '“Save freezes” moved to Retest.' });
+    await ws.setBugStatus(bug.id, 'Closed');
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: '“Save freezes” moved to Closed.' });
+
+    expect(await ws.deleteBug(bug.id)).toBe(true);
+    expect(snap().bugs).toHaveLength(0);
+  });
+
+  it('records meeting minutes with an attached document and deletes them', async () => {
+    const { ws, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    const file = new File(['minutes'], 'mom.pdf', { type: 'application/pdf' });
+    expect(await ws.addMeeting(sys, { title: 'Week 1', meetingDate: '2026-12-02', attendees: 'QA, Dev', summary: 'Agreed scope', file })).toBe(true);
+    expect(snap().meetings[0]).toMatchObject({ title: 'Week 1', fileName: 'mom.pdf', fileType: 'application/pdf', fileSize: 7 });
+    expect(await ws.deleteMeeting(snap().meetings[0].id)).toBe(true);
+    expect(snap().meetings).toHaveLength(0);
+  });
+});
+
+describe('QA Workspace: categories', () => {
+  it('creates, renames, tags, auto-applies, and deletes categories per scope', async () => {
+    const { ws, notices, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addBug(sys, { title: 'Login fails', severity: 'High', testCaseCode: '', actualResult: '', expectedResult: '' });
+    const bugId = snap().bugs[0].id;
+
+    const api = () => ws.categoryApi(sys, 'bugs');
+    await api().create('Auth', CATEGORY_COLORS[0]);
+    await expect(api().create('auth', CATEGORY_COLORS[1])).rejects.toThrow('A category named "auth" already exists.');
+    const cat = api().categories[0];
+    expect(ws.categoryApi(sys, 'testCases').categories).toHaveLength(0);
+
+    await api().update(cat.id, 'Authentication', CATEGORY_COLORS[2]);
+    expect(api().categories[0]).toMatchObject({ name: 'Authentication', color: CATEGORY_COLORS[2] });
+
+    await api().setItem(bugId, [cat.id, cat.id, 'not-a-category']);
+    expect(snap().bugs[0].categoryIds).toEqual([cat.id]);
+
+    const result = await api().applyAuto([{ name: 'UI', itemIds: [bugId] }]);
+    expect(result).toEqual({ created: 1, tagged: 1 });
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: 'Auto-categorize applied: 1 new category, 1 item tagged.' });
+
+    await api().remove(cat.id);
+    expect(api().categories.map((c) => c.name)).toEqual(['UI']);
+    expect(snap().bugs[0].categoryIds).toHaveLength(1);
+  });
+});
+
+describe('QA Workspace: lossless backup and import', () => {
+  it('keeps every test-case field, a 400-character scenario, and milestone phase through import and backup', async () => {
+    const { ws, notices, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    const target = await ws.importWorkbook({
+      fileName: 'wfdms.xlsx',
+      activeSystem: snap().systems[0],
+      result: {
+        milestones: [{ title: 'Pilot Testing', phase: 'Phase 2', targetDate: '2026-12-10', status: 'In Progress', owner: 'QA', notes: '' }],
+        testCases: [FULL_CASE],
+        bugs: [],
+      },
+    });
+    expect(target).toBe(sys);
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: 'Imported into WFDMS: 1 milestones, 1 test cases, 0 bugs.' });
+
+    const stored = snap().testCases[0];
+    expect(stored).toMatchObject(FULL_CASE);
+    expect(stored.scenario).toHaveLength(400);
+
+    const backup = buildQaBackup(snap(), new Date('2026-12-14T00:00:00Z'));
+    const sysBackup = backup.systems[0];
+    expect(sysBackup.milestones[0].phase).toBe('Phase 2');
+    expect(sysBackup.testCases[0]).toEqual(FULL_CASE);
+
+    // The backup parses with the published schema and restores to the same backup.
+    const parsed = parseQaBackupJson(JSON.stringify(backup));
+    const fresh = setup();
+    const freshSys = (await fresh.ws.createSystem(SYSTEM))!;
+    await fresh.ws.importWorkbook({
+      fileName: 'backup.json',
+      activeSystem: fresh.snap().systems[0],
+      result: parsed.systems[0],
+    });
+    expect(freshSys).toBeTruthy();
+    expect(buildQaBackup(fresh.snap(), new Date('2026-12-14T00:00:00Z')).systems[0]).toEqual(sysBackup);
+  });
+
+  it('imports a real workbook into a new system named from the file and backs up its phases', async () => {
+    const { ws, snap } = setup();
+    const wb = utils.book_new();
+    utils.book_append_sheet(
+      wb,
+      utils.aoa_to_sheet([
+        ['TASK TITLE', 'RESPONSIBLE', 'START DATE', 'DUE DATE', 'COMPLETION'],
+        ['PHASE TWO', null, null, null, null],
+        ['Start of UAT', 'EdTech', 45636, 45639, 'Done'],
+      ]),
+      'WFDMS Timeline',
+    );
+    const result = parseQaWorkbook(new Uint8Array(write(wb, { type: 'array', bookType: 'xlsx' })));
+    const target = await ws.importWorkbook({ fileName: 'WFDMS QA.xlsx', activeSystem: null, result });
+    expect(snap().systems[0]).toMatchObject({ id: target, code: 'WFDMS', name: 'Work Flow Deliverable Management System' });
+    expect(buildQaBackup(snap(), new Date()).systems[0].milestones[0]).toMatchObject({ title: 'Start of UAT', phase: 'Phase 2', status: 'Done' });
+  });
+});
+
+describe('QA Workspace: error unwrapping and toasts', () => {
+  it('cleanError keeps only the server message from a Convex error', () => {
+    const raw = new Error('[CONVEX M(qaTracker:updateMilestone)] [Request ID: abc] Server Error\nUncaught Error: Milestone not found.\n    at handler (../convex/qaTracker.ts:280:31)');
+    expect(cleanError(raw, 'fallback')).toBe('Milestone not found.');
+    expect(cleanError(new Error('Plain message'), 'fallback')).toBe('Plain message');
+    expect(cleanError('not an error', 'fallback')).toBe('fallback');
+  });
+
+  it('turns an adapter rejection into one error toast and a false result, never a throw', async () => {
+    const base = createInMemoryQaWorkspaceAdapter();
+    const failing: QaWorkspaceAdapter = {
+      ...base,
+      updateBugStatus: () => Promise.reject(new Error('[CONVEX M(qaTracker:updateBugStatus)] Uncaught Error: Bug is locked. at handler')),
+      deleteTestCase: () => Promise.reject('offline'),
+    };
+    const { ws, notices, snap } = setup({ ...failing, getSnapshot: base.getSnapshot });
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addBug(sys, { title: 'Save freezes', severity: 'Low', testCaseCode: '', actualResult: '', expectedResult: '' });
+
+    await expect(ws.setBugStatus(snap().bugs[0].id, 'Closed')).resolves.toBe(false);
+    expect(notices.at(-1)).toEqual({ tone: 'error', text: 'Bug is locked.' });
+
+    await expect(ws.deleteTestCase('tc-1')).resolves.toBe(false);
+    expect(notices.at(-1)).toEqual({ tone: 'error', text: 'Could not delete the test case.' });
+    expect(notices.filter((n) => n.tone === 'error')).toHaveLength(2);
+  });
+});
+
+describe('importSystemData row normalising (shared by Convex and the in-memory adapter)', () => {
+  it('keeps the six optional test-case fields and caps scenario at 400 like createTestCase', async () => {
+    const { normalizeImportRows } = await import('../convex/qaImportKeys');
+    const rows = normalizeImportRows({
+      milestones: [{ title: ' Kickoff ', phase: ' Phase 3 ', targetDate: '', status: 'Done', owner: '', notes: '' }],
+      testCases: [{ ...FULL_CASE, scenario: 'x'.repeat(450), roleScope: 'r'.repeat(50) }],
+      bugs: [],
+    });
+    expect(rows.milestones[0]).toMatchObject({ title: 'Kickoff', phase: 'Phase 3' });
+    expect(rows.testCases[0]).toMatchObject({
+      testType: 'Negative',
+      roleScope: 'r'.repeat(40),
+      actualResult: FULL_CASE.actualResult,
+      bugTicket: FULL_CASE.bugTicket,
+      testedBy: FULL_CASE.testedBy,
+      dateTested: FULL_CASE.dateTested,
+    });
+    expect(rows.testCases[0].scenario).toHaveLength(400);
+  });
+});

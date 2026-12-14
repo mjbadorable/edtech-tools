@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Calendar, ExternalLink, FileText, MapPin, MoreHorizontal, Paperclip, Plus, Upload, Users } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
-import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
+import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import {
@@ -16,8 +16,9 @@ import {
   QA_TILE,
 } from '@/components/qa/styles';
 import { formatDisplayDate, formatFileSize } from '@/lib/qa-tracker/calendar';
-import type { QaMeeting, QaMilestone } from '@/lib/qa-tracker/types';
+import type { QaMilestone } from '@/lib/qa-tracker/types';
 import { completedMeetingsWithoutMinutes, filterByCategories } from '@/lib/qa-tracker/v2Helpers';
+import { useQaWorkspace } from './QaWorkspaceProvider';
 
 const MAX_BYTES = 15 * 1024 * 1024;
 
@@ -56,21 +57,11 @@ function parseMeetingSummary(summary: string): ParsedSummary {
   return { venue, bullets };
 }
 
-interface Props {
-  meetings: QaMeeting[];
-  milestones: QaMilestone[];
-  categoryApi: CategoryApi;
-  onCreate: (input: {
-    title: string;
-    meetingDate: string;
-    attendees: string;
-    summary: string;
-    file: File | null;
-  }) => Promise<void>;
-  onDelete: (meetingId: string) => Promise<void>;
-}
-
-export function MeetingsSection({ meetings, milestones, categoryApi, onCreate, onDelete }: Props) {
+export function MeetingsSection() {
+  const ws = useQaWorkspace();
+  const { meetings, milestones } = ws;
+  const categoryApi = ws.categoryApi('meetings');
+  const onDelete = ws.actions.deleteMeeting;
   const cat = useCategoryFilter(categoryApi);
   const shown = useMemo(() => filterByCategories(meetings, cat.selected), [meetings, cat.selected]);
   const [showAdd, setShowAdd] = useState(false);
@@ -104,25 +95,21 @@ export function MeetingsSection({ meetings, milestones, categoryApi, onCreate, o
     }
     setSaving(true);
     setError(null);
-    try {
-      await onCreate({
-        title: title.trim(),
-        meetingDate: meetingDate.trim(),
-        attendees: attendees.trim(),
-        summary: summary.trim(),
-        file,
-      });
-      setTitle('');
-      setAttendees('');
-      setSummary('');
-      setFile(null);
-      if (fileRef.current) fileRef.current.value = '';
-      setShowAdd(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save meeting minutes.');
-    } finally {
-      setSaving(false);
-    }
+    const saved = await ws.addMeeting({
+      title: title.trim(),
+      meetingDate: meetingDate.trim(),
+      attendees: attendees.trim(),
+      summary: summary.trim(),
+      file,
+    });
+    setSaving(false);
+    if (!saved) return; // the workspace showed the error; keep what was typed
+    setTitle('');
+    setAttendees('');
+    setSummary('');
+    setFile(null);
+    if (fileRef.current) fileRef.current.value = '';
+    setShowAdd(false);
   }
 
   return (

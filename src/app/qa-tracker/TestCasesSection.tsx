@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, MoreHorizontal, Plus } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
-import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
+import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaSearchInput } from '@/components/qa/QaSearchInput';
@@ -27,12 +27,12 @@ import { formatDisplayDate } from '@/lib/qa-tracker/calendar';
 import {
   MANUAL_QA_STATUSES,
   TEST_CASE_TYPES,
-  type QaBug,
   type QaTestCase,
   type TestCaseStatus,
   type TestCaseType,
 } from '@/lib/qa-tracker/types';
 import { computeModuleHealth, filterByCategories, findLinkedBugs, splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
+import { useQaWorkspace } from './QaWorkspaceProvider';
 
 const GUIDE: { key: TestCaseStatus; label: string; desc: string }[] = [
   { key: 'Pass', label: 'Passed', desc: 'Expected result verified cleanly.' },
@@ -53,55 +53,28 @@ const TYPE_LABEL: Record<TestCaseType, string> = {
 };
 
 interface Props {
-  testCases: QaTestCase[];
-  categoryApi: CategoryApi;
-  bugs: QaBug[];
   filter: 'All' | TestCaseStatus;
   onFilterChange: (f: 'All' | TestCaseStatus) => void;
   externalSearch?: string;
   onClearExternalSearch?: () => void;
   onJumpToBug?: (query: string) => void;
-  onAdd: (input: {
-    module: string;
-    testType: TestCaseType;
-    roleScope: string;
-    scenario: string;
-    expectedResult: string;
-    testedBy: string;
-  }) => Promise<void>;
-  onUpdate: (
-    testCaseId: string,
-    patch: {
-      testType?: TestCaseType;
-      roleScope?: string;
-      actualResult?: string;
-      bugTicket?: string;
-      testedBy?: string;
-      dateTested?: string;
-      notes?: string;
-      status?: TestCaseStatus;
-    },
-  ) => Promise<void>;
   onLogDefectFromCase: (tc: QaTestCase) => void;
   onExportMatrix: () => Promise<void>;
-  onDelete: (testCaseId: string) => Promise<void>;
 }
 
 export function TestCasesSection({
-  testCases,
-  categoryApi,
-  bugs,
   filter,
   onFilterChange,
   externalSearch,
   onClearExternalSearch,
   onJumpToBug,
-  onAdd,
-  onUpdate,
   onLogDefectFromCase,
   onExportMatrix,
-  onDelete,
 }: Props) {
+  const ws = useQaWorkspace();
+  const { testCases, bugs } = ws;
+  const categoryApi = ws.categoryApi('testCases');
+  const { updateTestCase: onUpdate, deleteTestCase: onDelete } = ws.actions;
   const [search, setSearch] = useState('');
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const cat = useCategoryFilter(categoryApi);
@@ -164,7 +137,7 @@ export function TestCasesSection({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!tcModule.trim() || !tcScenario.trim() || !tcExpected.trim()) return;
-    await onAdd({
+    const added = await ws.addTestCase({
       module: tcModule.trim(),
       testType: tcType,
       roleScope: tcRole.trim(),
@@ -172,6 +145,7 @@ export function TestCasesSection({
       expectedResult: tcExpected.trim(),
       testedBy: tcTester.trim(),
     });
+    if (!added) return; // the workspace showed the error; keep what was typed
     setTcScenario('');
     setTcExpected('');
     setShowAdd(false);
@@ -515,7 +489,7 @@ export function TestCasesSection({
                       <button
                         type="button"
                         onClick={async () => {
-                          await onUpdate(tc.id, draft);
+                          if (!(await onUpdate(tc.id, draft))) return;
                           setEditingId(null);
                           setDraft(null);
                         }}

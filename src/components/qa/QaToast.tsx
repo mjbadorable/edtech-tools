@@ -1,8 +1,9 @@
 'use client';
 
 import { X } from 'lucide-react';
+import type { QaNoticeTone } from '@/lib/qa-tracker/workspace';
 
-export type QaToastTone = 'ok' | 'info' | 'error';
+export type QaToastTone = QaNoticeTone;
 
 export interface QaToastMessage {
   id: number;

@@ -25,3 +25,80 @@ export function selectNewItems<T>(items: readonly T[], existing: ReadonlySet<str
   }
   return fresh;
 }
+
+const trimCap = (value: string, max: number) => value.trim().slice(0, max);
+
+type MilestoneRow = { title: string; phase?: string; targetDate: string; status: string; owner: string; notes: string };
+type TestCaseRow = {
+  code: string;
+  module: string;
+  testType?: string;
+  roleScope?: string;
+  scenario: string;
+  expectedResult: string;
+  actualResult?: string;
+  bugTicket?: string;
+  testedBy?: string;
+  dateTested?: string;
+  status: string;
+  notes: string;
+};
+type BugRow = {
+  title: string;
+  severity: string;
+  status: string;
+  testCaseCode: string;
+  stepsToReproduce: string;
+  actualResult: string;
+  expectedResult: string;
+};
+
+/**
+ * Trim and cap imported rows exactly as the single-item mutations do (createMilestone,
+ * createTestCase, createBug), keeping every optional test-case field, and drop rows that miss
+ * a required field. Used by importSystemData and the in-memory QA Workspace adapter.
+ */
+export function normalizeImportRows<M extends MilestoneRow, T extends TestCaseRow, B extends BugRow>(args: {
+  milestones: readonly M[];
+  testCases: readonly T[];
+  bugs: readonly B[];
+}) {
+  const milestones = args.milestones
+    .map((m) => ({
+      title: trimCap(m.title, 120),
+      phase: m.phase ? trimCap(m.phase, 40) : undefined,
+      targetDate: trimCap(m.targetDate, 20),
+      status: m.status as M['status'],
+      owner: trimCap(m.owner, 80),
+      notes: trimCap(m.notes, 400),
+    }))
+    .filter((m) => m.title.length >= 2);
+  const testCases = args.testCases
+    .map((t) => ({
+      code: trimCap(t.code, 24),
+      module: trimCap(t.module, 80),
+      testType: (t.testType ?? 'FUNC') as NonNullable<T['testType']> | 'FUNC',
+      roleScope: t.roleScope ? trimCap(t.roleScope, 40) : '',
+      scenario: trimCap(t.scenario, 400),
+      expectedResult: trimCap(t.expectedResult, 300),
+      actualResult: t.actualResult ? trimCap(t.actualResult, 400) : '',
+      bugTicket: t.bugTicket ? trimCap(t.bugTicket, 40) : '',
+      testedBy: t.testedBy ? trimCap(t.testedBy, 60) : '',
+      dateTested: t.dateTested ? trimCap(t.dateTested, 24) : '',
+      status: t.status as T['status'],
+      notes: trimCap(t.notes, 400),
+    }))
+    .filter((t) => t.code.length >= 2 && t.module.length >= 1 && t.scenario.length >= 3 && t.expectedResult.length >= 2);
+  const bugs = args.bugs
+    .map((b) => ({
+      title: trimCap(b.title, 140),
+      severity: b.severity as B['severity'],
+      status: b.status as B['status'],
+      testCaseCode: trimCap(b.testCaseCode, 24),
+      stepsToReproduce: trimCap(b.stepsToReproduce, 800),
+      actualResult: trimCap(b.actualResult, 400),
+      expectedResult: trimCap(b.expectedResult, 400),
+    }))
+    .filter((b) => b.title.length >= 3);
+  return { milestones, testCases, bugs };
+}

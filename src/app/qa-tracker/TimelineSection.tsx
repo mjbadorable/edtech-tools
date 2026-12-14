@@ -35,11 +35,11 @@ import { buildMonthGrid, formatDisplayDate, initialCalendarMonth } from '@/lib/q
 import {
   MILESTONE_PHASES,
   MILESTONE_STATUSES,
-  type MilestonePatch,
   type MilestoneStatus,
   type QaMilestone,
 } from '@/lib/qa-tracker/types';
 import { EditMilestoneModal } from './EditMilestoneModal';
+import { useQaWorkspace } from './QaWorkspaceProvider';
 import {
   filterByCategories,
   groupMilestonesByMonth,
@@ -53,30 +53,16 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export type TimelineFilter = 'All' | 'Overdue' | MilestoneStatus;
 
 interface Props {
-  milestones: QaMilestone[];
-  categoryApi: CategoryApi;
   todayIso: string;
   filter: TimelineFilter;
   onFilterChange: (f: TimelineFilter) => void;
-  onAdd: (input: { title: string; phase: string; targetDate: string; owner: string }) => Promise<void>;
-  onUpdate: (milestoneId: string, patch: MilestonePatch) => Promise<void>;
-  onStatusChange: (milestoneId: string, status: MilestoneStatus) => Promise<void>;
-  onPhaseChange: (milestoneId: string, phase: string) => Promise<void>;
-  onDelete: (milestoneId: string) => Promise<void>;
 }
 
-export function TimelineSection({
-  milestones,
-  categoryApi,
-  todayIso,
-  filter,
-  onFilterChange,
-  onAdd,
-  onUpdate,
-  onStatusChange,
-  onPhaseChange,
-  onDelete,
-}: Props) {
+export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
+  const ws = useQaWorkspace();
+  const { milestones } = ws;
+  const categoryApi = ws.categoryApi('milestones');
+  const { setMilestoneStatus: onStatusChange, setMilestonePhase: onPhaseChange, deleteMilestone: onDelete } = ws.actions;
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -175,12 +161,13 @@ export function TimelineSection({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!msTitle.trim()) return;
-    await onAdd({
+    const added = await ws.addMilestone({
       title: msTitle.trim(),
       phase: msPhase,
       targetDate: msDate.trim(),
       owner: msOwner.trim(),
     });
+    if (!added) return; // the workspace showed the error; keep what was typed
     setMsTitle('');
     setMsDate('');
     setMsOwner('');
@@ -495,7 +482,10 @@ export function TimelineSection({
           key={editing.milestone.id}
           milestone={editing.milestone}
           returnFocusTo={editing.returnFocusTo}
-          onSave={(patch) => onUpdate(editing.milestone.id, patch)}
+          onSave={async (patch) => {
+            // A false result keeps the dialog open; the workspace already showed the error toast.
+            if (!(await ws.actions.updateMilestone(editing.milestone.id, patch))) throw new Error('Not saved.');
+          }}
           onClose={() => setEditing(null)}
         />
       )}
@@ -570,9 +560,9 @@ function MonthGroupRows({
   todayIso: string;
   categoryApi: CategoryApi;
   onEdit: (m: QaMilestone) => void;
-  onStatusChange: (id: string, st: MilestoneStatus) => Promise<void>;
-  onPhaseChange: (id: string, phase: string) => Promise<void>;
-  onDelete: (id: string) => Promise<void>;
+  onStatusChange: (id: string, st: MilestoneStatus) => Promise<boolean>;
+  onPhaseChange: (id: string, phase: string) => Promise<boolean>;
+  onDelete: (id: string) => Promise<boolean>;
 }) {
   return (
     <>

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useConvex, useMutation, useQuery } from 'convex/react';
+import { useConvex } from 'convex/react';
 import {
   AlertCircle,
   Check,
@@ -17,9 +17,7 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react';
-import type { CategoryApi } from '@/components/qa/QaCategories';
 import { QaMenu } from '@/components/qa/QaMenu';
-import { QaToast, type QaToastMessage, type QaToastTone } from '@/components/qa/QaToast';
 import { useShortcuts } from '@/components/useShortcuts';
 import {
   QA_BTN_ICON,
@@ -30,17 +28,18 @@ import {
   QA_PANEL,
   QA_TILE,
 } from '@/components/qa/styles';
-import { qaApi } from '@/lib/qa-tracker/convexRefs';
+import { api } from '../../../convex/_generated/api';
+import { createConvexQaWorkspaceAdapter } from '@/lib/qa-tracker/convexWorkspaceAdapter';
 import type { QaImportResult } from '@/lib/qa-tracker/importXlsx';
-import { buildQaSummaryText, computeSystemMetrics, nextTestCaseCode } from '@/lib/qa-tracker/metrics';
+import { buildQaSummaryText, computeSystemMetrics } from '@/lib/qa-tracker/metrics';
 import { qaReportFileName, renderQaSignOffPdfBlob } from '@/lib/qa-tracker/pdf';
-import type { CategoryScope, MilestonePatch, SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
-import { proposeCategories } from '@/lib/qa-tracker/autoCategorize';
+import type { SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
 import { computeReleaseGates } from '@/lib/qa-tracker/v2Helpers';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
 import { BugsSection, type BugFilter } from './BugsSection';
 import { MeetingsSection } from './MeetingsSection';
 import { TestCasesSection } from './TestCasesSection';
+import { QaWorkspaceProvider, useQaWorkspace } from './QaWorkspaceProvider';
 import { TimelineSection, type TimelineFilter } from './TimelineSection';
 
 const SESSION_KEY = 'edtech-qa-passcode';
@@ -52,13 +51,6 @@ const SEARCH_INPUT_ID: Partial<Record<Tab, string>> = {
   cases: 'qa-cases-search',
   bugs: 'qa-bugs-search',
 };
-
-/** Convex wraps server errors ("[CONVEX M(...)] ... Uncaught Error: <message> at ..."); keep the message. */
-function cleanError(err: unknown, fallback: string): string {
-  const raw = err instanceof Error ? err.message : fallback;
-  const m = raw.match(/Uncaught Error: (.+?)(?:\s+at |\n|$)/);
-  return m ? m[1] : raw;
-}
 
 const PHASE_STEPS: { label: string; phase: SystemPhase }[] = [
   { label: 'Planning', phase: 'Planning' },
@@ -80,7 +72,7 @@ function PasscodeGate({ onUnlock }: { onUnlock: (code: string) => void }) {
     setChecking(true);
     setError(null);
     try {
-      const res = await convex.query(qaApi.verifyAccess, { passcode: input.trim() });
+      const res = await convex.query(api.qaTracker.verifyAccess, { passcode: input.trim() });
       if (res.ok) {
         try {
           sessionStorage.setItem(SESSION_KEY, input.trim());
@@ -153,7 +145,7 @@ export function QaTrackerClient() {
   if (!passcode) return <PasscodeGate onUnlock={setPasscode} />;
 
   return (
-    <QaWorkspace
+    <ConvexQaWorkspace
       passcode={passcode}
       onLock={() => {
         try {
@@ -167,34 +159,32 @@ export function QaTrackerClient() {
   );
 }
 
-function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => void }) {
-  const data = useQuery(qaApi.getWorkspace, { passcode });
-  const createSystem = useMutation(qaApi.createSystem);
-  const updateSystemPhase = useMutation(qaApi.updateSystemPhase);
-  const updateSystemName = useMutation(qaApi.updateSystemName);
-  const deleteSystem = useMutation(qaApi.deleteSystem);
-  const createMilestone = useMutation(qaApi.createMilestone);
-  const updateMilestone = useMutation(qaApi.updateMilestone);
-  const updateMilestoneStatus = useMutation(qaApi.updateMilestoneStatus);
-  const updateMilestonePhase = useMutation(qaApi.updateMilestonePhase);
-  const deleteMilestone = useMutation(qaApi.deleteMilestone);
-  const createTestCase = useMutation(qaApi.createTestCase);
-  const updateTestCase = useMutation(qaApi.updateTestCase);
-  const deleteTestCase = useMutation(qaApi.deleteTestCase);
-  const createBug = useMutation(qaApi.createBug);
-  const updateBugStatus = useMutation(qaApi.updateBugStatus);
-  const deleteBug = useMutation(qaApi.deleteBug);
-  const importSystemData = useMutation(qaApi.importSystemData);
-  const generateMeetingUploadUrl = useMutation(qaApi.generateMeetingUploadUrl);
-  const createMeeting = useMutation(qaApi.createMeeting);
-  const deleteMeeting = useMutation(qaApi.deleteMeeting);
-  const createCategory = useMutation(qaApi.createCategory);
-  const updateCategory = useMutation(qaApi.updateCategory);
-  const deleteCategory = useMutation(qaApi.deleteCategory);
-  const setItemCategories = useMutation(qaApi.setItemCategories);
-  const applyAutoCategories = useMutation(qaApi.applyAutoCategories);
+/** The QA Workspace backed by Convex, with the passcode bound once into the adapter. */
+function ConvexQaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => void }) {
+  const convex = useConvex();
+  const adapter = useMemo(() => createConvexQaWorkspaceAdapter(convex, passcode), [convex, passcode]);
+  return (
+    <QaWorkspaceProvider adapter={adapter}>
+      <QaWorkspaceView onLock={onLock} />
+    </QaWorkspaceProvider>
+  );
+}
 
-  const [selectedId, setSelectedId] = useState<string>('');
+function QaWorkspaceView({ onLock }: { onLock: () => void }) {
+  const {
+    ready,
+    systems,
+    activeSystem,
+    selectSystem,
+    milestones,
+    testCases,
+    bugs,
+    meetings,
+    actions,
+    flash,
+    downloadBackup,
+  } = useQaWorkspace();
+
   const [tab, setTab] = useState<Tab>('timeline');
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>('All');
   const [casesFilter, setCasesFilter] = useState<'All' | TestCaseStatus>('All');
@@ -209,7 +199,6 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const [savingName, setSavingName] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const editNameBtnRef = useRef<HTMLButtonElement>(null);
-  const [toast, setToast] = useState<QaToastMessage | null>(null);
   const tabsSectionRef = useRef<HTMLElement>(null);
 
   // "/" focuses the active tab's search (useShortcuts already ignores keys typed into fields).
@@ -242,9 +231,10 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   // Leave rename mode when switching systems; focus and select the field when it opens.
+  const activeId = activeSystem?.id;
   useEffect(() => {
     setEditingName(false);
-  }, [selectedId]);
+  }, [activeId]);
   useEffect(() => {
     if (editingName) nameInputRef.current?.select();
   }, [editingName]);
@@ -289,36 +279,13 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     });
   }
 
-  const systems = useMemo(() => data?.systems ?? [], [data?.systems]);
-  const activeSystem = useMemo(
-    () => systems.find((s) => s.id === selectedId) ?? systems[0] ?? null,
-    [systems, selectedId],
-  );
-
-  const milestones = useMemo(
-    () => (activeSystem ? (data?.milestones ?? []).filter((m) => m.systemId === activeSystem.id) : []),
-    [data?.milestones, activeSystem],
-  );
-  const testCases = useMemo(
-    () => (activeSystem ? (data?.testCases ?? []).filter((t) => t.systemId === activeSystem.id) : []),
-    [data?.testCases, activeSystem],
-  );
-  const bugs = useMemo(
-    () => (activeSystem ? (data?.bugs ?? []).filter((b) => b.systemId === activeSystem.id) : []),
-    [data?.bugs, activeSystem],
-  );
-  const meetings = useMemo(
-    () => (activeSystem ? (data?.meetings ?? []).filter((m) => m.systemId === activeSystem.id) : []),
-    [data?.meetings, activeSystem],
-  );
-
   const metrics = useMemo(() => computeSystemMetrics(milestones, testCases, bugs), [milestones, testCases, bugs]);
   const release = useMemo(
     () => computeReleaseGates(activeSystem ?? { phase: 'In QA' }, milestones, testCases, bugs, todayIso),
     [activeSystem, milestones, testCases, bugs, todayIso],
   );
 
-  if (!data) {
+  if (!ready) {
     return (
       <div className={`${QA_PANEL} p-10 text-center text-sm text-qa-ink3`}>
         Loading Convex QA workspace...
@@ -326,73 +293,24 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     );
   }
 
-  function flash(tone: QaToastTone, text: string) {
-    const id = Date.now() + Math.random();
-    setToast({ id, tone, text });
-    setTimeout(() => setToast((cur) => (cur?.id === id ? null : cur)), tone === 'error' ? 6000 : 4000);
-  }
-
-  /** Categories and category actions for one tab of the active system. */
-  function categoryApi(scope: CategoryScope): CategoryApi {
-    const systemId = activeSystem?.id ?? '';
-    const categories = (data?.categories ?? []).filter((c) => c.systemId === systemId && c.scope === scope);
-    return {
-      categories,
-      analyze: () => proposeCategories(scope, { testCases, bugs, meetings, milestones }, categories),
-      applyAuto: async (proposals) => {
-        const result = await applyAutoCategories({
-          passcode,
-          systemId,
-          scope,
-          proposals: proposals.map((p) => ({ name: p.name, itemIds: p.itemIds })),
-        });
-        flash(
-          'ok',
-          `Auto-categorize applied: ${result.created} new ${result.created === 1 ? 'category' : 'categories'}, ` +
-            `${result.tagged} ${result.tagged === 1 ? 'item' : 'items'} tagged.`,
-        );
-        return result;
-      },
-      create: async (name, color) => {
-        await createCategory({ passcode, systemId, scope, name, color });
-      },
-      update: async (categoryId, name, color) => {
-        await updateCategory({ passcode, categoryId, name, color });
-      },
-      remove: async (categoryId) => {
-        await deleteCategory({ passcode, categoryId });
-      },
-      setItem: async (itemId, categoryIds) => {
-        try {
-          await setItemCategories({ passcode, scope, itemId, categoryIds });
-        } catch (err) {
-          flash('error', err instanceof Error ? err.message : 'Could not update categories.');
-        }
-      },
-    };
-  }
-
   async function handleAddSystem(e: React.FormEvent) {
     e.preventDefault();
     if (!sysName.trim() || !sysCode.trim()) return;
-    const id = await createSystem({
-      passcode,
-      name: sysName.trim(),
-      code: sysCode.trim(),
-      environmentUrl: sysUrl.trim(),
-      owner: sysOwner.trim(),
-      version: sysVersion.trim(),
-      phase: 'In QA',
-      notes: '',
+    const id = await actions.createSystem({
+      name: sysName,
+      code: sysCode,
+      environmentUrl: sysUrl,
+      owner: sysOwner,
+      version: sysVersion,
     });
-    setSelectedId(id);
+    if (!id) return; // the workspace showed the error; keep what was typed
+    selectSystem(id);
     setSysName('');
     setSysCode('');
     setSysUrl('');
     setSysOwner('');
     setSysVersion('');
     setShowNewSystem(false);
-    flash('ok', `Registered ${sysCode.trim().toUpperCase()}.`);
   }
 
   function startRename() {
@@ -409,32 +327,16 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
   async function handleRename(e: React.FormEvent) {
     e.preventDefault();
     if (!activeSystem || savingName) return;
-    const next = nameDraft.replace(/\s+/g, ' ').trim();
-    if (!next) {
-      flash('error', 'System name cannot be empty.');
-      return;
-    }
-    if (next === activeSystem.name) {
-      cancelRename();
-      return;
-    }
     setSavingName(true);
-    try {
-      await updateSystemName({ passcode, systemId: activeSystem.id, name: next });
-      flash('ok', 'System name updated.');
-      cancelRename();
-    } catch (err) {
-      flash('error', err instanceof Error ? err.message : 'Could not rename the system.');
-    } finally {
-      setSavingName(false);
-    }
+    const renamed = await actions.renameSystem(activeSystem.id, nameDraft);
+    setSavingName(false);
+    if (renamed) cancelRename();
   }
 
   async function handleImportFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setToast(null);
     setImportPreview(null);
     try {
       const [{ parseQaWorkbook }, { assertWorkbookFileSize }] = await Promise.all([
@@ -450,43 +352,12 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
 
   async function handleConfirmImport() {
     if (!importPreview) return;
-    const { milestones: ms, testCases: tcs, bugs: bgs } = importPreview.result;
     setImporting(true);
-    try {
-      let targetId = activeSystem?.id ?? '';
-      let targetCode = activeSystem?.code ?? '';
-      if (!targetId) {
-        const base = importPreview.fileName.replace(/\.(xlsx|xls)$/i, '').trim() || 'QA System';
-        const inferredName = /wfdms/i.test(base) ? 'Work Flow Deliverable Management System' : base.slice(0, 100);
-        const inferredCode = /wfdms/i.test(base)
-          ? 'WFDMS'
-          : base.replace(/[^a-z0-9]/gi, '').slice(0, 10).toUpperCase() || 'QA';
-        targetId = await createSystem({
-          passcode,
-          name: inferredName,
-          code: inferredCode,
-          environmentUrl: '',
-          owner: 'EdTech',
-          version: '',
-          phase: 'In QA',
-          notes: '',
-        });
-        targetCode = inferredCode;
-        setSelectedId(targetId);
-      }
-      const r = await importSystemData({ passcode, systemId: targetId, milestones: ms, testCases: tcs, bugs: bgs });
-      const skipped = r.milestonesSkipped + r.testCasesSkipped + r.bugsSkipped;
-      flash(
-        'ok',
-        `Imported into ${targetCode}: ${r.milestonesAdded} milestones, ${r.testCasesAdded} test cases, ${r.bugsAdded} bugs.` +
-          (skipped > 0 ? ` ${skipped} already existed and were skipped.` : ''),
-      );
-      setImportPreview(null);
-    } catch (err) {
-      flash('error', err instanceof Error ? err.message : 'The import failed.');
-    } finally {
-      setImporting(false);
-    }
+    const targetId = await actions.importWorkbook({ ...importPreview, activeSystem });
+    setImporting(false);
+    if (!targetId) return;
+    selectSystem(targetId);
+    setImportPreview(null);
   }
 
   async function handleCopySummary() {
@@ -529,53 +400,6 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
-  function handleExportJson() {
-    const bundle = {
-      version: 1,
-      exportedAt: new Date().toISOString(),
-      systems: systems.map((s) => ({
-        name: s.name,
-        code: s.code,
-        environmentUrl: s.environmentUrl,
-        owner: s.owner,
-        version: s.version,
-        phase: s.phase,
-        notes: s.notes,
-        milestones: (data?.milestones ?? [])
-          .filter((m) => m.systemId === s.id)
-          .map(({ title, targetDate, status, owner, notes }) => ({ title, targetDate, status, owner, notes })),
-        testCases: (data?.testCases ?? [])
-          .filter((t) => t.systemId === s.id)
-          .map(({ code, module, scenario, expectedResult, status, notes }) => ({
-            code,
-            module,
-            scenario,
-            expectedResult,
-            status,
-            notes,
-          })),
-        bugs: (data?.bugs ?? [])
-          .filter((b) => b.systemId === s.id)
-          .map(({ title, severity, status, testCaseCode, stepsToReproduce, actualResult, expectedResult }) => ({
-            title,
-            severity,
-            status,
-            testCaseCode,
-            stepsToReproduce,
-            actualResult,
-            expectedResult,
-          })),
-      })),
-    };
-    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `qa-tracker-backup-${todayIso}.json`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-
   const currentPhaseIdx = Math.max(
     0,
     PHASE_STEPS.findIndex((p) => p.phase === (activeSystem?.phase ?? 'In QA')),
@@ -592,8 +416,6 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
 
   return (
     <div className="space-y-10">
-      <QaToast toast={toast} onDismiss={() => setToast(null)} />
-
       {/* Import preview panel */}
       {importPreview && (
         <div className={`${QA_PANEL} space-y-4 p-6`} role="region" aria-label="Import preview">
@@ -771,7 +593,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                       type="button"
                       role="menuitem"
                       onClick={() => {
-                        setSelectedId(s.id);
+                        selectSystem(s.id);
                         close();
                       }}
                       className={`flex min-h-[42px] w-full items-center justify-between rounded-xl px-3 text-left text-sm transition-colors hover-fine:bg-qa-hov ${
@@ -874,7 +696,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                   type="button"
                   role="menuitem"
                   onClick={() => {
-                    handleExportJson();
+                    downloadBackup();
                     close();
                   }}
                   className="block w-full rounded-xl px-3.5 py-2.5 text-left transition-colors hover-fine:bg-qa-hov"
@@ -922,7 +744,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                     onClick={() => {
                       close();
                       if (window.confirm(`Delete ${activeSystem.name} and all of its QA records?`)) {
-                        void deleteSystem({ passcode, systemId: activeSystem.id });
+                        void actions.deleteSystem(activeSystem.id);
                       }
                     }}
                     className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
@@ -969,7 +791,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                     if (idx < currentPhaseIdx && !window.confirm(`Move phase backwards to ${step.label}?`)) {
                       return;
                     }
-                    void updateSystemPhase({ passcode, systemId: activeSystem.id, phase: step.phase });
+                    void actions.setSystemPhase(activeSystem.id, step.phase);
                   }}
                   className="group space-y-2 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-qa-link"
                 >
@@ -1172,64 +994,17 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
             <div role="tabpanel" key={tab}>
               {tab === 'timeline' && (
                 <TimelineSection
-                  milestones={milestones}
-                  categoryApi={categoryApi('milestones')}
                   todayIso={todayIso}
                   filter={timelineFilter}
                   onFilterChange={(f) => {
                     setTimelineFilter(f);
                     syncUrl('timeline', f);
                   }}
-                  onAdd={async ({ title, phase, targetDate, owner }) => {
-                    await createMilestone({
-                      passcode,
-                      systemId: activeSystem.id,
-                      title,
-                      phase,
-                      targetDate,
-                      status: 'Not Started',
-                      owner,
-                      notes: '',
-                    });
-                  }}
-                  onUpdate={async (milestoneId: string, patch: MilestonePatch) => {
-                    try {
-                      await updateMilestone({ passcode, milestoneId, ...patch });
-                      flash('ok', `“${patch.title}” saved.`);
-                    } catch (err) {
-                      flash('error', cleanError(err, 'Could not save milestone changes.'));
-                      throw err;
-                    }
-                  }}
-                  onStatusChange={async (milestoneId, status) => {
-                    const title = milestones.find((m) => m.id === milestoneId)?.title ?? 'Milestone';
-                    try {
-                      await updateMilestoneStatus({ passcode, milestoneId, status });
-                      flash(status === 'Done' ? 'ok' : 'info', `“${title}” marked ${status}.`);
-                    } catch (err) {
-                      flash('error', cleanError(err, 'Could not update the milestone.'));
-                    }
-                  }}
-                  onPhaseChange={async (milestoneId, phase) => {
-                    const title = milestones.find((m) => m.id === milestoneId)?.title ?? 'Milestone';
-                    try {
-                      await updateMilestonePhase({ passcode, milestoneId, phase });
-                      flash('info', `“${title}” moved to ${phase}.`);
-                    } catch (err) {
-                      flash('error', cleanError(err, 'Could not move the milestone.'));
-                    }
-                  }}
-                  onDelete={async (milestoneId) => {
-                    await deleteMilestone({ passcode, milestoneId });
-                  }}
                 />
               )}
 
               {tab === 'cases' && (
                 <TestCasesSection
-                  testCases={testCases}
-                  categoryApi={categoryApi('testCases')}
-                  bugs={bugs}
                   filter={casesFilter}
                   onFilterChange={(f) => {
                     setCasesFilter(f);
@@ -1243,24 +1018,6 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                     setTab('bugs');
                     syncUrl('bugs', 'All');
                   }}
-                  onAdd={async ({ module, testType, roleScope, scenario, expectedResult, testedBy }) => {
-                    await createTestCase({
-                      passcode,
-                      systemId: activeSystem.id,
-                      code: nextTestCaseCode(testCases.map((t) => t.code)),
-                      module,
-                      testType,
-                      roleScope,
-                      scenario,
-                      expectedResult,
-                      testedBy,
-                      status: 'Pending',
-                      notes: '',
-                    });
-                  }}
-                  onUpdate={async (testCaseId, patch) => {
-                    await updateTestCase({ passcode, testCaseId, ...patch });
-                  }}
                   onLogDefectFromCase={(tc) => {
                     setBugPrefill({
                       title: `${tc.module}: ${tc.scenario.slice(0, 100)}`,
@@ -1271,16 +1028,11 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                     syncUrl('bugs', 'Unresolved');
                   }}
                   onExportMatrix={handleExportMatrix}
-                  onDelete={async (testCaseId) => {
-                    await deleteTestCase({ passcode, testCaseId });
-                  }}
                 />
               )}
 
               {tab === 'bugs' && (
                 <BugsSection
-                  bugs={bugs}
-                  categoryApi={categoryApi('bugs')}
                   filter={bugFilter}
                   onFilterChange={(f) => {
                     setBugFilter(f);
@@ -1296,70 +1048,10 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                   }}
                   prefill={bugPrefill}
                   onClearPrefill={() => setBugPrefill(null)}
-                  onAdd={async ({ title, severity, testCaseCode, actualResult, expectedResult }) => {
-                    await createBug({
-                      passcode,
-                      systemId: activeSystem.id,
-                      title,
-                      severity,
-                      status: 'Open',
-                      testCaseCode,
-                      stepsToReproduce: '',
-                      actualResult,
-                      expectedResult,
-                    });
-                  }}
-                  onStatusChange={async (bugId, status) => {
-                    const title = bugs.find((b) => b.id === bugId)?.title ?? 'Defect';
-                    try {
-                      await updateBugStatus({ passcode, bugId, status });
-                      flash(status === 'Closed' ? 'ok' : 'info', `“${title}” moved to ${status}.`);
-                    } catch (err) {
-                      flash('error', cleanError(err, 'Could not move the defect.'));
-                    }
-                  }}
-                  onDelete={async (bugId) => {
-                    await deleteBug({ passcode, bugId });
-                  }}
                 />
               )}
 
-              {tab === 'meetings' && (
-                <MeetingsSection
-                  meetings={meetings}
-                  categoryApi={categoryApi('meetings')}
-                  milestones={milestones}
-                  onCreate={async ({ title, meetingDate, attendees, summary, file }) => {
-                    let storageId: string | undefined;
-                    if (file) {
-                      const uploadUrl = await generateMeetingUploadUrl({ passcode });
-                      const res = await fetch(uploadUrl, {
-                        method: 'POST',
-                        headers: { 'Content-Type': file.type || 'application/octet-stream' },
-                        body: file,
-                      });
-                      if (!res.ok) throw new Error('Document upload failed.');
-                      const json = (await res.json()) as { storageId?: string };
-                      storageId = json.storageId;
-                    }
-                    await createMeeting({
-                      passcode,
-                      systemId: activeSystem.id,
-                      title,
-                      meetingDate,
-                      attendees,
-                      summary,
-                      fileName: file?.name,
-                      fileType: file?.type || undefined,
-                      fileSize: file?.size,
-                      storageId,
-                    });
-                  }}
-                  onDelete={async (meetingId) => {
-                    await deleteMeeting({ passcode, meetingId });
-                  }}
-                />
-              )}
+              {tab === 'meetings' && <MeetingsSection />}
             </div>
           </section>
         </>
