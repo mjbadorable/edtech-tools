@@ -582,3 +582,34 @@ describe('Plane-inspired QA helpers', () => {
     ]);
   });
 });
+
+describe('parseQaWorkbook workbook caps (xlsx security hardening)', () => {
+  const bookBytes = (sheets: Record<string, unknown[][]>) => {
+    const wb = utils.book_new();
+    for (const [name, rows] of Object.entries(sheets)) utils.book_append_sheet(wb, utils.aoa_to_sheet(rows), name);
+    return new Uint8Array(write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer);
+  };
+
+  it('rejects a file over 20 MB with a size message, not a generic read error', () => {
+    const big = new Uint8Array(20 * 1024 * 1024 + 1);
+    big[0] = 0x50;
+    big[1] = 0x4b;
+    expect(() => parseQaWorkbook(big)).toThrow(/20 MB/);
+  });
+
+  it('rejects a workbook with more than 30 sheets', () => {
+    const sheets = Object.fromEntries(Array.from({ length: 31 }, (_, i) => [`Tab ${i + 1}`, [['x']]]));
+    expect(() => parseQaWorkbook(bookBytes(sheets))).toThrow(/31 sheets.*limit is 30/);
+  });
+
+  it('rejects a sheet over the row cap instead of importing a truncated tab', () => {
+    const rows = [['Task Title', 'Status'], ...Array.from({ length: 10 }, (_, i) => [`Task ${i}`, 'Done'])];
+    expect(() =>
+      parseQaWorkbook(bookBytes({ 'WFDMS Timeline': rows }), { maxBytes: 20 * 1024 * 1024, maxSheets: 30, maxRowsPerSheet: 5 }),
+    ).toThrow(/"WFDMS Timeline".*11 rows.*limit is 5/);
+  });
+
+  it('still rejects non-workbook bytes with the original message', () => {
+    expect(() => parseQaWorkbook(new TextEncoder().encode('hello'))).toThrow(/not an Excel workbook/);
+  });
+});

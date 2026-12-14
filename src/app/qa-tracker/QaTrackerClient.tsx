@@ -437,7 +437,11 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
     setToast(null);
     setImportPreview(null);
     try {
-      const { parseQaWorkbook } = await import('@/lib/qa-tracker/importXlsx');
+      const [{ parseQaWorkbook }, { assertWorkbookFileSize }] = await Promise.all([
+        import('@/lib/qa-tracker/importXlsx'),
+        import('@/lib/xlsx-guard'),
+      ]);
+      assertWorkbookFileSize(file.size); // before reading, so an oversized file is never loaded
       setImportPreview({ fileName: file.name, result: parseQaWorkbook(await file.arrayBuffer()) });
     } catch (err) {
       flash('error', err instanceof Error ? err.message : 'The file could not be read.');

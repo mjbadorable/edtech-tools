@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { read, utils } from 'xlsx';
 import {
   AlertTriangle,
   ChevronDown,
@@ -36,6 +35,7 @@ import {
   type Grouping,
 } from '@/lib/grade-engine/program-colleges';
 import { formatProgramLabel } from '@/lib/grade-engine/degree-titles';
+import { assertWorkbookFileSize, readFirstSheetJson } from '@/lib/xlsx-guard';
 import { BTN_GHOST, BTN_PRIMARY, PILL_ACTIVE } from '@/components/buttonStyles';
 import LetterheadModal from '@/components/LetterheadModal';
 import SignatoriesModal from '@/components/SignatoriesModal';
@@ -432,6 +432,12 @@ export default function GradeReportPage() {
       setError('Unsupported file type. Please choose a MasterSoft export (.xlsx or .xls).');
       return;
     }
+    try {
+      assertWorkbookFileSize(file.size); // before reading, so an oversized file is never loaded
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'That file is too large.');
+      return;
+    }
     setBusy(true);
     const reader = new FileReader();
     reader.onerror = () => {
@@ -440,10 +446,7 @@ export default function GradeReportPage() {
     };
     reader.onload = () => {
       try {
-        const wb = read(reader.result as ArrayBuffer, { type: 'array' });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        if (!sheet) throw new Error('The workbook has no sheets.');
-        const raw = utils.sheet_to_json<unknown>(sheet, { defval: null, raw: false });
+        const raw = readFirstSheetJson(reader.result as ArrayBuffer);
         const { rows: parsed, errors } = parseRows(raw);
         if (parsed.length === 0) {
           throw new Error(
