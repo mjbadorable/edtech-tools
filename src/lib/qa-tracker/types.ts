@@ -105,6 +105,16 @@ export interface QaMilestone extends z.infer<typeof qaMilestoneInputSchema> {
   categoryIds?: string[];
 }
 
+/** Every editable milestone field, as the Edit milestone dialog saves it (qaTracker:updateMilestone). */
+export type MilestonePatch = {
+  title: string;
+  phase: string;
+  targetDate: string;
+  status: MilestoneStatus;
+  owner: string;
+  notes: string;
+};
+
 export interface QaTestCase extends Omit<z.output<typeof qaTestCaseInputSchema>, 'testType' | 'roleScope' | 'actualResult' | 'bugTicket' | 'testedBy' | 'dateTested'> {
   id: string;
   systemId: string;

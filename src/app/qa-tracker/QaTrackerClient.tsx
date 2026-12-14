@@ -34,7 +34,7 @@ import { qaApi } from '@/lib/qa-tracker/convexRefs';
 import type { QaImportResult } from '@/lib/qa-tracker/importXlsx';
 import { buildQaSummaryText, computeSystemMetrics, nextTestCaseCode } from '@/lib/qa-tracker/metrics';
 import { qaReportFileName, renderQaSignOffPdfBlob } from '@/lib/qa-tracker/pdf';
-import type { CategoryScope, SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
+import type { CategoryScope, MilestonePatch, SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
 import { proposeCategories } from '@/lib/qa-tracker/autoCategorize';
 import { computeReleaseGates } from '@/lib/qa-tracker/v2Helpers';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
@@ -1188,7 +1188,7 @@ function QaWorkspace({ passcode, onLock }: { passcode: string; onLock: () => voi
                       notes: '',
                     });
                   }}
-                  onUpdate={async (milestoneId, patch) => {
+                  onUpdate={async (milestoneId: string, patch: MilestonePatch) => {
                     try {
                       await updateMilestone({ passcode, milestoneId, ...patch });
                       flash('ok', `“${patch.title}” saved.`);
