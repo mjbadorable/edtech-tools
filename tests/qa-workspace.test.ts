@@ -195,7 +195,7 @@ describe('QA Workspace: lossless backup and import', () => {
       },
     });
     expect(target).toBe(sys);
-    expect(notices.at(-1)).toEqual({ tone: 'ok', text: 'Imported into WFDMS: 1 milestones, 1 test cases, 0 bugs.' });
+    expect(notices.at(-1)).toEqual({ tone: 'ok', text: 'Imported into WFDMS: 1 milestones, 1 test cases, 0 defects.' });
 
     const stored = snap().testCases[0];
     expect(stored).toMatchObject(FULL_CASE);

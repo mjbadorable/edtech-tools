@@ -82,7 +82,7 @@ describe("repo hygiene & pre-passcode privacy guards", () => {
     expect(pkg.dependencies?.xlsx ?? "").toMatch(/^https:\/\/cdn\.sheetjs\.com\/xlsx-0\.20\./);
   });
 
-  it("routes every Excel read() in src/ through src/lib/xlsx-guard.ts", () => {
+  it("routes every Excel read in src/ through src/lib/xlsx-guard.ts (no raw, namespace, default, or dynamic xlsx imports)", () => {
     const guardRel = join("src", "lib", "xlsx-guard.ts");
     const files = walk(join(ROOT, "src"), [".ts", ".tsx"]);
     const hits: string[] = [];
@@ -90,16 +90,22 @@ describe("repo hygiene & pre-passcode privacy guards", () => {
       const rel = relative(ROOT, file);
       if (rel === guardRel) continue;
       const content = readFileSync(file, "utf8");
-      if (/import\s*\{[^}]*\bread\b[^}]*\}\s*from\s*['"]xlsx['"]/.test(content)) {
+      if (
+        /import\s*\{[^}]*\bread\b[^}]*\}\s*from\s*['"]xlsx['"]/.test(content) ||
+        /import\s+\*\s+as\s+\w+\s+from\s*['"]xlsx['"]/.test(content) ||
+        /import\s+(?!type\b)(?!\{)\w+\s+from\s*['"]xlsx['"]/.test(content) ||
+        /import\(\s*['"]xlsx['"]\s*\)/.test(content)
+      ) {
         hits.push(rel);
       }
     }
     expect(hits, hits.join("\n")).toEqual([]);
   });
 
-  it("blocks /qa-tracker/preview outside development via notFound()", () => {
+  it("blocks /qa-tracker/preview outside development via an explicit notFound() guard", () => {
     const content = readFileSync(join(ROOT, "src", "app", "qa-tracker", "preview", "page.tsx"), "utf8");
-    expect(content).toContain("process.env.NODE_ENV !== 'development'");
-    expect(content).toContain("notFound()");
+    expect(content).toMatch(
+      /if\s*\(\s*process\.env\.NODE_ENV\s*!==\s*['"]development['"]\s*\)\s*\{\s*notFound\(\);\s*\}/,
+    );
   });
 });
