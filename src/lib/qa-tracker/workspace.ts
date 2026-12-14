@@ -327,7 +327,7 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
       const skipped = s.milestonesSkipped + s.testCasesSkipped + s.bugsSkipped;
       notify(
         'ok',
-        `Imported into ${code}: ${s.milestonesAdded} milestones, ${s.testCasesAdded} test cases, ${s.bugsAdded} bugs.` +
+        `Imported into ${code}: ${s.milestonesAdded} milestones, ${s.testCasesAdded} test cases, ${s.bugsAdded} defects.` +
           (skipped > 0 ? ` ${skipped} already existed and were skipped.` : ''),
       );
       return targetId;
