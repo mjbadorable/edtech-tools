@@ -654,4 +654,50 @@ describe("renderVpaaPdf: long signatory titles stay inside the safe window (audi
     for (const [i, page] of pagesOf(doc).entries())
       for (const r of runs(page)) if (!isFooter(r.text)) expect(r.yMm, `page ${i + 1}: ${r.text}`).toBeLessThanOrEqual(SAFE_BOTTOM_MM);
   });
+
+  it("keeps 8 long-named colleges + status filter + 3-line titles + e-signatures inside the safe window with images before labels", () => {
+    const longTitle = "Supervisor, Laboratories & Educational Technology, Office of the Vice President for Academic Affairs and Research";
+    const eightColleges = [
+      "College of Arts, Sciences and Education",
+      "College of Business, Management and Accountancy",
+      "College of Criminal Justice Education",
+      "College of Health and Allied Medical Professions",
+      "College of Law and Jurisprudence",
+      "College of Nursing, Nutrition and Dietetics",
+      "College of Pharmacy and Medical Technology",
+      "College of Engineering and Architecture Technology",
+    ].flatMap((college, ci) =>
+      ["Prelim", "Mid Term", "Final"].map((exam) => ({
+        Session: "1st Sem, AY 2026-2027",
+        "College Name": college,
+        "Teacher Name": `FACULTY, TEST ${ci + 1}`,
+        "Section Name": `BSIT ${ci + 1}-A`,
+        "Subject Name": `SUBJ ${ci + 1}`,
+        EXAM: exam,
+        Status: "Pending",
+        "Status by Program Head": "Pending",
+        "Status by Dean": "Pending",
+      })),
+    );
+    const doc = renderVpaaPdf(buildVpaaModel(eightColleges, NOW, undefined, undefined, "faculty", "NOT YET ENCODED"), {
+      signatories: normalizeSignatories({
+        preparedBy: { name: "PREPARED SIGNATORY", title: longTitle, signatureDataUrl: TINY_PNG },
+        notedBy: { name: "NOTED SIGNATORY", title: longTitle, signatureDataUrl: TINY_PNG },
+      }),
+    });
+    const allPages = pagesOf(doc);
+    for (const [i, page] of allPages.entries()) {
+      for (const r of runs(page)) {
+        if (!isFooter(r.text)) {
+          expect(r.yMm, `page ${i + 1}: ${r.text}`).toBeLessThanOrEqual(SAFE_BOTTOM_MM);
+        }
+      }
+    }
+    const sigPage = allPages.find((p) => p.includes("(Prepared by:) Tj")) ?? "";
+    expect(sigPage).not.toBe("");
+    const firstImage = sigPage.search(/\/I\w*\s+Do/);
+    expect(firstImage).toBeGreaterThan(-1);
+    expect(sigPage.indexOf("(Prepared by:) Tj")).toBeGreaterThan(firstImage);
+    expect(sigPage.indexOf("(Noted by:) Tj")).toBeGreaterThan(firstImage);
+  });
 });

@@ -1,0 +1,32 @@
+#!/usr/bin/env sh
+set -e
+
+# 1. Secret scan on staged changes (if gitleaks is on PATH)
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --no-banner
+fi
+
+# 2. Block UTF-8 BOM in staged TypeScript/CSS files (Windows PowerShell footgun)
+STAGED_CODE=$(git diff --cached --name-only --diff-filter=ACM -- 'src/*.ts' 'src/*.tsx' 'src/*.css' 'convex/*.ts' 'tests/*.ts')
+if [ -n "$STAGED_CODE" ]; then
+  node -e '
+    const fs = require("fs");
+    const files = process.argv.slice(1);
+    const bad = files.filter((f) => {
+      if (!fs.existsSync(f)) return false;
+      const b = fs.readFileSync(f);
+      return b.length >= 3 && b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf;
+    });
+    if (bad.length) {
+      console.error("UTF-8 BOM detected in:", bad.join(", "));
+      process.exit(1);
+    }
+  ' $STAGED_CODE
+fi
+
+# 3. Loud reminder when convex/ files are staged (Vercel does not deploy Convex)
+if git diff --cached --name-only -- 'convex/' | grep -q .; then
+  echo ""
+  echo "[pre-commit] convex/ files staged — remember to run 'npx convex deploy --yes' before pushing to Vercel."
+  echo ""
+fi

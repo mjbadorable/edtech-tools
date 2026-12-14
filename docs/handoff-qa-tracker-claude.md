@@ -123,6 +123,15 @@ Verified: `npm run typecheck`, `npm test` (200 passing), `npm run build`.
   - The signature block height comes from the signatory titles (`signaturesHeight`), so a three-line title never crosses the 250mm safe bottom.
   - Keep the approval definitions to one line each. If you add Page 1 content, re-run the 8-college regression test.
 
+## 11. Edit Milestone modal, `QaSelectField` & `MilestonePatch`
+- **Backend (`convex/qaTracker.ts`, `src/lib/qa-tracker/convexRefs.ts`):** `updateMilestone` mutation (passcode-gated, `title >= 2` chars, `trimCap` caps, patches `qaMilestones` and `qaSystems.updatedAt`). Shared `MilestonePatch` `type` lives in `src/lib/qa-tracker/types.ts`.
+- **UI (`src/app/qa-tracker/EditMilestoneModal.tsx`, `src/components/qa/QaSelectField.tsx`):**
+  - Opened from row `⋯` → **Edit milestone** or Calendar view → **Edit**.
+  - Portaled to `document.body` (`createPortal`) so it renders above the sticky `z-40` header and `.qa-stagger` transform layers.
+  - Uses `QaSelectField` (`min-h-[40px]` options, `aria-labelledby` linking label + value, `data-qa-scroll` on the form).
+  - `QaMenu.tsx` calls `e.stopImmediatePropagation()` in capture phase on `document` so `Escape` closes only an open dropdown inside a modal.
+  - Closing returns focus via fallback chain: original opener → `data-ms-actions={id}` row button → Timeline search input → active tab.
+
 ## Deploy notes
 - Convex functions don't deploy through Vercel (`build` is just `next build`). After changing anything in `convex/`, run:
   - `npx convex dev --once` to update the dev deployment, and
