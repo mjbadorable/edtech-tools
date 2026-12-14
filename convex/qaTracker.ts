@@ -2,7 +2,7 @@ import { mutation, query, type MutationCtx } from './_generated/server';
 import type { Id } from './_generated/dataModel';
 import { v } from 'convex/values';
 import { requirePasscode } from './qaAuth';
-import { MAX_IMPORT_ITEMS, bugKey, milestoneKey, selectNewItems, testCaseKey } from './qaImportKeys';
+import { MAX_IMPORT_ITEMS, bugKey, milestoneKey, normalizeImportRows, selectNewItems, testCaseKey } from './qaImportKeys';
 import { cleanSystemName } from './qaSystemName';
 import {
   CATEGORY_COLORS,
@@ -537,37 +537,7 @@ export const importSystemData = mutation({
     ]);
 
     // Same trimming and length caps as the single-item mutations; rows missing a required field are dropped.
-    const milestones = args.milestones
-      .map((m) => ({
-        title: trimCap(m.title, 120),
-        phase: m.phase ? trimCap(m.phase, 40) : undefined,
-        targetDate: trimCap(m.targetDate, 20),
-        status: m.status,
-        owner: trimCap(m.owner, 80),
-        notes: trimCap(m.notes, 400),
-      }))
-      .filter((m) => m.title.length >= 2);
-    const testCases = args.testCases
-      .map((t) => ({
-        code: trimCap(t.code, 24),
-        module: trimCap(t.module, 80),
-        scenario: trimCap(t.scenario, 240),
-        expectedResult: trimCap(t.expectedResult, 300),
-        status: t.status,
-        notes: trimCap(t.notes, 400),
-      }))
-      .filter((t) => t.code.length >= 2 && t.module.length >= 1 && t.scenario.length >= 3 && t.expectedResult.length >= 2);
-    const bugs = args.bugs
-      .map((b) => ({
-        title: trimCap(b.title, 140),
-        severity: b.severity,
-        status: b.status,
-        testCaseCode: trimCap(b.testCaseCode, 24),
-        stepsToReproduce: trimCap(b.stepsToReproduce, 800),
-        actualResult: trimCap(b.actualResult, 400),
-        expectedResult: trimCap(b.expectedResult, 400),
-      }))
-      .filter((b) => b.title.length >= 3);
+    const { milestones, testCases, bugs } = normalizeImportRows(args);
 
     const newMilestones = selectNewItems(milestones, new Set(existingMilestones.map((m) => milestoneKey(m.title))), (m) => milestoneKey(m.title));
     const newCases = selectNewItems(testCases, new Set(existingCases.map((t) => testCaseKey(t.code))), (t) => testCaseKey(t.code));
@@ -694,17 +664,15 @@ async function loadScopedItem(ctx: MutationCtx, scope: CategoryScope, itemId: st
 }
 
 async function itemsInScope(ctx: MutationCtx, systemId: Id<'qaSystems'>, scope: CategoryScope) {
-  const bySystem = <T extends 'qaBugs' | 'qaTestCases' | 'qaMeetings' | 'qaMilestones'>(table: T) =>
-    ctx.db.query(table).withIndex('by_system', (q) => q.eq('systemId', systemId)).collect();
   switch (scope) {
     case 'bugs':
-      return bySystem('qaBugs');
+      return ctx.db.query('qaBugs').withIndex('by_system', (q) => q.eq('systemId', systemId)).collect();
     case 'testCases':
-      return bySystem('qaTestCases');
+      return ctx.db.query('qaTestCases').withIndex('by_system', (q) => q.eq('systemId', systemId)).collect();
     case 'meetings':
-      return bySystem('qaMeetings');
+      return ctx.db.query('qaMeetings').withIndex('by_system', (q) => q.eq('systemId', systemId)).collect();
     case 'milestones':
-      return bySystem('qaMilestones');
+      return ctx.db.query('qaMilestones').withIndex('by_system', (q) => q.eq('systemId', systemId)).collect();
   }
 }
 

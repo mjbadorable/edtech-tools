@@ -1,0 +1,367 @@
+/**
+ * In-memory QA Workspace adapter: the same rules as the Convex mutations (trimming, caps,
+ * duplicate-skipping import, category checks), with no network. Used by the unit tests and
+ * the dev-only /qa-tracker/preview route.
+ */
+import { useSyncExternalStore } from 'react';
+import {
+  CATEGORY_COLORS,
+  MAX_CATEGORIES_PER_SCOPE,
+  assertCategoryColor,
+  assertUniqueCategoryName,
+  cleanCategoryName,
+  sanitizeCategoryIds,
+  type CategoryScope,
+} from '../../../convex/qaCategories';
+import { bugKey, milestoneKey, normalizeImportRows, selectNewItems, testCaseKey } from '../../../convex/qaImportKeys';
+import { cleanSystemName } from '../../../convex/qaSystemName';
+import type { QaWorkspaceSnapshot } from './types';
+import type { QaWorkspaceAdapter } from './workspace';
+
+const trimCap = (value: string, max: number) => value.trim().slice(0, max);
+
+type ScopedList = 'bugs' | 'testCases' | 'meetings' | 'milestones';
+
+export type InMemoryQaWorkspaceAdapter = QaWorkspaceAdapter & {
+  getSnapshot: () => QaWorkspaceSnapshot;
+  subscribe: (listener: () => void) => () => void;
+};
+
+export function createInMemoryQaWorkspaceAdapter(
+  initial: Partial<QaWorkspaceSnapshot> = {},
+  now: () => number = Date.now,
+): InMemoryQaWorkspaceAdapter {
+  let state: QaWorkspaceSnapshot = {
+    systems: initial.systems ?? [],
+    milestones: initial.milestones ?? [],
+    testCases: initial.testCases ?? [],
+    bugs: initial.bugs ?? [],
+    meetings: initial.meetings ?? [],
+    categories: initial.categories ?? [],
+  };
+  let seq = 0;
+  const listeners = new Set<() => void>();
+  const newId = (prefix: string) => `${prefix}-mem-${++seq}`;
+
+  /** Replace the snapshot (never mutate it, so React sees a new reference) and notify. */
+  function commit(next: Partial<QaWorkspaceSnapshot>) {
+    state = { ...state, ...next };
+    state.systems = [...state.systems].sort((a, b) => b.updatedAt - a.updatedAt);
+    for (const l of listeners) l();
+  }
+
+  function touchSystem(systemId: string, at: number) {
+    if (!state.systems.some((s) => s.id === systemId)) throw new Error('System not found.');
+    return state.systems.map((s) => (s.id === systemId ? { ...s, updatedAt: at } : s));
+  }
+
+  function patchItem<K extends keyof QaWorkspaceSnapshot>(
+    list: K,
+    id: string,
+    patch: Partial<QaWorkspaceSnapshot[K][number]>,
+    missing: string,
+  ) {
+    const items = state[list] as { id: string }[];
+    if (!items.some((x) => x.id === id)) throw new Error(missing);
+    commit({ [list]: items.map((x) => (x.id === id ? { ...x, ...patch } : x)) } as Partial<QaWorkspaceSnapshot>);
+  }
+
+  const remove = (list: keyof QaWorkspaceSnapshot, id: string) =>
+    commit({ [list]: (state[list] as { id: string }[]).filter((x) => x.id !== id) } as Partial<QaWorkspaceSnapshot>);
+
+  const categoriesIn = (systemId: string, scope: CategoryScope) =>
+    state.categories.filter((c) => c.systemId === systemId && c.scope === scope);
+
+  function setIds(scope: CategoryScope, itemId: string, ids: string[]) {
+    const list = scope as ScopedList;
+    commit({ [list]: (state[list] as { id: string }[]).map((x) => (x.id === itemId ? { ...x, categoryIds: ids } : x)) });
+  }
+
+  async function createCategory(systemId: string, scope: CategoryScope, rawName: string, rawColor: string) {
+    if (!state.systems.some((s) => s.id === systemId)) throw new Error('System not found.');
+    const name = cleanCategoryName(rawName);
+    const color = assertCategoryColor(rawColor);
+    const existing = categoriesIn(systemId, scope);
+    if (existing.length >= MAX_CATEGORIES_PER_SCOPE) {
+      throw new Error(`You can have up to ${MAX_CATEGORIES_PER_SCOPE} categories per tab.`);
+    }
+    assertUniqueCategoryName(name, existing);
+    const id = newId('cat');
+    commit({ categories: [...state.categories, { id, systemId, scope, name, color, createdAt: now() }] });
+    return id;
+  }
+
+  const getSnapshot = () => state;
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => {
+      listeners.delete(listener);
+    };
+  };
+
+  return {
+    getSnapshot,
+    subscribe,
+    useSnapshot: () => useSyncExternalStore(subscribe, getSnapshot, getSnapshot),
+
+    async createSystem(input) {
+      const at = now();
+      const id = newId('sys');
+      commit({
+        systems: [
+          ...state.systems,
+          {
+            id,
+            name: trimCap(input.name, 100),
+            code: trimCap(input.code, 20).toUpperCase(),
+            environmentUrl: trimCap(input.environmentUrl, 240),
+            owner: trimCap(input.owner, 80),
+            version: trimCap(input.version, 40),
+            phase: input.phase,
+            notes: trimCap(input.notes, 600),
+            createdAt: at,
+            updatedAt: at,
+          },
+        ],
+      });
+      return id;
+    },
+    async updateSystemPhase(systemId, phase) {
+      patchItem('systems', systemId, { phase, updatedAt: now() }, 'System not found.');
+    },
+    async updateSystemName(systemId, name) {
+      patchItem('systems', systemId, { name: cleanSystemName(name), updatedAt: now() }, 'System not found.');
+    },
+    async deleteSystem(systemId) {
+      const keep = <T extends { systemId: string }>(items: T[]) => items.filter((x) => x.systemId !== systemId);
+      commit({
+        systems: state.systems.filter((s) => s.id !== systemId),
+        milestones: keep(state.milestones),
+        testCases: keep(state.testCases),
+        bugs: keep(state.bugs),
+        meetings: keep(state.meetings),
+        categories: keep(state.categories),
+      });
+    },
+
+    async createMilestone(systemId, input) {
+      const at = now();
+      const id = newId('ms');
+      const sortOrder = state.milestones.filter((m) => m.systemId === systemId).length;
+      commit({
+        systems: touchSystem(systemId, at),
+        milestones: [
+          ...state.milestones,
+          {
+            id,
+            systemId,
+            title: trimCap(input.title, 120),
+            phase: input.phase ? trimCap(input.phase, 40) : 'Phase 1',
+            targetDate: trimCap(input.targetDate, 20),
+            status: input.status,
+            owner: trimCap(input.owner, 80),
+            notes: trimCap(input.notes, 400),
+            sortOrder,
+            updatedAt: at,
+            categoryIds: [],
+          },
+        ],
+      });
+      return id;
+    },
+    async updateMilestone(milestoneId, patch) {
+      const title = trimCap(patch.title, 120);
+      if (title.length < 2) throw new Error('Milestone title must be at least 2 characters.');
+      patchItem(
+        'milestones',
+        milestoneId,
+        {
+          title,
+          phase: trimCap(patch.phase, 40) || 'Phase 1',
+          targetDate: trimCap(patch.targetDate, 20),
+          status: patch.status,
+          owner: trimCap(patch.owner, 80),
+          notes: trimCap(patch.notes, 400),
+          updatedAt: now(),
+        },
+        'Milestone not found.',
+      );
+    },
+    async updateMilestoneStatus(milestoneId, status) {
+      patchItem('milestones', milestoneId, { status, updatedAt: now() }, 'Milestone not found.');
+    },
+    async updateMilestonePhase(milestoneId, phase) {
+      patchItem('milestones', milestoneId, { phase: trimCap(phase, 40), updatedAt: now() }, 'Milestone not found.');
+    },
+    async deleteMilestone(milestoneId) {
+      remove('milestones', milestoneId);
+    },
+
+    async createTestCase(systemId, input) {
+      const at = now();
+      const id = newId('tc');
+      const [row] = normalizeImportRows({ milestones: [], testCases: [input], bugs: [] }).testCases;
+      if (!row) throw new Error('Test case is missing a required field.');
+      commit({
+        systems: touchSystem(systemId, at),
+        testCases: [...state.testCases, { id, systemId, ...row, updatedAt: at, categoryIds: [] }],
+      });
+      return id;
+    },
+    async updateTestCase(testCaseId, p) {
+      const patch: Record<string, unknown> = { updatedAt: now() };
+      if (p.testType !== undefined) patch.testType = p.testType;
+      if (p.roleScope !== undefined) patch.roleScope = trimCap(p.roleScope, 40);
+      if (p.actualResult !== undefined) patch.actualResult = trimCap(p.actualResult, 400);
+      if (p.bugTicket !== undefined) patch.bugTicket = trimCap(p.bugTicket, 40);
+      if (p.testedBy !== undefined) patch.testedBy = trimCap(p.testedBy, 60);
+      if (p.dateTested !== undefined) patch.dateTested = trimCap(p.dateTested, 24);
+      if (p.notes !== undefined) patch.notes = trimCap(p.notes, 400);
+      if (p.status !== undefined) {
+        patch.status = p.status;
+        if (p.dateTested === undefined && p.status !== 'Pending') {
+          patch.dateTested = new Date(now()).toISOString().slice(0, 10);
+        }
+      }
+      patchItem('testCases', testCaseId, patch, 'Test case not found.');
+    },
+    async deleteTestCase(testCaseId) {
+      remove('testCases', testCaseId);
+    },
+
+    async createBug(systemId, input) {
+      const at = now();
+      const id = newId('bug');
+      const [row] = normalizeImportRows({ milestones: [], testCases: [], bugs: [input] }).bugs;
+      if (!row) throw new Error('Defect title must be at least 3 characters.');
+      commit({
+        systems: touchSystem(systemId, at),
+        bugs: [{ id, systemId, ...row, createdAt: at, updatedAt: at, categoryIds: [] }, ...state.bugs],
+      });
+      return id;
+    },
+    async updateBugStatus(bugId, status) {
+      patchItem('bugs', bugId, { status, updatedAt: now() }, 'Defect not found.');
+    },
+    async deleteBug(bugId) {
+      remove('bugs', bugId);
+    },
+
+    async importSystemData(systemId, rows) {
+      const at = now();
+      const systems = touchSystem(systemId, at);
+      const own = <T extends { systemId: string }>(items: T[]) => items.filter((x) => x.systemId === systemId);
+      const { milestones, testCases, bugs } = normalizeImportRows(rows);
+      const newMilestones = selectNewItems(milestones, new Set(own(state.milestones).map((m) => milestoneKey(m.title))), (m) => milestoneKey(m.title));
+      const newCases = selectNewItems(testCases, new Set(own(state.testCases).map((t) => testCaseKey(t.code))), (t) => testCaseKey(t.code));
+      const newBugs = selectNewItems(bugs, new Set(own(state.bugs).map((b) => bugKey(b.testCaseCode, b.title))), (b) => bugKey(b.testCaseCode, b.title));
+      let sortOrder = own(state.milestones).length;
+      commit({
+        systems: newMilestones.length + newCases.length + newBugs.length > 0 ? systems : state.systems,
+        milestones: [
+          ...state.milestones,
+          ...newMilestones.map((m) => ({ id: newId('ms'), systemId, ...m, phase: m.phase ?? '', sortOrder: sortOrder++, updatedAt: at, categoryIds: [] })),
+        ],
+        testCases: [...state.testCases, ...newCases.map((t) => ({ id: newId('tc'), systemId, ...t, updatedAt: at, categoryIds: [] }))],
+        bugs: [...newBugs.map((b) => ({ id: newId('bug'), systemId, ...b, createdAt: at, updatedAt: at, categoryIds: [] })), ...state.bugs],
+      });
+      return {
+        milestonesAdded: newMilestones.length,
+        milestonesSkipped: rows.milestones.length - newMilestones.length,
+        testCasesAdded: newCases.length,
+        testCasesSkipped: rows.testCases.length - newCases.length,
+        bugsAdded: newBugs.length,
+        bugsSkipped: rows.bugs.length - newBugs.length,
+      };
+    },
+
+    async createMeeting(systemId, input) {
+      const at = now();
+      const id = newId('mtg');
+      const meeting = {
+        id,
+        systemId,
+        title: trimCap(input.title, 140),
+        meetingDate: trimCap(input.meetingDate, 20),
+        attendees: trimCap(input.attendees, 240),
+        summary: trimCap(input.summary, 1500),
+        fileName: input.file ? trimCap(input.file.name, 160) : undefined,
+        fileType: input.file?.type ? trimCap(input.file.type, 120) : undefined,
+        fileSize: input.file?.size,
+        fileUrl: null,
+        createdAt: at,
+        updatedAt: at,
+        categoryIds: [],
+      };
+      const meetings = [...state.meetings, meeting].sort(
+        (a, b) => b.meetingDate.localeCompare(a.meetingDate) || b.createdAt - a.createdAt,
+      );
+      commit({ systems: touchSystem(systemId, at), meetings });
+      return id;
+    },
+    async deleteMeeting(meetingId) {
+      remove('meetings', meetingId);
+    },
+
+    createCategory,
+    async updateCategory(categoryId, rawName, rawColor) {
+      const category = state.categories.find((c) => c.id === categoryId);
+      if (!category) throw new Error('Category not found.');
+      const name = cleanCategoryName(rawName);
+      const color = assertCategoryColor(rawColor);
+      assertUniqueCategoryName(name, categoriesIn(category.systemId, category.scope), categoryId);
+      patchItem('categories', categoryId, { name, color }, 'Category not found.');
+    },
+    async deleteCategory(categoryId) {
+      const category = state.categories.find((c) => c.id === categoryId);
+      if (!category) return;
+      const list = category.scope as ScopedList;
+      commit({
+        categories: state.categories.filter((c) => c.id !== categoryId),
+        [list]: (state[list] as { id: string; categoryIds?: string[] }[]).map((x) =>
+          x.categoryIds?.includes(categoryId) ? { ...x, categoryIds: x.categoryIds.filter((id) => id !== categoryId) } : x,
+        ),
+      });
+    },
+    async setItemCategories(scope, itemId, categoryIds) {
+      const item = (state[scope as ScopedList] as { id: string; systemId: string }[]).find((x) => x.id === itemId);
+      if (!item) throw new Error('Item not found.');
+      setIds(scope, itemId, sanitizeCategoryIds(categoryIds, categoriesIn(item.systemId, scope).map((c) => c.id)));
+    },
+    async applyAutoCategories(systemId, scope, proposals) {
+      if (!state.systems.some((s) => s.id === systemId)) throw new Error('System not found.');
+      const existing = [...categoriesIn(systemId, scope)];
+      const byName = new Map(existing.map((c) => [c.name.toLowerCase(), c.id] as const));
+      let created = 0;
+      const wanted = new Map<string, string[]>();
+      for (const proposal of proposals) {
+        const name = cleanCategoryName(proposal.name);
+        let id = byName.get(name.toLowerCase());
+        if (!id) {
+          if (existing.length >= MAX_CATEGORIES_PER_SCOPE) continue;
+          const used = new Set(existing.map((c) => c.color));
+          const color = CATEGORY_COLORS.find((c) => !used.has(c)) ?? CATEGORY_COLORS[existing.length % CATEGORY_COLORS.length];
+          id = await createCategory(systemId, scope, name, color);
+          existing.push(state.categories.find((c) => c.id === id)!);
+          byName.set(name.toLowerCase(), id);
+          created++;
+        }
+        for (const itemId of proposal.itemIds) wanted.set(itemId, [...(wanted.get(itemId) ?? []), id]);
+      }
+      const allowed = existing.map((c) => c.id);
+      let tagged = 0;
+      for (const [itemId, add] of wanted) {
+        const item = (state[scope as ScopedList] as { id: string; systemId: string; categoryIds?: string[] }[]).find(
+          (x) => x.id === itemId,
+        );
+        if (!item || item.systemId !== systemId) continue;
+        const current = item.categoryIds ?? [];
+        const next = sanitizeCategoryIds([...current, ...add], allowed);
+        if (next.length === current.length && next.every((id, i) => id === current[i])) continue;
+        setIds(scope, itemId, next);
+        tagged++;
+      }
+      return { created, tagged };
+    },
+  };
+}

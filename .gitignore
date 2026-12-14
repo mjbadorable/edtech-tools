@@ -12,7 +12,6 @@ references/
 !.scanloop/config.json
 .idea/
 agentic-framework-kit/
-convex/_generated/
 .env.local
 # Local design audit artifacts (screenshots, critique reports, scratch briefs)
 .impeccable/

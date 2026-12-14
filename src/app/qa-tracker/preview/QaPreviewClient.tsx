@@ -1,13 +1,27 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
+import { createInMemoryQaWorkspaceAdapter } from '@/lib/qa-tracker/inMemoryWorkspaceAdapter';
+import { CATEGORY_COLORS, type QaCategory, type QaMilestone, type QaSystem } from '@/lib/qa-tracker/types';
+import { QaWorkspaceProvider } from '../QaWorkspaceProvider';
 import { TimelineSection, type TimelineFilter } from '../TimelineSection';
-import type { CategoryApi } from '@/components/qa/QaCategories';
-import type { MilestonePatch, MilestoneStatus, QaCategory, QaMilestone } from '@/lib/qa-tracker/types';
+
+const PREVIEW_SYSTEM: QaSystem = {
+  id: 'preview-sys',
+  name: 'Preview System',
+  code: 'PREVIEW',
+  environmentUrl: '',
+  owner: 'QA Team',
+  version: '',
+  phase: 'In QA',
+  notes: '',
+  createdAt: 0,
+  updatedAt: 0,
+};
 
 const INITIAL_CATEGORIES: QaCategory[] = [
-  { id: 'cat-1', systemId: 'preview-sys', scope: 'milestones', name: 'Planning', color: 'green', createdAt: 0 },
-  { id: 'cat-2', systemId: 'preview-sys', scope: 'milestones', name: 'UAT', color: 'blue', createdAt: 0 },
+  { id: 'cat-1', systemId: 'preview-sys', scope: 'milestones', name: 'Planning', color: CATEGORY_COLORS[1], createdAt: 0 },
+  { id: 'cat-2', systemId: 'preview-sys', scope: 'milestones', name: 'UAT', color: CATEGORY_COLORS[0], createdAt: 0 },
 ];
 
 const INITIAL_MILESTONES: QaMilestone[] = [
@@ -53,76 +67,26 @@ const INITIAL_MILESTONES: QaMilestone[] = [
 ];
 
 export function QaPreviewClient() {
-  const [milestones, setMilestones] = useState<QaMilestone[]>(INITIAL_MILESTONES);
-  const [categories, setCategories] = useState<QaCategory[]>(INITIAL_CATEGORIES);
+  // Synthetic fixtures in the same in-memory adapter the unit tests use; nothing leaves the browser.
+  const [adapter] = useState(() =>
+    createInMemoryQaWorkspaceAdapter({
+      systems: [PREVIEW_SYSTEM],
+      milestones: INITIAL_MILESTONES,
+      categories: INITIAL_CATEGORIES,
+    }),
+  );
   const [filter, setFilter] = useState<TimelineFilter>('All');
 
-  const categoryApi = useMemo<CategoryApi>(
-    () => ({
-      categories,
-      create: async (name, color) => {
-        setCategories((prev) => [
-          ...prev,
-          { id: `cat-${Date.now()}`, systemId: 'preview-sys', scope: 'milestones', name, color, createdAt: Date.now() },
-        ]);
-      },
-      update: async (id, name, color) => {
-        setCategories((prev) => prev.map((c) => (c.id === id ? { ...c, name, color } : c)));
-      },
-      remove: async (id) => {
-        setCategories((prev) => prev.filter((c) => c.id !== id));
-        setMilestones((prev) => prev.map((m) => ({ ...m, categoryIds: (m.categoryIds ?? []).filter((x) => x !== id) })));
-      },
-      setItem: async (itemId, categoryIds) => {
-        setMilestones((prev) => prev.map((m) => (m.id === itemId ? { ...m, categoryIds } : m)));
-      },
-      analyze: () => [],
-      applyAuto: async () => ({ created: 0, tagged: 0 }),
-    }),
-    [categories],
-  );
-
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-hair bg-qa-s1 p-4">
-        <p className="font-mono text-xs text-qa-ink3">DEV FIXTURE PREVIEW (synthetic data only · 404 in production)</p>
-        <h1 className="mt-1 text-xl font-bold text-qa-ink">QA Tracker Timeline Preview</h1>
-      </div>
+    <QaWorkspaceProvider adapter={adapter}>
+      <div className="space-y-6">
+        <div className="rounded-xl border border-hair bg-qa-s1 p-4">
+          <p className="font-mono text-xs text-qa-ink3">DEV FIXTURE PREVIEW (synthetic data only · 404 in production)</p>
+          <h1 className="mt-1 text-xl font-bold text-qa-ink">QA Tracker Timeline Preview</h1>
+        </div>
 
-      <TimelineSection
-        milestones={milestones}
-        categoryApi={categoryApi}
-        todayIso="2026-12-14"
-        filter={filter}
-        onFilterChange={setFilter}
-        onAdd={async (input) => {
-          setMilestones((prev) => [
-            ...prev,
-            {
-              id: `ms-${Date.now()}`,
-              systemId: 'preview-sys',
-              ...input,
-              status: 'Not Started',
-              notes: '',
-              sortOrder: prev.length,
-              updatedAt: Date.now(),
-              categoryIds: [],
-            },
-          ]);
-        }}
-        onUpdate={async (milestoneId, patch: MilestonePatch) => {
-          setMilestones((prev) => prev.map((m) => (m.id === milestoneId ? { ...m, ...patch } : m)));
-        }}
-        onStatusChange={async (milestoneId, status: MilestoneStatus) => {
-          setMilestones((prev) => prev.map((m) => (m.id === milestoneId ? { ...m, status } : m)));
-        }}
-        onPhaseChange={async (milestoneId, phase) => {
-          setMilestones((prev) => prev.map((m) => (m.id === milestoneId ? { ...m, phase } : m)));
-        }}
-        onDelete={async (milestoneId) => {
-          setMilestones((prev) => prev.filter((m) => m.id !== milestoneId));
-        }}
-      />
-    </div>
+        <TimelineSection todayIso="2026-12-14" filter={filter} onFilterChange={setFilter} />
+      </div>
+    </QaWorkspaceProvider>
   );
 }

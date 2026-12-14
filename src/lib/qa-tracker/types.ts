@@ -115,6 +115,55 @@ export type MilestonePatch = {
   notes: string;
 };
 
+/** A new QA System as the register form and the Excel importer create it (qaTracker:createSystem). */
+export type QaSystemDraft = {
+  name: string;
+  code: string;
+  environmentUrl: string;
+  owner: string;
+  version: string;
+  phase: SystemPhase;
+  notes: string;
+};
+
+/** A new milestone (qaTracker:createMilestone); also one imported milestone row. */
+export type QaMilestoneDraft = {
+  title: string;
+  phase?: string;
+  targetDate: string;
+  status: MilestoneStatus;
+  owner: string;
+  notes: string;
+};
+
+/** A new test case (qaTracker:createTestCase); also one imported test-case row. */
+export type QaTestCaseDraft = {
+  code: string;
+  module: string;
+  testType?: TestCaseType;
+  roleScope?: string;
+  scenario: string;
+  expectedResult: string;
+  actualResult?: string;
+  bugTicket?: string;
+  testedBy?: string;
+  dateTested?: string;
+  status: TestCaseStatus;
+  notes: string;
+};
+
+/** The test-case fields the inline editor and quick status buttons change (qaTracker:updateTestCase). */
+export type TestCasePatch = {
+  testType?: TestCaseType;
+  roleScope?: string;
+  actualResult?: string;
+  bugTicket?: string;
+  testedBy?: string;
+  dateTested?: string;
+  notes?: string;
+  status?: TestCaseStatus;
+};
+
 export interface QaTestCase extends Omit<z.output<typeof qaTestCaseInputSchema>, 'testType' | 'roleScope' | 'actualResult' | 'bugTicket' | 'testedBy' | 'dateTested'> {
   id: string;
   systemId: string;
@@ -134,6 +183,34 @@ export interface QaBug extends z.infer<typeof qaBugInputSchema> {
   createdAt: number;
   updatedAt: number;
   categoryIds?: string[];
+}
+
+/** A new defect (qaTracker:createBug); also one imported defect row. */
+export type QaBugDraft = {
+  title: string;
+  severity: BugSeverity;
+  status: BugStatus;
+  testCaseCode: string;
+  stepsToReproduce: string;
+  actualResult: string;
+  expectedResult: string;
+};
+
+/** Rows handed to qaTracker:importSystemData for one QA System. */
+export type QaImportRows = {
+  milestones: QaMilestoneDraft[];
+  testCases: QaTestCaseDraft[];
+  bugs: QaBugDraft[];
+};
+
+/** What importSystemData added, and what it skipped as already stored or invalid. */
+export interface QaImportSummary {
+  milestonesAdded: number;
+  milestonesSkipped: number;
+  testCasesAdded: number;
+  testCasesSkipped: number;
+  bugsAdded: number;
+  bugsSkipped: number;
 }
 
 export const qaMeetingInputSchema = z.object({
@@ -196,4 +273,23 @@ export interface QaCategory {
   name: string;
   color: string;
   createdAt: number;
+}
+
+/** A new set of meeting minutes, with the optional source document to store alongside it. */
+export type QaMeetingDraft = {
+  title: string;
+  meetingDate: string;
+  attendees: string;
+  summary: string;
+  file: File | null;
+};
+
+/** Every persistent record in the QA Workspace, as qaTracker:getWorkspace returns it. */
+export interface QaWorkspaceSnapshot {
+  systems: QaSystem[];
+  milestones: QaMilestone[];
+  testCases: QaTestCase[];
+  bugs: QaBug[];
+  meetings: QaMeeting[];
+  categories: QaCategory[];
 }

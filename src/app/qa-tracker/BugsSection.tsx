@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
-import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
+import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaScrollArea, QaScrollBox } from '@/components/qa/QaScrollBox';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaSearchInput } from '@/components/qa/QaSearchInput';
@@ -23,14 +23,13 @@ import {
   QA_VIEW_BTN,
   QA_VIEW_WRAP,
 } from '@/components/qa/styles';
-import { BUG_SEVERITIES, BUG_STATUSES, type BugSeverity, type BugStatus, type QaBug } from '@/lib/qa-tracker/types';
+import { BUG_SEVERITIES, BUG_STATUSES, type BugSeverity, type BugStatus } from '@/lib/qa-tracker/types';
 import { filterByCategories, nextBugStatus, parseBugRemarks } from '@/lib/qa-tracker/v2Helpers';
+import { useQaWorkspace } from './QaWorkspaceProvider';
 
 export type BugFilter = 'All' | 'Unresolved' | BugStatus;
 
 interface Props {
-  bugs: QaBug[];
-  categoryApi: CategoryApi;
   filter: BugFilter;
   onFilterChange: (f: BugFilter) => void;
   externalSearch?: string;
@@ -38,20 +37,9 @@ interface Props {
   onJumpToTestCase?: (code: string) => void;
   prefill?: { title: string; testCaseCode: string; expectedResult: string } | null;
   onClearPrefill?: () => void;
-  onAdd: (input: {
-    title: string;
-    severity: BugSeverity;
-    testCaseCode: string;
-    actualResult: string;
-    expectedResult: string;
-  }) => Promise<void>;
-  onStatusChange: (bugId: string, status: BugStatus) => Promise<void>;
-  onDelete: (bugId: string) => Promise<void>;
 }
 
 export function BugsSection({
-  bugs,
-  categoryApi,
   filter,
   onFilterChange,
   externalSearch,
@@ -59,10 +47,11 @@ export function BugsSection({
   onJumpToTestCase,
   prefill,
   onClearPrefill,
-  onAdd,
-  onStatusChange,
-  onDelete,
 }: Props) {
+  const ws = useQaWorkspace();
+  const { bugs } = ws;
+  const categoryApi = ws.categoryApi('bugs');
+  const { setBugStatus: onStatusChange, deleteBug: onDelete } = ws.actions;
   const [view, setView] = useState<'list' | 'board'>('list');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
@@ -128,13 +117,14 @@ export function BugsSection({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!bugTitle.trim()) return;
-    await onAdd({
+    const added = await ws.addBug({
       title: bugTitle.trim(),
       severity: bugSeverity,
       testCaseCode: bugTc.trim(),
       actualResult: bugActual.trim(),
       expectedResult: bugExpected.trim(),
     });
+    if (!added) return; // the workspace showed the error; keep what was typed
     setBugTitle('');
     setBugTc('');
     setBugActual('');

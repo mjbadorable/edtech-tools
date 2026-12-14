@@ -4,22 +4,12 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Pencil, Plus, Settings2, Sparkles, Tag, Trash2, X } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QA_PANEL } from '@/components/qa/styles';
-import { CATEGORY_COLORS, MAX_CATEGORY_NAME, type QaCategory } from '@/lib/qa-tracker/types';
+import { CATEGORY_COLORS, MAX_CATEGORY_NAME } from '@/lib/qa-tracker/types';
 import type { CategoryProposal } from '@/lib/qa-tracker/autoCategorize';
+import { cleanError, type CategoryApi } from '@/lib/qa-tracker/workspace';
 import { UNCATEGORIZED, countByCategory, filterByCategories } from '@/lib/qa-tracker/v2Helpers';
 
-/** Everything a tab needs to read and change its own categories. */
-export interface CategoryApi {
-  categories: QaCategory[];
-  create: (name: string, color: string) => Promise<void>;
-  update: (id: string, name: string, color: string) => Promise<void>;
-  remove: (id: string) => Promise<void>;
-  setItem: (itemId: string, categoryIds: string[]) => Promise<void>;
-  /** Analyze this tab's items and suggest categories (runs in the browser). */
-  analyze: () => CategoryProposal[];
-  /** Create missing categories and add the suggested tags. */
-  applyAuto: (proposals: CategoryProposal[]) => Promise<{ created: number; tagged: number }>;
-}
+export type { CategoryApi };
 
 /** Selected category filter for one tab; drops ids of categories that were deleted. */
 export function useCategoryFilter(api: CategoryApi) {
@@ -33,13 +23,6 @@ export function useCategoryFilter(api: CategoryApi) {
     setSelected,
     apply: <T extends { categoryIds?: string[] }>(items: T[]) => filterByCategories(items, selected),
   };
-}
-
-function errorText(err: unknown, fallback: string) {
-  // Convex wraps server errors as "[CONVEX ...] Uncaught Error: <message> at handler ..."
-  const raw = err instanceof Error ? err.message : fallback;
-  const m = raw.match(/Uncaught Error: (.+?)(?:\s+at |\n|$)/);
-  return m ? m[1] : raw;
 }
 
 const FOCUS_RING =
@@ -87,7 +70,7 @@ function CategoryManager({ api, onClose }: { api: CategoryApi; onClose: () => vo
       await fn();
       return true;
     } catch (err) {
-      setError(errorText(err, fallback));
+      setError(cleanError(err, fallback));
       return false;
     } finally {
       setBusy(false);
@@ -259,7 +242,7 @@ function AutoCategorizePanel({
     try {
       setResult(await api.applyAuto(picked));
     } catch (err) {
-      setError(errorText(err, 'Could not apply the categories.'));
+      setError(cleanError(err, 'Could not apply the categories.'));
     } finally {
       setBusy(false);
     }

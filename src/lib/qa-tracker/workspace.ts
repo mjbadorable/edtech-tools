@@ -1,0 +1,383 @@
+/**
+ * QA Workspace: every persistent QA record and every action on it, behind one interface.
+ *
+ * The workspace talks to storage only through a QaWorkspaceAdapter (the seam). Two adapters exist:
+ * Convex (production, ./convexWorkspaceAdapter) and in-memory (tests and the dev preview,
+ * ./inMemoryWorkspaceAdapter). Actions here own the user feedback: each failure becomes one
+ * readable error toast and a false/null result, so callers never see a rejected promise.
+ */
+import { proposeCategories, type CategoryProposal } from './autoCategorize';
+import type { QaImportResult } from './importXlsx';
+import { nextTestCaseCode } from './metrics';
+import type {
+  BugSeverity,
+  BugStatus,
+  CategoryScope,
+  MilestonePatch,
+  MilestoneStatus,
+  QaBackupBundle,
+  QaBugDraft,
+  QaCategory,
+  QaImportRows,
+  QaImportSummary,
+  QaMeetingDraft,
+  QaMilestoneDraft,
+  QaSystem,
+  QaSystemDraft,
+  QaTestCaseDraft,
+  QaWorkspaceSnapshot,
+  SystemPhase,
+  TestCasePatch,
+  TestCaseType,
+} from './types';
+
+/**
+ * The storage port. Ids are plain strings; passcode and transport are the adapter's business.
+ * Writes that return nothing resolve to an unused value (Convex resolves them to null).
+ */
+export interface QaWorkspaceAdapter {
+  /** React hook: the latest snapshot, or undefined while it loads. */
+  useSnapshot(): QaWorkspaceSnapshot | undefined;
+  createSystem(input: QaSystemDraft): Promise<string>;
+  updateSystemPhase(systemId: string, phase: SystemPhase): Promise<unknown>;
+  updateSystemName(systemId: string, name: string): Promise<unknown>;
+  deleteSystem(systemId: string): Promise<unknown>;
+  createMilestone(systemId: string, input: QaMilestoneDraft): Promise<string>;
+  updateMilestone(milestoneId: string, patch: MilestonePatch): Promise<unknown>;
+  updateMilestoneStatus(milestoneId: string, status: MilestoneStatus): Promise<unknown>;
+  updateMilestonePhase(milestoneId: string, phase: string): Promise<unknown>;
+  deleteMilestone(milestoneId: string): Promise<unknown>;
+  createTestCase(systemId: string, input: QaTestCaseDraft): Promise<string>;
+  updateTestCase(testCaseId: string, patch: TestCasePatch): Promise<unknown>;
+  deleteTestCase(testCaseId: string): Promise<unknown>;
+  createBug(systemId: string, input: QaBugDraft): Promise<string>;
+  updateBugStatus(bugId: string, status: BugStatus): Promise<unknown>;
+  deleteBug(bugId: string): Promise<unknown>;
+  importSystemData(systemId: string, rows: QaImportRows): Promise<QaImportSummary>;
+  createMeeting(systemId: string, input: QaMeetingDraft): Promise<string>;
+  deleteMeeting(meetingId: string): Promise<unknown>;
+  createCategory(systemId: string, scope: CategoryScope, name: string, color: string): Promise<string>;
+  updateCategory(categoryId: string, name: string, color: string): Promise<unknown>;
+  deleteCategory(categoryId: string): Promise<unknown>;
+  setItemCategories(scope: CategoryScope, itemId: string, categoryIds: string[]): Promise<unknown>;
+  applyAutoCategories(
+    systemId: string,
+    scope: CategoryScope,
+    proposals: { name: string; itemIds: string[] }[],
+  ): Promise<{ created: number; tagged: number }>;
+}
+
+export type QaNoticeTone = 'ok' | 'info' | 'error';
+export type QaNotice = { tone: QaNoticeTone; text: string };
+
+/** Everything a tab needs to read and change its own categories. */
+export interface CategoryApi {
+  categories: QaCategory[];
+  create: (name: string, color: string) => Promise<void>;
+  update: (id: string, name: string, color: string) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+  setItem: (itemId: string, categoryIds: string[]) => Promise<void>;
+  /** Analyze this tab's items and suggest categories (runs in the browser). */
+  analyze: () => CategoryProposal[];
+  /** Create missing categories and add the suggested tags. */
+  applyAuto: (proposals: CategoryProposal[]) => Promise<{ created: number; tagged: number }>;
+}
+
+/** Convex wraps server errors ("[CONVEX M(...)] ... Uncaught Error: <message> at ..."); keep the message. */
+export function cleanError(err: unknown, fallback: string): string {
+  const raw = err instanceof Error ? err.message : fallback;
+  const m = raw.match(/Uncaught Error: (.+?)(?:\s+at |\n|$)/);
+  return m ? m[1] : raw;
+}
+
+/** Every record of every system, with no field dropped, in the qaBackupSchema shape. */
+export function buildQaBackup(snapshot: QaWorkspaceSnapshot, now: Date): QaBackupBundle {
+  return {
+    version: 1,
+    exportedAt: now.toISOString(),
+    systems: snapshot.systems.map((s) => ({
+      name: s.name,
+      code: s.code,
+      environmentUrl: s.environmentUrl,
+      owner: s.owner,
+      version: s.version,
+      phase: s.phase,
+      notes: s.notes,
+      milestones: snapshot.milestones
+        .filter((m) => m.systemId === s.id)
+        .map(({ title, phase, targetDate, status, owner, notes }) => ({ title, phase, targetDate, status, owner, notes })),
+      testCases: snapshot.testCases
+        .filter((t) => t.systemId === s.id)
+        .map((t) => ({
+          code: t.code,
+          module: t.module,
+          testType: t.testType ?? 'FUNC',
+          roleScope: t.roleScope ?? '',
+          scenario: t.scenario,
+          expectedResult: t.expectedResult,
+          actualResult: t.actualResult ?? '',
+          bugTicket: t.bugTicket ?? '',
+          testedBy: t.testedBy ?? '',
+          dateTested: t.dateTested ?? '',
+          status: t.status,
+          notes: t.notes,
+        })),
+      bugs: snapshot.bugs
+        .filter((b) => b.systemId === s.id)
+        .map(({ title, severity, status, testCaseCode, stepsToReproduce, actualResult, expectedResult }) => ({
+          title,
+          severity,
+          status,
+          testCaseCode,
+          stepsToReproduce,
+          actualResult,
+          expectedResult,
+        })),
+    })),
+  };
+}
+
+/** Parsed rows from the Excel importer or a JSON backup; optional schema fields get their defaults. */
+export type QaImportSource = Pick<QaImportResult, 'milestones' | 'bugs'> & {
+  testCases: (Omit<QaTestCaseDraft, 'status' | 'notes'> & { status?: QaTestCaseDraft['status']; notes?: string })[];
+};
+
+function toImportRows(source: QaImportSource): QaImportRows {
+  return {
+    milestones: source.milestones,
+    testCases: source.testCases.map((t) => ({ ...t, status: t.status ?? 'Pending', notes: t.notes ?? '' })),
+    bugs: source.bugs,
+  };
+}
+
+/** Name and short code for a system created by importing a workbook into an empty workspace. */
+function systemFromFileName(fileName: string): QaSystemDraft {
+  const base = fileName.replace(/\.(xlsx|xls|json)$/i, '').trim() || 'QA System';
+  const wfdms = /wfdms/i.test(base);
+  return {
+    name: wfdms ? 'Work Flow Deliverable Management System' : base.slice(0, 100),
+    code: wfdms ? 'WFDMS' : base.replace(/[^a-z0-9]/gi, '').slice(0, 10).toUpperCase() || 'QA',
+    environmentUrl: '',
+    owner: 'EdTech',
+    version: '',
+    phase: 'In QA',
+    notes: '',
+  };
+}
+
+export interface QaWorkspaceDeps {
+  adapter: QaWorkspaceAdapter;
+  /** The latest snapshot, read when an action needs a title or the next test-case code. */
+  getSnapshot: () => QaWorkspaceSnapshot | undefined;
+  notify: (tone: QaNoticeTone, text: string) => void;
+}
+
+export type QaWorkspaceActions = ReturnType<typeof createQaWorkspaceActions>;
+
+export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWorkspaceDeps) {
+  /** Run one adapter call; on failure show one error toast and report it as not ok. */
+  async function attempt<T>(fn: () => Promise<T>, fallback: string): Promise<{ ok: true; value: T } | { ok: false }> {
+    try {
+      return { ok: true, value: await fn() };
+    } catch (err) {
+      notify('error', cleanError(err, fallback));
+      return { ok: false };
+    }
+  }
+
+  const titleOf = (list: 'milestones' | 'bugs', id: string, fallback: string) =>
+    getSnapshot()?.[list].find((x) => x.id === id)?.title ?? fallback;
+
+  const createSystem = async (input: Omit<QaSystemDraft, 'phase' | 'notes'> & Partial<QaSystemDraft>) => {
+    const draft: QaSystemDraft = {
+      name: input.name.trim(),
+      code: input.code.trim(),
+      environmentUrl: input.environmentUrl.trim(),
+      owner: input.owner.trim(),
+      version: input.version.trim(),
+      phase: input.phase ?? 'In QA',
+      notes: input.notes ?? '',
+    };
+    const r = await attempt(() => adapter.createSystem(draft), 'Could not register the system.');
+    if (!r.ok) return null;
+    notify('ok', `Registered ${draft.code.toUpperCase()}.`);
+    return r.value;
+  };
+
+  return {
+    createSystem,
+
+    async renameSystem(systemId: string, rawName: string) {
+      const name = rawName.replace(/\s+/g, ' ').trim();
+      if (!name) {
+        notify('error', 'System name cannot be empty.');
+        return false;
+      }
+      if (getSnapshot()?.systems.find((s) => s.id === systemId)?.name === name) return true;
+      const r = await attempt(() => adapter.updateSystemName(systemId, name), 'Could not rename the system.');
+      if (r.ok) notify('ok', 'System name updated.');
+      return r.ok;
+    },
+
+    async setSystemPhase(systemId: string, phase: SystemPhase) {
+      return (await attempt(() => adapter.updateSystemPhase(systemId, phase), 'Could not change the phase.')).ok;
+    },
+
+    async deleteSystem(systemId: string) {
+      return (await attempt(() => adapter.deleteSystem(systemId), 'Could not delete the system.')).ok;
+    },
+
+    async addMilestone(systemId: string, input: { title: string; phase: string; targetDate: string; owner: string }) {
+      const draft: QaMilestoneDraft = { ...input, status: 'Not Started', notes: '' };
+      return (await attempt(() => adapter.createMilestone(systemId, draft), 'Could not add the milestone.')).ok;
+    },
+
+    async updateMilestone(milestoneId: string, patch: MilestonePatch) {
+      const r = await attempt(() => adapter.updateMilestone(milestoneId, patch), 'Could not save milestone changes.');
+      if (r.ok) notify('ok', `“${patch.title.trim()}” saved.`);
+      return r.ok;
+    },
+
+    async setMilestoneStatus(milestoneId: string, status: MilestoneStatus) {
+      const title = titleOf('milestones', milestoneId, 'Milestone');
+      const r = await attempt(() => adapter.updateMilestoneStatus(milestoneId, status), 'Could not update the milestone.');
+      if (r.ok) notify(status === 'Done' ? 'ok' : 'info', `“${title}” marked ${status}.`);
+      return r.ok;
+    },
+
+    async setMilestonePhase(milestoneId: string, phase: string) {
+      const title = titleOf('milestones', milestoneId, 'Milestone');
+      const r = await attempt(() => adapter.updateMilestonePhase(milestoneId, phase), 'Could not move the milestone.');
+      if (r.ok) notify('info', `“${title}” moved to ${phase}.`);
+      return r.ok;
+    },
+
+    async deleteMilestone(milestoneId: string) {
+      return (await attempt(() => adapter.deleteMilestone(milestoneId), 'Could not delete the milestone.')).ok;
+    },
+
+    async addTestCase(
+      systemId: string,
+      input: { module: string; testType: TestCaseType; roleScope: string; scenario: string; expectedResult: string; testedBy: string },
+    ) {
+      const codes = (getSnapshot()?.testCases ?? []).filter((t) => t.systemId === systemId).map((t) => t.code);
+      const draft: QaTestCaseDraft = { ...input, code: nextTestCaseCode(codes), status: 'Pending', notes: '' };
+      return (await attempt(() => adapter.createTestCase(systemId, draft), 'Could not add the test case.')).ok;
+    },
+
+    async updateTestCase(testCaseId: string, patch: TestCasePatch) {
+      return (await attempt(() => adapter.updateTestCase(testCaseId, patch), 'Could not save the test case.')).ok;
+    },
+
+    async deleteTestCase(testCaseId: string) {
+      return (await attempt(() => adapter.deleteTestCase(testCaseId), 'Could not delete the test case.')).ok;
+    },
+
+    async addBug(
+      systemId: string,
+      input: { title: string; severity: BugSeverity; testCaseCode: string; actualResult: string; expectedResult: string },
+    ) {
+      const draft: QaBugDraft = { ...input, status: 'Open', stepsToReproduce: '' };
+      return (await attempt(() => adapter.createBug(systemId, draft), 'Could not log the defect.')).ok;
+    },
+
+    async setBugStatus(bugId: string, status: BugStatus) {
+      const title = titleOf('bugs', bugId, 'Defect');
+      const r = await attempt(() => adapter.updateBugStatus(bugId, status), 'Could not move the defect.');
+      if (r.ok) notify(status === 'Closed' ? 'ok' : 'info', `“${title}” moved to ${status}.`);
+      return r.ok;
+    },
+
+    async deleteBug(bugId: string) {
+      return (await attempt(() => adapter.deleteBug(bugId), 'Could not delete the defect.')).ok;
+    },
+
+    async addMeeting(systemId: string, input: QaMeetingDraft) {
+      return (await attempt(() => adapter.createMeeting(systemId, input), 'Could not save meeting minutes.')).ok;
+    },
+
+    async deleteMeeting(meetingId: string) {
+      return (await attempt(() => adapter.deleteMeeting(meetingId), 'Could not delete the meeting minutes.')).ok;
+    },
+
+    /**
+     * Import parsed rows into the active system, or into a new system named from the file when
+     * none exists. Returns the target system id, or null when the import failed.
+     */
+    async importWorkbook({
+      fileName,
+      activeSystem,
+      result,
+    }: {
+      fileName: string;
+      activeSystem: Pick<QaSystem, 'id' | 'code'> | null;
+      result: QaImportSource;
+    }) {
+      let target = activeSystem;
+      if (!target) {
+        const draft = systemFromFileName(fileName);
+        const id = await createSystem(draft);
+        if (!id) return null;
+        target = { id, code: draft.code };
+      }
+      const { id: targetId, code } = target;
+      const r = await attempt(() => adapter.importSystemData(targetId, toImportRows(result)), 'The import failed.');
+      if (!r.ok) return null;
+      const s = r.value;
+      const skipped = s.milestonesSkipped + s.testCasesSkipped + s.bugsSkipped;
+      notify(
+        'ok',
+        `Imported into ${code}: ${s.milestonesAdded} milestones, ${s.testCasesAdded} test cases, ${s.bugsAdded} bugs.` +
+          (skipped > 0 ? ` ${skipped} already existed and were skipped.` : ''),
+      );
+      return targetId;
+    },
+
+    /** Categories and category actions for one tab of one system. */
+    categoryApi(systemId: string, scope: CategoryScope): CategoryApi {
+      const snap = getSnapshot();
+      const categories = (snap?.categories ?? []).filter((c) => c.systemId === systemId && c.scope === scope);
+      const inSystem = <T extends { systemId: string }>(items: T[] | undefined) => (items ?? []).filter((x) => x.systemId === systemId);
+      return {
+        categories,
+        analyze: () =>
+          proposeCategories(
+            scope,
+            {
+              testCases: inSystem(snap?.testCases),
+              bugs: inSystem(snap?.bugs),
+              meetings: inSystem(snap?.meetings),
+              milestones: inSystem(snap?.milestones),
+            },
+            categories,
+          ),
+        // The category manager shows these errors inline, so they still reject.
+        applyAuto: async (proposals) => {
+          const result = await adapter.applyAutoCategories(
+            systemId,
+            scope,
+            proposals.map((p) => ({ name: p.name, itemIds: p.itemIds })),
+          );
+          notify(
+            'ok',
+            `Auto-categorize applied: ${result.created} new ${result.created === 1 ? 'category' : 'categories'}, ` +
+              `${result.tagged} ${result.tagged === 1 ? 'item' : 'items'} tagged.`,
+          );
+          return result;
+        },
+        create: async (name, color) => {
+          await adapter.createCategory(systemId, scope, name, color);
+        },
+        update: async (categoryId, name, color) => {
+          await adapter.updateCategory(categoryId, name, color);
+        },
+        remove: async (categoryId) => {
+          await adapter.deleteCategory(categoryId);
+        },
+        setItem: async (itemId, categoryIds) => {
+          await attempt(() => adapter.setItemCategories(scope, itemId, categoryIds), 'Could not update categories.');
+        },
+      };
+    },
+  };
+}
