@@ -57,7 +57,8 @@ export function QaMenu({
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault();
-        e.stopPropagation();
+        // Stop every later Escape listener, including others on document itself, so only this menu closes.
+        e.stopImmediatePropagation();
         setOpen(false);
         requestAnimationFrame(() => triggerRef.current?.focus());
       }

@@ -3,6 +3,7 @@ import type {
   BugSeverity,
   BugStatus,
   CategoryScope,
+  MilestonePatch,
   MilestoneStatus,
   QaBug,
   QaBugInput,
@@ -89,16 +90,7 @@ export const qaApi = {
   >('qaTracker:createMilestone'),
   updateMilestone: makeFunctionReference<
     'mutation',
-    {
-      passcode: string;
-      milestoneId: string;
-      title: string;
-      phase: string;
-      targetDate: string;
-      status: MilestoneStatus;
-      owner: string;
-      notes: string;
-    },
+    { passcode: string; milestoneId: string } & MilestonePatch,
     null
   >('qaTracker:updateMilestone'),
   updateMilestonePhase: makeFunctionReference<
