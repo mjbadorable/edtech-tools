@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, LayoutGrid, MoreHorizontal, Plus, Sparkles, Table2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
@@ -28,6 +29,7 @@ import {
   TEST_RESULT_DOT,
 } from '@/components/qa/styles';
 import { formatDisplayDate } from '@/lib/qa-tracker/calendar';
+import { nextTestCaseCode } from '@/lib/qa-tracker/metrics';
 import {
   MANUAL_QA_STATUSES,
   TEST_CASE_PRIORITIES,
@@ -85,6 +87,7 @@ export function TestCasesSection({
   onExportMatrix,
 }: Props) {
   const ws = useQaWorkspace();
+  const confirm = useQaConfirm();
   const { testCases, bugs } = ws;
   const categoryApi = ws.categoryApi('testCases');
   const { updateTestCase: onUpdate, deleteTestCase: onDelete } = ws.actions;
@@ -246,8 +249,13 @@ export function TestCasesSection({
     setSeedingTemplate(true);
     try {
       const targetModule = activeModule?.trim() || undefined;
+      // Track assigned codes locally so consecutive inserts never collide before Convex pushes the snapshot.
+      const usedCodes = testCases.map((t) => t.code);
       for (const item of pack.cases) {
+        const nextCode = nextTestCaseCode(usedCodes);
+        usedCodes.push(nextCode);
         const ok = await ws.addTestCase({
+          code: nextCode,
           module: targetModule ?? item.module,
           testType: item.testType,
           priority: item.priority,
@@ -885,9 +893,14 @@ export function TestCasesSection({
                             role="menuitem"
                             onClick={() => {
                               close();
-                              if (window.confirm(`Delete test case ${tc.code}?`)) {
-                                void onDelete(tc.id);
-                              }
+                              void confirm({
+                                title: `Delete test case ${tc.code}?`,
+                                description: 'This permanently removes the test case from this QA System.',
+                                confirmLabel: 'Delete test case',
+                                tone: 'danger',
+                              }).then((ok) => {
+                                if (ok) void onDelete(tc.id);
+                              });
                             }}
                             className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
                           >

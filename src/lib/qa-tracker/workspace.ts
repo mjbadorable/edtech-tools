@@ -265,6 +265,7 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
     async addTestCase(
       systemId: string,
       input: {
+        code?: string;
         module: string;
         testType: TestCaseType;
         roleScope: string;
@@ -278,7 +279,12 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
       },
     ) {
       const codes = (getSnapshot()?.testCases ?? []).filter((t) => t.systemId === systemId).map((t) => t.code);
-      const draft: QaTestCaseDraft = { ...input, code: nextTestCaseCode(codes), status: 'Pending', notes: '' };
+      const draft: QaTestCaseDraft = {
+        ...input,
+        code: input.code?.trim() || nextTestCaseCode(codes),
+        status: 'Pending',
+        notes: '',
+      };
       return (await attempt(() => adapter.createTestCase(systemId, draft), 'Could not add the test case.')).ok;
     },
 

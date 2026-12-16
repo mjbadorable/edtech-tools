@@ -12,6 +12,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
@@ -564,6 +565,7 @@ function MonthGroupRows({
   onPhaseChange: (id: string, phase: string) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;
 }) {
+  const confirm = useQaConfirm();
   return (
     <>
       <tr>
@@ -659,9 +661,14 @@ function MonthGroupRows({
                       role="menuitem"
                       onClick={() => {
                         close();
-                        if (window.confirm(`Delete milestone "${m.title}"?`)) {
-                          void onDelete(m.id);
-                        }
+                        void confirm({
+                          title: `Delete milestone "${m.title}"?`,
+                          description: 'This permanently removes the milestone from the timeline.',
+                          confirmLabel: 'Delete milestone',
+                          tone: 'danger',
+                        }).then((ok) => {
+                          if (ok) void onDelete(m.id);
+                        });
                       }}
                       className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
                     >

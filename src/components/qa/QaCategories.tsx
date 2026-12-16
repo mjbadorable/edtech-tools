@@ -3,6 +3,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { Check, ChevronDown, Pencil, Plus, Settings2, Sparkles, Tag, Trash2, X } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QA_PANEL } from '@/components/qa/styles';
 import { CATEGORY_COLORS, MAX_CATEGORY_NAME } from '@/lib/qa-tracker/types';
 import type { CategoryProposal } from '@/lib/qa-tracker/autoCategorize';
@@ -54,6 +55,7 @@ function Swatches({ value, onChange, label }: { value: string; onChange: (c: str
 }
 
 function CategoryManager({ api, onClose }: { api: CategoryApi; onClose: () => void }) {
+  const confirm = useQaConfirm();
   const [newName, setNewName] = useState('');
   const [newColor, setNewColor] = useState<string>(CATEGORY_COLORS[0]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -146,10 +148,17 @@ function CategoryManager({ api, onClose }: { api: CategoryApi; onClose: () => vo
                   aria-label={`Delete ${c.name}`}
                   disabled={busy}
                   onClick={() => {
-                    if (window.confirm(`Delete category "${c.name}"? Only this tag is removed from items.`)) {
-                      if (editingId === c.id) setEditingId(null);
-                      void run(() => api.remove(c.id), 'Could not delete the category.');
-                    }
+                    void confirm({
+                      title: `Delete category "${c.name}"?`,
+                      description: 'Only this tag is removed from items. Your records stay intact.',
+                      confirmLabel: 'Delete category',
+                      tone: 'danger',
+                    }).then((ok) => {
+                      if (ok) {
+                        if (editingId === c.id) setEditingId(null);
+                        void run(() => api.remove(c.id), 'Could not delete the category.');
+                      }
+                    });
                   }}
                   className={`${TINY_ICON} -ml-1 text-qa-ink4 hover-fine:bg-qa-red-b hover-fine:text-qa-red-t`}
                 >

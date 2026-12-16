@@ -18,6 +18,7 @@ import {
   Upload,
 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { useShortcuts } from '@/components/useShortcuts';
 import {
   QA_BTN_ICON,
@@ -184,6 +185,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
     flash,
     downloadBackup,
   } = useQaWorkspace();
+  const confirm = useQaConfirm();
 
   const [tab, setTab] = useState<Tab>('timeline');
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>('All');
@@ -743,9 +745,14 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                     role="menuitem"
                     onClick={() => {
                       close();
-                      if (window.confirm(`Delete ${activeSystem.name} and all of its QA records?`)) {
-                        void actions.deleteSystem(activeSystem.id);
-                      }
+                      void confirm({
+                        title: `Delete "${activeSystem.name}"?`,
+                        description: 'This permanently deletes the system and all of its milestones, test cases, defects, and meeting minutes.',
+                        confirmLabel: 'Delete system',
+                        tone: 'danger',
+                      }).then((ok) => {
+                        if (ok) void actions.deleteSystem(activeSystem.id);
+                      });
                     }}
                     className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
                   >
@@ -788,7 +795,15 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                   type="button"
                   onClick={() => {
                     if (idx === currentPhaseIdx) return;
-                    if (idx < currentPhaseIdx && !window.confirm(`Move phase backwards to ${step.label}?`)) {
+                    if (idx < currentPhaseIdx) {
+                      void confirm({
+                        title: `Move phase backwards to ${step.label}?`,
+                        description: 'You can advance the phase again at any time.',
+                        confirmLabel: `Move to ${step.label}`,
+                        tone: 'warning',
+                      }).then((ok) => {
+                        if (ok) void actions.setSystemPhase(activeSystem.id, step.phase);
+                      });
                       return;
                     }
                     void actions.setSystemPhase(activeSystem.id, step.phase);

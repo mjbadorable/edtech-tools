@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryPicker, type CategoryApi } from '@/components/qa/QaCategories';
 import {
@@ -46,6 +47,7 @@ interface Props {
 }
 
 export function BugsTable({ bugs, categoryApi, onUpdate, onStatusChange, onDelete, onJumpToTestCase }: Props) {
+  const confirm = useQaConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<BugPatch | null>(null);
   const [saving, setSaving] = useState(false);
@@ -254,9 +256,14 @@ export function BugsTable({ bugs, categoryApi, onUpdate, onStatusChange, onDelet
                             role="menuitem"
                             onClick={() => {
                               close();
-                              if (window.confirm(`Delete defect "${b.title}"?`)) {
-                                void onDelete(b.id);
-                              }
+                              void confirm({
+                                title: `Delete defect "${b.title}"?`,
+                                description: 'This permanently removes the defect record from the Bug Log.',
+                                confirmLabel: 'Delete defect',
+                                tone: 'danger',
+                              }).then((ok) => {
+                                if (ok) void onDelete(b.id);
+                              });
                             }}
                             className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-xs text-qa-red-t hover-fine:bg-qa-red-b"
                           >

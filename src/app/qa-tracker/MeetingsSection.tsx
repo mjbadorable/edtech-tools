@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { Calendar, ExternalLink, FileText, MapPin, MoreHorizontal, Paperclip, Plus, Upload, Users } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
@@ -59,6 +60,7 @@ function parseMeetingSummary(summary: string): ParsedSummary {
 
 export function MeetingsSection() {
   const ws = useQaWorkspace();
+  const confirm = useQaConfirm();
   const { meetings, milestones } = ws;
   const categoryApi = ws.categoryApi('meetings');
   const onDelete = ws.actions.deleteMeeting;
@@ -340,9 +342,14 @@ export function MeetingsSection() {
                       role="menuitem"
                       onClick={() => {
                         close();
-                        if (window.confirm(`Delete minutes "${m.title}"?`)) {
-                          void onDelete(m.id);
-                        }
+                        void confirm({
+                          title: `Delete minutes "${m.title}"?`,
+                          description: 'This permanently removes the meeting minutes and its document link.',
+                          confirmLabel: 'Delete minutes',
+                          tone: 'danger',
+                        }).then((ok) => {
+                          if (ok) void onDelete(m.id);
+                        });
                       }}
                       className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
                     >

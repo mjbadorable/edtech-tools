@@ -3,6 +3,7 @@
 import { Fragment, useState } from 'react';
 import { Bug, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryPicker, type CategoryApi } from '@/components/qa/QaCategories';
 import {
@@ -64,6 +65,7 @@ interface RowDraft {
 }
 
 export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDuplicate, onDelete, onLogDefectFromCase }: Props) {
+  const confirm = useQaConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RowDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -311,9 +313,14 @@ export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDu
                             role="menuitem"
                             onClick={() => {
                               close();
-                              if (window.confirm(`Delete test case ${tc.code}?`)) {
-                                void onDelete(tc.id);
-                              }
+                              void confirm({
+                                title: `Delete test case ${tc.code}?`,
+                                description: 'This permanently removes the test case from this QA System.',
+                                confirmLabel: 'Delete test case',
+                                tone: 'danger',
+                              }).then((ok) => {
+                                if (ok) void onDelete(tc.id);
+                              });
                             }}
                             className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-xs text-qa-red-t hover-fine:bg-qa-red-b"
                           >
