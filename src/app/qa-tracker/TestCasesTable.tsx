@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { Bug, Check, ChevronDown, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Bug, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryPicker, type CategoryApi } from '@/components/qa/QaCategories';
@@ -45,6 +45,7 @@ interface Props {
   modules: string[];
   categoryApi: CategoryApi;
   onUpdate: (testCaseId: string, patch: TestCasePatch) => Promise<boolean>;
+  onDuplicate: (tc: QaTestCase) => Promise<void>;
   onDelete: (testCaseId: string) => Promise<boolean>;
   onLogDefectFromCase: (tc: QaTestCase) => void;
 }
@@ -62,7 +63,7 @@ interface RowDraft {
   notes: string;
 }
 
-export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDelete, onLogDefectFromCase }: Props) {
+export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDuplicate, onDelete, onLogDefectFromCase }: Props) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RowDraft | null>(null);
   const [saving, setSaving] = useState(false);
@@ -280,6 +281,18 @@ export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDe
                           >
                             <Pencil className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
                             <span>Edit / Log actual</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              close();
+                              void onDuplicate(tc);
+                            }}
+                            className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-xs text-qa-ink hover-fine:bg-qa-hov"
+                          >
+                            <Copy className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
+                            <span>Duplicate</span>
                           </button>
                           <button
                             type="button"

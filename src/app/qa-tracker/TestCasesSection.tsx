@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, LayoutGrid, MoreHorizontal, Plus, Table2 } from 'lucide-react';
+import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, LayoutGrid, MoreHorizontal, Plus, Sparkles, Table2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
@@ -37,6 +37,7 @@ import {
   type TestCaseStatus,
   type TestCaseType,
 } from '@/lib/qa-tracker/types';
+import { QA_TEST_CASE_TEMPLATES, type TestCaseTemplatePack } from '@/lib/qa-tracker/templates';
 import { computeModuleHealth, filterByCategories, findLinkedBugs, splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
 import { useQaWorkspace } from './QaWorkspaceProvider';
 
@@ -104,6 +105,7 @@ export function TestCasesSection({
   const [showAddModule, setShowAddModule] = useState(false);
   const [newModuleName, setNewModuleName] = useState('');
   const [customModules, setCustomModules] = useState<string[]>([]);
+  const [seedingTemplate, setSeedingTemplate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const moduleStorageKey = `qa-custom-modules:${ws.activeSystem?.id ?? 'default'}`;
@@ -224,6 +226,46 @@ export function TestCasesSection({
     setShowAdd(false);
   }
 
+  async function handleDuplicate(tc: QaTestCase) {
+    await ws.addTestCase({
+      module: tc.module,
+      testType: tc.testType ?? 'FUNC',
+      priority: tc.priority ?? 'Medium',
+      roleScope: tc.roleScope ?? '',
+      preconditions: tc.preconditions ?? '',
+      scenario: `${tc.scenario} (Copy)`.slice(0, 400),
+      steps: tc.steps ?? '',
+      testData: tc.testData ?? '',
+      expectedResult: tc.expectedResult,
+      testedBy: tc.testedBy ?? tcTester.trim(),
+    });
+  }
+
+  async function handleApplyTemplate(pack: TestCaseTemplatePack) {
+    if (seedingTemplate) return;
+    setSeedingTemplate(true);
+    try {
+      const targetModule = activeModule?.trim() || undefined;
+      for (const item of pack.cases) {
+        const ok = await ws.addTestCase({
+          module: targetModule ?? item.module,
+          testType: item.testType,
+          priority: item.priority,
+          roleScope: item.roleScope,
+          preconditions: item.preconditions,
+          scenario: item.scenario,
+          steps: item.steps,
+          testData: item.testData,
+          expectedResult: item.expectedResult,
+          testedBy: tcTester.trim(),
+        });
+        if (!ok) break;
+      }
+    } finally {
+      setSeedingTemplate(false);
+    }
+  }
+
   // Status filter: inside the list box header when the list is shown, otherwise in the toolbar.
   const statusFilter = (
     <>
@@ -301,6 +343,44 @@ export function TestCasesSection({
                 Cards
               </button>
             </div>
+            <QaMenu
+              align="right"
+              widthClass="w-72"
+              trigger={({ open, toggle, ref }) => (
+                <button
+                  ref={ref}
+                  type="button"
+                  disabled={seedingTemplate}
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  className={QA_BTN_SECONDARY_SM}
+                >
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden />
+                  {seedingTemplate ? 'Adding...' : 'Templates'}
+                </button>
+              )}
+            >
+              {(close) => (
+                <div className="space-y-1 p-0.5">
+                  {QA_TEST_CASE_TEMPLATES.map((pack) => (
+                    <button
+                      key={pack.id}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        close();
+                        void handleApplyTemplate(pack);
+                      }}
+                      className="block min-h-[44px] w-full rounded-md px-3 py-2 text-left transition-colors hover-fine:bg-qa-hov"
+                    >
+                      <span className="block text-xs font-semibold text-qa-ink">{pack.label}</span>
+                      <span className="mt-0.5 block text-xs text-qa-ink4">{pack.description}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </QaMenu>
             <button type="button" onClick={() => void onExportMatrix()} className={QA_BTN_SECONDARY_SM}>
               Export .xlsx
             </button>
@@ -584,6 +664,7 @@ export function TestCasesSection({
             modules={allModuleNames}
             categoryApi={categoryApi}
             onUpdate={onUpdate}
+            onDuplicate={handleDuplicate}
             onDelete={onDelete}
             onLogDefectFromCase={onLogDefectFromCase}
           />

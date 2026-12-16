@@ -329,4 +329,76 @@ describe('importSystemData row normalising (shared by Convex and the in-memory a
       priority: 'Low',
     });
   });
+
+  it('edits an existing defect via updateBug and rejects too-short titles', async () => {
+    const { ws, snap, notices } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addBug(sys, {
+      title: 'Login fails with Caps Lock',
+      severity: 'Medium',
+      testCaseCode: 'TC-001',
+      stepsToReproduce: '1. Enable Caps Lock 2. Click Login',
+      actualResult: 'Invalid password',
+      expectedResult: 'Logs in cleanly',
+    });
+    const bug = snap().bugs[0];
+    const ok = await ws.updateBug(bug.id, {
+      title: 'Login fails when Caps Lock is ON',
+      severity: 'High',
+      status: 'In Progress',
+      testCaseCode: 'TC-001',
+      stepsToReproduce: '1. Turn Caps Lock ON 2. Submit form',
+      actualResult: 'Rejected',
+      expectedResult: 'Shows Caps Lock warning',
+    });
+    expect(ok).toBe(true);
+    expect(snap().bugs[0]).toMatchObject({
+      title: 'Login fails when Caps Lock is ON',
+      severity: 'High',
+      status: 'In Progress',
+    });
+
+    const bad = await ws.updateBug(bug.id, {
+      title: 'x',
+      severity: 'Low',
+      status: 'Open',
+      testCaseCode: '',
+      stepsToReproduce: '',
+      actualResult: '',
+      expectedResult: '',
+    });
+    expect(bad).toBe(false);
+    expect(notices.at(-1)?.tone).toBe('error');
+  });
+
+  it('exports defects to .xlsx and provides valid starter test-case templates', async () => {
+    const { buildQaBugsWorkbookBytes, qaBugsFileName, QA_BUGS_HEADERS } = await import('../src/lib/qa-tracker/exportXlsx');
+    const { QA_TEST_CASE_TEMPLATES } = await import('../src/lib/qa-tracker/templates');
+    const { read, utils } = await import('xlsx');
+
+    expect(QA_TEST_CASE_TEMPLATES.map((p) => p.cases.length)).toEqual([10, 6, 4]);
+    expect(qaBugsFileName('SYS', new Date('2026-12-16T00:00:00Z'))).toBe('SYS - Defect Log 2026-12-16.xlsx');
+
+    const bytes = buildQaBugsWorkbookBytes({ code: 'SYS', name: 'Sample' }, [
+      {
+        id: 'b1',
+        systemId: 's1',
+        title: 'Submit freezes',
+        severity: 'High',
+        status: 'Open',
+        testCaseCode: 'TC-001',
+        stepsToReproduce: '1. Click Submit',
+        actualResult: 'Button stays disabled',
+        expectedResult: 'Saves cleanly',
+        createdAt: 1,
+        updatedAt: Date.UTC(2026, 11, 16),
+      },
+    ]);
+    const wb = read(bytes, { type: 'array' });
+    const rows = utils.sheet_to_json<string[]>(wb.Sheets['SYS Defects'], { header: 1 });
+    expect(rows[0]).toEqual([...QA_BUGS_HEADERS]);
+    expect(rows[1][0]).toBe('BUG-001');
+    expect(rows[1][1]).toBe('Submit freezes');
+    expect(rows[1][6]).toBe('High');
+  });
 });

@@ -153,7 +153,19 @@ describe('renderQaSignOffPdf (shared A4 foundation + e-signatures)', () => {
           updatedAt: 0,
         },
       ],
-      [],
+      [
+        {
+          id: 'tc-1',
+          systemId: 'sys-1',
+          code: 'TC-001',
+          module: 'Login Page',
+          scenario: 'Valid Login',
+          expectedResult: 'Redirects to dashboard',
+          status: 'Pass',
+          notes: '',
+          updatedAt: 0,
+        },
+      ],
       [],
       {
         now: new Date('2026-12-16T00:00:00Z'),
@@ -164,6 +176,8 @@ describe('renderQaSignOffPdf (shared A4 foundation + e-signatures)', () => {
       },
     );
     const pages = (doc.internal as unknown as { pages: string[][] }).pages.slice(1).map((p) => p.join('\n'));
+    expect(pages.join('\n')).toContain('MODULE PASS-RATE BREAKDOWN');
+    expect(pages.join('\n')).toContain('Login Page');
     const sigPage = pages.find((p) => p.includes('(Prepared by:) Tj')) ?? '';
     expect(sigPage).not.toBe('');
     const firstImg = sigPage.search(/\/I\w*\s+Do/);

@@ -455,7 +455,7 @@ describe('Manual QA Matrix export & expanded statuses', () => {
     const rows = xlsxUtils.sheet_to_json<string[]>(wb.Sheets['WFDMS Matrix'], { header: 1 });
     expect(rows[0]).toEqual([...QA_MATRIX_HEADERS]);
     expect(rows[1][0]).toBe('ADM-001');
-    expect(rows[1][11]).toBe('Passed');
+    expect(rows[1][15]).toBe('Passed');
   });
 });
 
