@@ -1,7 +1,9 @@
 'use client';
 
 import { useMemo, useRef, useState } from 'react';
-import { Calendar, ExternalLink, FileText, MapPin, MoreHorizontal, Paperclip, Plus, Upload, Users } from 'lucide-react';
+import { Calendar, ExternalLink, FileText, MapPin, MoreHorizontal, Paperclip, Pencil, Plus, Upload, Users } from 'lucide-react';
+import { AttendeeChipsInput, parseAttendees } from '@/components/qa/AttendeeChipsInput';
+import { MeetingSummaryEditor } from '@/components/qa/MeetingSummaryEditor';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
@@ -17,8 +19,9 @@ import {
   QA_TILE,
 } from '@/components/qa/styles';
 import { formatDisplayDate, formatFileSize } from '@/lib/qa-tracker/calendar';
-import type { QaMilestone } from '@/lib/qa-tracker/types';
+import type { QaMeeting, QaMilestone } from '@/lib/qa-tracker/types';
 import { completedMeetingsWithoutMinutes, filterByCategories } from '@/lib/qa-tracker/v2Helpers';
+import { EditMeetingModal } from './EditMeetingModal';
 import { useQaWorkspace } from './QaWorkspaceProvider';
 
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -67,6 +70,7 @@ export function MeetingsSection() {
   const cat = useCategoryFilter(categoryApi);
   const shown = useMemo(() => filterByCategories(meetings, cat.selected), [meetings, cat.selected]);
   const [showAdd, setShowAdd] = useState(false);
+  const [editingMeeting, setEditingMeeting] = useState<QaMeeting | null>(null);
   const [title, setTitle] = useState('');
   const [meetingDate, setMeetingDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [attendees, setAttendees] = useState('');
@@ -139,30 +143,23 @@ export function MeetingsSection() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Meeting title"
-              className={`${QA_INPUT} sm:col-span-6`}
+              className={`${QA_INPUT} sm:col-span-8`}
               required
             />
             <input
               type="date"
               value={meetingDate}
               onChange={(e) => setMeetingDate(e.target.value)}
-              className={`${QA_INPUT} sm:col-span-3`}
+              className={`${QA_INPUT} sm:col-span-4`}
               required
             />
-            <input
-              value={attendees}
-              onChange={(e) => setAttendees(e.target.value)}
-              placeholder="Attendees"
-              className={`${QA_INPUT} sm:col-span-3`}
-            />
           </div>
-          <textarea
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            rows={3}
-            placeholder="Key decisions, risks, and action items"
-            className="w-full rounded-lg bg-qa-s3 p-4 text-sm text-qa-ink placeholder:text-qa-ink4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+          <AttendeeChipsInput
+            id="add-meeting-attendees"
+            value={attendees}
+            onChange={setAttendees}
           />
+          <MeetingSummaryEditor value={summary} onChange={setSummary} />
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={() => fileRef.current?.click()} className={QA_BTN_SECONDARY}>
@@ -276,14 +273,25 @@ export function MeetingsSection() {
                 <h3 className="text-lg font-semibold tracking-tight text-qa-ink">{m.title}</h3>
                 <QaCategoryPicker api={categoryApi} itemId={m.id} itemLabel={m.title} value={m.categoryIds} />
 
-                {m.attendees && (
-                  <p className="flex items-start gap-2 text-sm text-qa-ink3">
-                    <Users className="mt-0.5 h-4 w-4 shrink-0 text-qa-ink4" aria-hidden />
-                    <span>
-                      <span className="font-medium text-qa-ink2">Attendees:</span> {m.attendees}
-                    </span>
-                  </p>
-                )}
+                {m.attendees && (() => {
+                  const list = parseAttendees(m.attendees);
+                  return list.length > 0 ? (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-qa-ink3">
+                        <Users className="h-3.5 w-3.5 text-qa-ink4" aria-hidden />
+                        Attendees ({list.length}):
+                      </span>
+                      {list.map((person, idx) => (
+                        <span
+                          key={`${person}-${idx}`}
+                          className="inline-flex items-center rounded-md border border-hair bg-qa-s2 px-2 py-0.5 text-xs font-medium text-qa-ink2"
+                        >
+                          {person}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null;
+                })()}
 
                 {parsed && parsed.bullets.length > 0 && (
                   <div className={`${QA_TILE} px-5 py-4`}>
@@ -337,24 +345,38 @@ export function MeetingsSection() {
                   )}
                 >
                   {(close) => (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        close();
-                        void confirm({
-                          title: `Move minutes "${m.title}" to Trash?`,
-                          description: 'You can restore the minutes and attachment anytime from the Trash tab.',
-                          confirmLabel: 'Move to Trash',
-                          tone: 'danger',
-                        }).then((ok) => {
-                          if (ok) void onDelete(m.id);
-                        });
-                      }}
-                      className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
-                    >
-                      Delete minutes
-                    </button>
+                    <div className="space-y-0.5">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          close();
+                          setEditingMeeting(m);
+                        }}
+                        className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-qa-ink hover-fine:bg-qa-hov"
+                      >
+                        <Pencil className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
+                        Edit minutes
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          close();
+                          void confirm({
+                            title: `Move minutes "${m.title}" to Trash?`,
+                            description: 'You can restore the minutes and attachment anytime from the Trash tab.',
+                            confirmLabel: 'Move to Trash',
+                            tone: 'danger',
+                          }).then((ok) => {
+                            if (ok) void onDelete(m.id);
+                          });
+                        }}
+                        className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
+                      >
+                        Delete minutes
+                      </button>
+                    </div>
                   )}
                 </QaMenu>
               </div>
@@ -362,6 +384,19 @@ export function MeetingsSection() {
             );
           })}
         </QaScrollBox>
+      )}
+
+      {editingMeeting && (
+        <EditMeetingModal
+          key={editingMeeting.id}
+          meeting={editingMeeting}
+          onSave={async (patch) => {
+            if (!(await ws.actions.updateMeeting(editingMeeting.id, patch))) {
+              throw new Error('Could not save meeting minutes.');
+            }
+          }}
+          onClose={() => setEditingMeeting(null)}
+        />
       )}
     </div>
   );

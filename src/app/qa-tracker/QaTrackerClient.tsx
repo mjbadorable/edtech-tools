@@ -9,11 +9,13 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  ExternalLink,
   FileText,
   Lock,
   MoreHorizontal,
   Pencil,
   Plus,
+  Settings,
   Share2,
   Trash2,
   Unlock,
@@ -40,6 +42,7 @@ import type { SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
 import { computeReleaseGates } from '@/lib/qa-tracker/v2Helpers';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
 import { BugsSection, type BugFilter } from './BugsSection';
+import { EditSystemModal } from './EditSystemModal';
 import { MeetingsSection } from './MeetingsSection';
 import { TestCasesSection } from './TestCasesSection';
 import { QaWorkspaceProvider, useQaWorkspace } from './QaWorkspaceProvider';
@@ -202,6 +205,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
   );
 
   const [showNewSystem, setShowNewSystem] = useState(false);
+  const [showSystemSettings, setShowSystemSettings] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [savingName, setSavingName] = useState(false);
@@ -630,9 +634,24 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
             )}
           </div>
           {activeSystem && (
-            <p className="text-sm text-qa-ink3">
-              Owned by {activeSystem.owner || 'EdTech'}. Currently in {PHASE_STEPS[currentPhaseIdx]?.label ?? activeSystem.phase}, next up is {nextPhaseLabel}.
-            </p>
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-qa-ink3">
+              <span>
+                Owned by {activeSystem.owner || 'EdTech'}
+                {activeSystem.version ? ` · ${activeSystem.version}` : ''}. Currently in{' '}
+                {PHASE_STEPS[currentPhaseIdx]?.label ?? activeSystem.phase}, next up is {nextPhaseLabel}.
+              </span>
+              {activeSystem.environmentUrl && /^https?:\/\//i.test(activeSystem.environmentUrl) && (
+                <a
+                  href={activeSystem.environmentUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-qa-link hover-fine:underline"
+                >
+                  <span>Open environment</span>
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden />
+                </a>
+              )}
+            </div>
           )}
         </div>
 
@@ -746,6 +765,18 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
             >
               {(close) => (
                 <div className="space-y-0.5">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      close();
+                      setShowSystemSettings(true);
+                    }}
+                    className="flex min-h-[40px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-qa-ink hover-fine:bg-qa-hov"
+                  >
+                    <Settings className="h-4 w-4 text-qa-ink3" aria-hidden />
+                    System settings
+                  </button>
                   <button
                     type="button"
                     role="menuitem"
@@ -1169,6 +1200,17 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
             </div>
           </section>
         </>
+      )}
+
+      {showSystemSettings && activeSystem && (
+        <EditSystemModal
+          key={activeSystem.id}
+          system={activeSystem}
+          onSave={async (patch) => {
+            if (!(await actions.updateSystem(activeSystem.id, patch))) throw new Error('Could not save system settings.');
+          }}
+          onClose={() => setShowSystemSettings(false)}
+        />
       )}
     </div>
   );

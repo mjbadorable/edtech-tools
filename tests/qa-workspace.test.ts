@@ -542,4 +542,74 @@ describe('QA Workspace: Trash (soft-delete, restore, purge, empty)', () => {
     expect(snap().bugs).toHaveLength(0);
     expect(snap().trash).toHaveLength(6);
   });
+
+  it('edits system settings and meeting minutes and rejects invalid short values', async () => {
+    const { ws, snap, notices } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addMeeting(sys, {
+      title: 'Kickoff MOM',
+      meetingDate: '2026-12-10',
+      attendees: 'EdTech',
+      summary: 'Initial notes',
+      file: null,
+    });
+    const mtgId = snap().meetings[0].id;
+
+    expect(
+      await ws.updateSystem(sys, {
+        name: 'Faculty Deliverable System',
+        code: 'fds',
+        environmentUrl: 'https://staging.usa.edu.ph/fds',
+        owner: 'EdTech Unit',
+        version: 'v2.4.0',
+        notes: 'Ready for UAT',
+      }),
+    ).toBe(true);
+    expect(snap().systems[0]).toMatchObject({
+      name: 'Faculty Deliverable System',
+      code: 'FDS',
+      environmentUrl: 'https://staging.usa.edu.ph/fds',
+      owner: 'EdTech Unit',
+      version: 'v2.4.0',
+      notes: 'Ready for UAT',
+    });
+
+    expect(
+      await ws.updateMeeting(mtgId, {
+        title: 'UAT Alignment MOM',
+        meetingDate: '2026-12-16',
+        attendees: 'EdTech, Registrar',
+        summary: 'Approved UAT schedule',
+      }),
+    ).toBe(true);
+    expect(snap().meetings[0]).toMatchObject({
+      title: 'UAT Alignment MOM',
+      meetingDate: '2026-12-16',
+      attendees: 'EdTech, Registrar',
+      summary: 'Approved UAT schedule',
+    });
+
+    // Rejects invalid short code / title cleanly with error toast
+    expect(
+      await ws.updateSystem(sys, {
+        name: 'Valid Name',
+        code: 'X',
+        environmentUrl: '',
+        owner: '',
+        version: '',
+        notes: '',
+      }),
+    ).toBe(false);
+    expect(notices.at(-1)?.tone).toBe('error');
+
+    expect(
+      await ws.updateMeeting(mtgId, {
+        title: 'A',
+        meetingDate: '2026-12-16',
+        attendees: '',
+        summary: '',
+      }),
+    ).toBe(false);
+    expect(notices.at(-1)?.tone).toBe('error');
+  });
 });
