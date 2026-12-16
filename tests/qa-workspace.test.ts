@@ -265,7 +265,7 @@ describe('QA Workspace: error unwrapping and toasts', () => {
     expect(notices.at(-1)).toEqual({ tone: 'error', text: 'Bug is locked.' });
 
     await expect(ws.deleteTestCase('tc-1')).resolves.toBe(false);
-    expect(notices.at(-1)).toEqual({ tone: 'error', text: 'Could not delete the test case.' });
+    expect(notices.at(-1)).toEqual({ tone: 'error', text: 'Could not move the test case to Trash.' });
     expect(notices.filter((n) => n.tone === 'error')).toHaveLength(2);
   });
 });
@@ -400,5 +400,146 @@ describe('importSystemData row normalising (shared by Convex and the in-memory a
     expect(rows[1][0]).toBe('BUG-001');
     expect(rows[1][1]).toBe('Submit freezes');
     expect(rows[1][6]).toBe('High');
+  });
+});
+
+describe('QA Workspace: Trash (soft-delete, restore, purge, empty)', () => {
+  it('moves deleted milestones, test cases, defects, and minutes to Trash and restores them cleanly', async () => {
+    const { ws, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addMilestone(sys, { title: 'Sign-off review', phase: 'Phase 1', targetDate: '2026-12-20', owner: 'EdTech' });
+    await ws.addTestCase(sys, {
+      code: 'TC-001',
+      module: 'Auth',
+      testType: 'FUNC',
+      roleScope: 'Admin',
+      scenario: 'Valid Login',
+      expectedResult: 'Logs in',
+      testedBy: 'Marvin',
+    });
+    await ws.addBug(sys, {
+      title: 'Button freezes',
+      severity: 'High',
+      testCaseCode: 'TC-001',
+      actualResult: 'Frozen',
+      expectedResult: 'Submits',
+    });
+    await ws.addMeeting(sys, {
+      title: 'Kickoff MOM',
+      meetingDate: '2026-12-16',
+      attendees: 'EdTech',
+      summary: 'Aligned scope',
+      file: null,
+    });
+
+    const msId = snap().milestones[0].id;
+    const tcId = snap().testCases[0].id;
+    const bugId = snap().bugs[0].id;
+    const mtgId = snap().meetings[0].id;
+
+    await ws.deleteMilestone(msId);
+    await ws.deleteTestCase(tcId);
+    await ws.deleteBug(bugId);
+    await ws.deleteMeeting(mtgId);
+
+    // Active lists and JSON backups exclude trashed items
+    expect(snap().milestones).toHaveLength(0);
+    expect(snap().testCases).toHaveLength(0);
+    expect(snap().bugs).toHaveLength(0);
+    expect(snap().meetings).toHaveLength(0);
+    expect(snap().trash).toHaveLength(4);
+    const backup = buildQaBackup(snap(), new Date('2026-12-16T00:00:00Z'));
+    expect(backup.systems[0].testCases).toHaveLength(0);
+    expect(backup.systems[0].bugs).toHaveLength(0);
+
+    // Restore the test case and defect
+    await ws.restoreTrashItem('testCase', tcId);
+    await ws.restoreTrashItem('bug', bugId);
+    expect(snap().testCases).toHaveLength(1);
+    expect(snap().testCases[0].code).toBe('TC-001');
+    expect(snap().bugs).toHaveLength(1);
+    expect(snap().trash).toHaveLength(2);
+
+    // Permanently purge the milestone
+    await ws.purgeTrashItem('milestone', msId);
+    expect(snap().trash).toHaveLength(1);
+    expect(snap().trash![0].kind).toBe('meeting');
+
+    // Empty remaining Trash
+    await ws.emptyTrash(sys);
+    expect(snap().trash).toHaveLength(0);
+  });
+
+  it('guides project progression from In QA -> UAT -> Signed Off via computeReleaseGates', async () => {
+    const { computeReleaseGates } = await import('../src/lib/qa-tracker/v2Helpers');
+    const ms = [
+      { id: 'm1', systemId: 's1', title: 'QA Done', phase: 'Phase 1', targetDate: '2026-12-10', status: 'Done' as const, owner: 'EdTech', notes: '', sortOrder: 0, updatedAt: 1 },
+    ];
+    const tcs = [
+      { id: 't1', systemId: 's1', code: 'TC-001', module: 'Auth', scenario: 'Login', expectedResult: 'Works', status: 'Pass' as const, notes: '', updatedAt: 1 },
+    ];
+
+    const inQa = computeReleaseGates({ phase: 'In QA' }, ms, tcs, [], '2026-12-16');
+    expect(inQa.qaGatesMet).toBe(true);
+    expect(inQa.headline).toBe('Ready for UAT');
+    expect(inQa.nextStage).toMatchObject({ label: 'Proceed to UAT', targetPhase: 'UAT', canAdvance: true });
+
+    const inUat = computeReleaseGates({ phase: 'UAT' }, ms, tcs, [], '2026-12-16');
+    expect(inUat.headline).toBe('In UAT — ready for sign-off');
+    expect(inUat.nextStage).toMatchObject({ label: 'Approve UAT & Release', targetPhase: 'Signed Off', canAdvance: true });
+
+    const released = computeReleaseGates({ phase: 'Signed Off' }, ms, tcs, [], '2026-12-16');
+    expect(released.ready).toBe(true);
+    expect(released.headline).toBe('Signed off & Released');
+    expect(released.nextStage).toBeNull();
+  });
+
+  it('supports bulk finish and bulk move-to-Trash across milestones, test cases, and defects', async () => {
+    const { ws, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.addMilestone(sys, { title: 'M1', phase: 'Phase 1', targetDate: '', owner: '' });
+    await ws.addMilestone(sys, { title: 'M2', phase: 'Phase 1', targetDate: '', owner: '' });
+    await ws.addTestCase(sys, {
+      code: 'TC-001',
+      module: 'Auth',
+      testType: 'FUNC',
+      roleScope: '',
+      scenario: 'Login 1',
+      expectedResult: 'OK',
+      testedBy: '',
+    });
+    await ws.addTestCase(sys, {
+      code: 'TC-002',
+      module: 'Auth',
+      testType: 'FUNC',
+      roleScope: '',
+      scenario: 'Login 2',
+      expectedResult: 'OK',
+      testedBy: '',
+    });
+    await ws.addBug(sys, { title: 'Bug 1', severity: 'Medium', testCaseCode: '', actualResult: '', expectedResult: '' });
+    await ws.addBug(sys, { title: 'Bug 2', severity: 'Low', testCaseCode: '', actualResult: '', expectedResult: '' });
+
+    const msIds = snap().milestones.map((m) => m.id);
+    const tcIds = snap().testCases.map((t) => t.id);
+    const bugIds = snap().bugs.map((b) => b.id);
+
+    expect(await ws.bulkFinishMilestones(msIds)).toBe(true);
+    expect(snap().milestones.every((m) => m.status === 'Done')).toBe(true);
+
+    expect(await ws.bulkPassTestCases(tcIds)).toBe(true);
+    expect(snap().testCases.every((t) => t.status === 'Pass')).toBe(true);
+
+    expect(await ws.bulkCloseBugs(bugIds)).toBe(true);
+    expect(snap().bugs.every((b) => b.status === 'Closed')).toBe(true);
+
+    expect(await ws.bulkDeleteMilestones(msIds)).toBe(true);
+    expect(await ws.bulkDeleteTestCases(tcIds)).toBe(true);
+    expect(await ws.bulkDeleteBugs(bugIds)).toBe(true);
+
+    expect(snap().milestones).toHaveLength(0);
+    expect(snap().testCases).toHaveLength(0);
+    expect(snap().bugs).toHaveLength(0);
+    expect(snap().trash).toHaveLength(6);
   });
 });

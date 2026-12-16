@@ -40,17 +40,31 @@ const SEVERITY_DOT: Record<BugSeverity, string> = {
 interface Props {
   bugs: QaBug[];
   categoryApi: CategoryApi;
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
+  onToggleSelectAll: () => void;
   onUpdate: (bugId: string, patch: BugPatch) => Promise<boolean>;
   onStatusChange: (bugId: string, status: BugStatus) => Promise<boolean>;
   onDelete: (bugId: string) => Promise<boolean>;
   onJumpToTestCase?: (code: string) => void;
 }
 
-export function BugsTable({ bugs, categoryApi, onUpdate, onStatusChange, onDelete, onJumpToTestCase }: Props) {
+export function BugsTable({
+  bugs,
+  categoryApi,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
+  onUpdate,
+  onStatusChange,
+  onDelete,
+  onJumpToTestCase,
+}: Props) {
   const confirm = useQaConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<BugPatch | null>(null);
   const [saving, setSaving] = useState(false);
+  const allSelected = bugs.length > 0 && bugs.every((b) => selectedIds.has(b.id));
 
   function startEdit(b: QaBug) {
     setEditingId(b.id);
@@ -91,6 +105,15 @@ export function BugsTable({ bugs, categoryApi, onUpdate, onStatusChange, onDelet
       <table className="w-full min-w-[960px] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-hair bg-qa-s2 font-mono text-xs text-qa-ink3">
+            <th className="w-10 px-3 py-2.5">
+              <input
+                type="checkbox"
+                aria-label="Select all visible defects"
+                checked={allSelected}
+                onChange={onToggleSelectAll}
+                className="h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+              />
+            </th>
             <th className="px-3.5 py-2.5 font-medium">Bug ID</th>
             <th className="px-3.5 py-2.5 font-medium">Title &amp; Ref</th>
             <th className="px-3.5 py-2.5 font-medium">Steps to Reproduce</th>
@@ -109,10 +132,20 @@ export function BugsTable({ bugs, categoryApi, onUpdate, onStatusChange, onDelet
             const steps = b.stepsToReproduce?.trim() ? splitTestSteps(b.stepsToReproduce) : [];
             const isEditing = editingId === b.id && draft !== null;
             const bugNumber = `BUG-${String(idx + 1).padStart(3, '0')}`;
+            const checked = selectedIds.has(b.id);
 
             return (
               <Fragment key={b.id}>
-                <tr className="align-top transition-colors hover-fine:bg-qa-rowh">
+                <tr className={`align-top transition-colors hover-fine:bg-qa-rowh ${checked ? 'bg-qa-s2/60' : ''}`}>
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select defect ${b.title}`}
+                      checked={checked}
+                      onChange={() => onToggleSelect(b.id)}
+                      className="mt-0.5 h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+                    />
+                  </td>
                   <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold text-qa-ink tabular-nums">
                     {bugNumber}
                   </td>
@@ -257,9 +290,9 @@ export function BugsTable({ bugs, categoryApi, onUpdate, onStatusChange, onDelet
                             onClick={() => {
                               close();
                               void confirm({
-                                title: `Delete defect "${b.title}"?`,
-                                description: 'This permanently removes the defect record from the Bug Log.',
-                                confirmLabel: 'Delete defect',
+                                title: `Move defect "${b.title}" to Trash?`,
+                                description: 'You can restore it anytime from the Trash tab.',
+                                confirmLabel: 'Move to Trash',
                                 tone: 'danger',
                               }).then((ok) => {
                                 if (ok) void onDelete(b.id);
@@ -278,7 +311,7 @@ export function BugsTable({ bugs, categoryApi, onUpdate, onStatusChange, onDelet
 
                 {isEditing && (
                   <tr className="bg-qa-s2">
-                    <td colSpan={8} className="p-4">
+                    <td colSpan={9} className="p-4">
                       <div className="space-y-3">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                           <label className="space-y-1.5 sm:col-span-5">

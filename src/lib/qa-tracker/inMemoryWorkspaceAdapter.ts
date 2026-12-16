@@ -16,7 +16,7 @@ import {
 import { QA_CAPS, trimCap } from '../../../convex/qaFieldCaps';
 import { bugKey, milestoneKey, normalizeImportRows, selectNewItems, testCaseKey } from '../../../convex/qaImportKeys';
 import { cleanSystemName } from '../../../convex/qaSystemName';
-import type { QaWorkspaceSnapshot } from './types';
+import type { QaBug, QaMeeting, QaMilestone, QaTestCase, QaTrashItem, QaTrashKind, QaWorkspaceSnapshot } from './types';
 import type { QaWorkspaceAdapter } from './workspace';
 
 type ScopedList = 'bugs' | 'testCases' | 'meetings' | 'milestones';
@@ -37,7 +37,12 @@ export function createInMemoryQaWorkspaceAdapter(
     bugs: initial.bugs ?? [],
     meetings: initial.meetings ?? [],
     categories: initial.categories ?? [],
+    trash: initial.trash ?? [],
   };
+  const trashedMilestones = new Map<string, QaMilestone>();
+  const trashedTestCases = new Map<string, QaTestCase>();
+  const trashedBugs = new Map<string, QaBug>();
+  const trashedMeetings = new Map<string, QaMeeting>();
   let seq = 0;
   const listeners = new Set<() => void>();
   const newId = (prefix: string) => `${prefix}-mem-${++seq}`;
@@ -54,7 +59,7 @@ export function createInMemoryQaWorkspaceAdapter(
     return state.systems.map((s) => (s.id === systemId ? { ...s, updatedAt: at } : s));
   }
 
-  function patchItem<K extends keyof QaWorkspaceSnapshot>(
+  function patchItem<K extends Exclude<keyof QaWorkspaceSnapshot, 'trash'>>(
     list: K,
     id: string,
     patch: Partial<QaWorkspaceSnapshot[K][number]>,
@@ -133,6 +138,10 @@ export function createInMemoryQaWorkspaceAdapter(
     },
     async deleteSystem(systemId) {
       const keep = <T extends { systemId: string }>(items: T[]) => items.filter((x) => x.systemId !== systemId);
+      for (const [id, m] of trashedMilestones) if (m.systemId === systemId) trashedMilestones.delete(id);
+      for (const [id, t] of trashedTestCases) if (t.systemId === systemId) trashedTestCases.delete(id);
+      for (const [id, b] of trashedBugs) if (b.systemId === systemId) trashedBugs.delete(id);
+      for (const [id, m] of trashedMeetings) if (m.systemId === systemId) trashedMeetings.delete(id);
       commit({
         systems: state.systems.filter((s) => s.id !== systemId),
         milestones: keep(state.milestones),
@@ -140,6 +149,7 @@ export function createInMemoryQaWorkspaceAdapter(
         bugs: keep(state.bugs),
         meetings: keep(state.meetings),
         categories: keep(state.categories),
+        trash: keep(state.trash ?? []),
       });
     },
 
@@ -193,7 +203,22 @@ export function createInMemoryQaWorkspaceAdapter(
       patchItem('milestones', milestoneId, { phase: trimCap(phase, 40), updatedAt: now() }, 'Milestone not found.');
     },
     async deleteMilestone(milestoneId) {
-      remove('milestones', milestoneId);
+      const item = state.milestones.find((m) => m.id === milestoneId);
+      if (!item) return;
+      trashedMilestones.set(milestoneId, item);
+      const entry: QaTrashItem = {
+        id: item.id,
+        systemId: item.systemId,
+        kind: 'milestone',
+        title: item.title,
+        subtitle: [item.phase, item.targetDate].filter(Boolean).join(' · '),
+        status: item.status,
+        deletedAt: now(),
+      };
+      commit({
+        milestones: state.milestones.filter((m) => m.id !== milestoneId),
+        trash: [entry, ...(state.trash ?? [])],
+      });
     },
 
     async createTestCase(systemId, input) {
@@ -232,7 +257,23 @@ export function createInMemoryQaWorkspaceAdapter(
       patchItem('testCases', testCaseId, patch, 'Test case not found.');
     },
     async deleteTestCase(testCaseId) {
-      remove('testCases', testCaseId);
+      const item = state.testCases.find((t) => t.id === testCaseId);
+      if (!item) return;
+      trashedTestCases.set(testCaseId, item);
+      const entry: QaTrashItem = {
+        id: item.id,
+        systemId: item.systemId,
+        kind: 'testCase',
+        code: item.code,
+        title: item.scenario,
+        subtitle: item.module,
+        status: item.status,
+        deletedAt: now(),
+      };
+      commit({
+        testCases: state.testCases.filter((t) => t.id !== testCaseId),
+        trash: [entry, ...(state.trash ?? [])],
+      });
     },
 
     async createBug(systemId, input) {
@@ -273,7 +314,23 @@ export function createInMemoryQaWorkspaceAdapter(
       patchItem('bugs', bugId, { status, updatedAt: now() }, 'Defect not found.');
     },
     async deleteBug(bugId) {
-      remove('bugs', bugId);
+      const item = state.bugs.find((b) => b.id === bugId);
+      if (!item) return;
+      trashedBugs.set(bugId, item);
+      const entry: QaTrashItem = {
+        id: item.id,
+        systemId: item.systemId,
+        kind: 'bug',
+        code: item.testCaseCode || undefined,
+        title: item.title,
+        subtitle: `${item.severity} severity`,
+        status: item.status,
+        deletedAt: now(),
+      };
+      commit({
+        bugs: state.bugs.filter((b) => b.id !== bugId),
+        trash: [entry, ...(state.trash ?? [])],
+      });
     },
 
     async importSystemData(systemId, rows) {
@@ -329,7 +386,22 @@ export function createInMemoryQaWorkspaceAdapter(
       return id;
     },
     async deleteMeeting(meetingId) {
-      remove('meetings', meetingId);
+      const item = state.meetings.find((m) => m.id === meetingId);
+      if (!item) return;
+      trashedMeetings.set(meetingId, item);
+      const entry: QaTrashItem = {
+        id: item.id,
+        systemId: item.systemId,
+        kind: 'meeting',
+        title: item.title,
+        subtitle: item.meetingDate,
+        status: item.fileName ? 'Has file' : 'Minutes',
+        deletedAt: now(),
+      };
+      commit({
+        meetings: state.meetings.filter((m) => m.id !== meetingId),
+        trash: [entry, ...(state.trash ?? [])],
+      });
     },
 
     createCategory,
@@ -391,6 +463,84 @@ export function createInMemoryQaWorkspaceAdapter(
         tagged++;
       }
       return { created, tagged };
+    },
+
+    async restoreTrashItem(kind: QaTrashKind, itemId: string) {
+      const at = now();
+      const nextTrash = (state.trash ?? []).filter((x) => !(x.kind === kind && x.id === itemId));
+      switch (kind) {
+        case 'milestone': {
+          const item = trashedMilestones.get(itemId);
+          if (!item) throw new Error('Milestone not found.');
+          trashedMilestones.delete(itemId);
+          commit({
+            systems: touchSystem(item.systemId, at),
+            milestones: [...state.milestones, { ...item, updatedAt: at }].sort((a, b) => a.sortOrder - b.sortOrder),
+            trash: nextTrash,
+          });
+          return;
+        }
+        case 'testCase': {
+          const item = trashedTestCases.get(itemId);
+          if (!item) throw new Error('Test case not found.');
+          trashedTestCases.delete(itemId);
+          commit({
+            systems: touchSystem(item.systemId, at),
+            testCases: [...state.testCases, { ...item, updatedAt: at }],
+            trash: nextTrash,
+          });
+          return;
+        }
+        case 'bug': {
+          const item = trashedBugs.get(itemId);
+          if (!item) throw new Error('Defect not found.');
+          trashedBugs.delete(itemId);
+          commit({
+            systems: touchSystem(item.systemId, at),
+            bugs: [{ ...item, updatedAt: at }, ...state.bugs].sort((a, b) => b.createdAt - a.createdAt),
+            trash: nextTrash,
+          });
+          return;
+        }
+        case 'meeting': {
+          const item = trashedMeetings.get(itemId);
+          if (!item) throw new Error('Meeting minutes not found.');
+          trashedMeetings.delete(itemId);
+          commit({
+            systems: touchSystem(item.systemId, at),
+            meetings: [...state.meetings, { ...item, updatedAt: at }].sort(
+              (a, b) => b.meetingDate.localeCompare(a.meetingDate) || b.createdAt - a.createdAt,
+            ),
+            trash: nextTrash,
+          });
+          return;
+        }
+      }
+    },
+
+    async purgeTrashItem(kind: QaTrashKind, itemId: string) {
+      if (kind === 'milestone') trashedMilestones.delete(itemId);
+      else if (kind === 'testCase') trashedTestCases.delete(itemId);
+      else if (kind === 'bug') trashedBugs.delete(itemId);
+      else if (kind === 'meeting') trashedMeetings.delete(itemId);
+      commit({
+        trash: (state.trash ?? []).filter((x) => !(x.kind === kind && x.id === itemId)),
+      });
+    },
+
+    async emptyTrash(systemId: string) {
+      const current = state.trash ?? [];
+      const toRemove = current.filter((x) => x.systemId === systemId);
+      for (const item of toRemove) {
+        if (item.kind === 'milestone') trashedMilestones.delete(item.id);
+        else if (item.kind === 'testCase') trashedTestCases.delete(item.id);
+        else if (item.kind === 'bug') trashedBugs.delete(item.id);
+        else if (item.kind === 'meeting') trashedMeetings.delete(item.id);
+      }
+      commit({
+        trash: current.filter((x) => x.systemId !== systemId),
+      });
+      return { purged: toRemove.length };
     },
   };
 }

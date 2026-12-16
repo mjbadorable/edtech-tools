@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus, Table2 } from 'lucide-react';
+import { QaBulkBar } from '@/components/qa/QaBulkBar';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaSelectField } from '@/components/qa/QaSelectField';
@@ -60,6 +61,8 @@ export function BugsSection({
   const [view, setView] = useState<'table' | 'list' | 'board'>('table');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(bugs, cat.selected), [bugs, cat.selected]);
   const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All';
@@ -134,6 +137,59 @@ export function BugsSection({
       );
     });
   }, [scoped, filter, search]);
+
+  const visibleIds = useMemo(() => filtered.map((b) => b.id), [filtered]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+
+  function toggleOne(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allIn = visibleIds.length > 0 && visibleIds.every((id) => next.has(id));
+      for (const id of visibleIds) {
+        if (allIn) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function handleBulkClose() {
+    const ids = [...selectedIds].filter((id) => bugs.some((b) => b.id === id));
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    try {
+      if (await ws.actions.bulkCloseBugs(ids)) setSelectedIds(new Set());
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkDelete() {
+    const ids = [...selectedIds].filter((id) => bugs.some((b) => b.id === id));
+    if (ids.length === 0) return;
+    const ok = await confirm({
+      title: `Move ${ids.length} ${ids.length === 1 ? 'defect' : 'defects'} to Trash?`,
+      description: 'You can restore them anytime from the Trash tab.',
+      confirmLabel: 'Move to Trash',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      if (await ws.actions.bulkDeleteBugs(ids)) setSelectedIds(new Set());
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -313,6 +369,18 @@ export function BugsSection({
         </form>
       )}
 
+      <QaBulkBar
+        selectedCount={selectedIds.size}
+        visibleCount={visibleIds.length}
+        allVisibleSelected={allVisibleSelected}
+        finishLabel="Mark Closed"
+        busy={bulkBusy}
+        onToggleSelectAll={toggleAllVisible}
+        onClear={() => setSelectedIds(new Set())}
+        onFinish={() => void handleBulkClose()}
+        onDelete={() => void handleBulkDelete()}
+      />
+
       {view === 'board' && filtered.length === 0 ? (
         <div className={QA_PANEL}>
           <QaFilteredEmpty
@@ -352,23 +420,30 @@ export function BugsSection({
                       return (
                         <article key={b.id} className="space-y-3 rounded-lg bg-qa-s1 p-4">
                           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                            {b.testCaseCode ? (
-                              onJumpToTestCase ? (
-                                <button
-                                  type="button"
-                                  onClick={() => onJumpToTestCase(b.testCaseCode)}
-                                  className="inline-flex items-center gap-1 rounded-md bg-qa-s2 px-2.5 py-1 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
-                                  title="Open linked test case"
-                                >
-                                  <span>{b.testCaseCode}</span>
-                                  <ArrowUpRight className="h-3 w-3" aria-hidden />
-                                </button>
-                              ) : (
-                                <span className="font-mono text-xs text-qa-ink2">{b.testCaseCode}</span>
-                              )
-                            ) : (
-                              <span />
-                            )}
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select defect ${b.title}`}
+                                checked={selectedIds.has(b.id)}
+                                onChange={() => toggleOne(b.id)}
+                                className="h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+                              />
+                              {b.testCaseCode ? (
+                                onJumpToTestCase ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onJumpToTestCase(b.testCaseCode)}
+                                    className="inline-flex items-center gap-1 rounded-md bg-qa-s2 px-2.5 py-1 font-mono text-xs font-medium text-qa-link transition-colors hover-fine:bg-qa-hov focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link"
+                                    title="Open linked test case"
+                                  >
+                                    <span>{b.testCaseCode}</span>
+                                    <ArrowUpRight className="h-3 w-3" aria-hidden />
+                                  </button>
+                                ) : (
+                                  <span className="font-mono text-xs text-qa-ink2">{b.testCaseCode}</span>
+                                )
+                              ) : null}
+                            </div>
                             <span className="font-semibold text-qa-amber-t">{b.severity}</span>
                           </div>
 
@@ -429,9 +504,9 @@ export function BugsSection({
                                     onClick={() => {
                                       close();
                                       void confirm({
-                                        title: `Delete defect "${b.title}"?`,
-                                        description: 'This permanently removes the defect record from the Bug Log.',
-                                        confirmLabel: 'Delete defect',
+                                        title: `Move defect "${b.title}" to Trash?`,
+                                        description: 'You can restore it anytime from the Trash tab.',
+                                        confirmLabel: 'Move to Trash',
                                         tone: 'danger',
                                       }).then((ok) => {
                                         if (ok) void onDelete(b.id);
@@ -466,6 +541,9 @@ export function BugsSection({
             <BugsTable
               bugs={filtered}
               categoryApi={categoryApi}
+              selectedIds={selectedIds}
+              onToggleSelect={toggleOne}
+              onToggleSelectAll={toggleAllVisible}
               onUpdate={onUpdate}
               onStatusChange={onStatusChange}
               onDelete={onDelete}
@@ -483,6 +561,13 @@ export function BugsSection({
               >
                 <div className="min-w-0 flex-1 space-y-2.5" style={{ flexBasis: '480px' }}>
                   <div className="flex flex-wrap items-center gap-2 text-sm text-qa-ink3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select defect ${b.title}`}
+                      checked={selectedIds.has(b.id)}
+                      onChange={() => toggleOne(b.id)}
+                      className="h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+                    />
                     {b.testCaseCode ? (
                       onJumpToTestCase ? (
                         <button
@@ -590,9 +675,9 @@ export function BugsSection({
                         onClick={() => {
                           close();
                           void confirm({
-                            title: `Delete defect "${b.title}"?`,
-                            description: 'This permanently removes the defect record from the Bug Log.',
-                            confirmLabel: 'Delete defect',
+                            title: `Move defect "${b.title}" to Trash?`,
+                            description: 'You can restore it anytime from the Trash tab.',
+                            confirmLabel: 'Move to Trash',
                             tone: 'danger',
                           }).then((ok) => {
                             if (ok) void onDelete(b.id);

@@ -343,9 +343,9 @@ export function MeetingsSection() {
                       onClick={() => {
                         close();
                         void confirm({
-                          title: `Delete minutes "${m.title}"?`,
-                          description: 'This permanently removes the meeting minutes and its document link.',
-                          confirmLabel: 'Delete minutes',
+                          title: `Move minutes "${m.title}" to Trash?`,
+                          description: 'You can restore the minutes and attachment anytime from the Trash tab.',
+                          confirmLabel: 'Move to Trash',
                           tone: 'danger',
                         }).then((ok) => {
                           if (ok) void onDelete(m.id);

@@ -313,6 +313,19 @@ export type QaMeetingDraft = {
   file: File | null;
 };
 
+export type QaTrashKind = 'milestone' | 'testCase' | 'bug' | 'meeting';
+
+export interface QaTrashItem {
+  id: string;
+  systemId: string;
+  kind: QaTrashKind;
+  code?: string;
+  title: string;
+  subtitle: string;
+  status: string;
+  deletedAt: number;
+}
+
 /** Every persistent record in the QA Workspace, as qaTracker:getWorkspace returns it. */
 export interface QaWorkspaceSnapshot {
   systems: QaSystem[];
@@ -321,4 +334,5 @@ export interface QaWorkspaceSnapshot {
   bugs: QaBug[];
   meetings: QaMeeting[];
   categories: QaCategory[];
+  trash?: QaTrashItem[];
 }

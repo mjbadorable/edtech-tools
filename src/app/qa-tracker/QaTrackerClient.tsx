@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConvex } from 'convex/react';
 import {
   AlertCircle,
+  ArrowRight,
   Check,
   ChevronDown,
   ChevronRight,
@@ -14,6 +15,7 @@ import {
   Pencil,
   Plus,
   Share2,
+  Trash2,
   Unlock,
   Upload,
 } from 'lucide-react';
@@ -42,15 +44,18 @@ import { MeetingsSection } from './MeetingsSection';
 import { TestCasesSection } from './TestCasesSection';
 import { QaWorkspaceProvider, useQaWorkspace } from './QaWorkspaceProvider';
 import { TimelineSection, type TimelineFilter } from './TimelineSection';
+import { TrashSection } from './TrashSection';
 
 const SESSION_KEY = 'edtech-qa-passcode';
-type Tab = 'timeline' | 'cases' | 'bugs' | 'meetings';
-const TAB_ORDER: Tab[] = ['timeline', 'cases', 'bugs', 'meetings'];
+type Tab = 'timeline' | 'cases' | 'bugs' | 'meetings' | 'trash';
+const PRIMARY_TABS: Exclude<Tab, 'trash'>[] = ['timeline', 'cases', 'bugs', 'meetings'];
+const TAB_ORDER: Tab[] = ['timeline', 'cases', 'bugs', 'meetings', 'trash'];
 /** Search field per tab, focused by the "/" shortcut (Minutes has no search). */
 const SEARCH_INPUT_ID: Partial<Record<Tab, string>> = {
   timeline: 'qa-timeline-search',
   cases: 'qa-cases-search',
   bugs: 'qa-bugs-search',
+  trash: 'qa-trash-search',
 };
 
 const PHASE_STEPS: { label: string; phase: SystemPhase }[] = [
@@ -181,6 +186,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
     testCases,
     bugs,
     meetings,
+    trash,
     actions,
     flash,
     downloadBackup,
@@ -831,13 +837,54 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
           <section className="flex flex-wrap gap-4">
             {/* Left: Release Readiness */}
             <div className={`${QA_PANEL} space-y-6 p-6 sm:p-8`} style={{ flex: '999 1 600px' }}>
-              <div className="space-y-1.5">
-                <h2 className="text-[28px] font-bold leading-tight tracking-tight text-qa-ink">
-                  {release.ready ? 'Ready for UAT' : 'Not ready for UAT yet'}
-                </h2>
-                <p className="text-sm text-qa-ink3 tabular-nums">
-                  {release.metCount} of 4 release gates met.
-                </p>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1.5">
+                  <h2 className="text-[28px] font-bold leading-tight tracking-tight text-qa-ink">
+                    {release.headline}
+                  </h2>
+                  <p className="text-sm text-qa-ink3 tabular-nums">
+                    {release.subtitle}
+                  </p>
+                </div>
+
+                {release.nextStage && activeSystem && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {activeSystem.phase === 'UAT' && (
+                      <button
+                        type="button"
+                        onClick={handleExportPdf}
+                        className={QA_BTN_SECONDARY}
+                      >
+                        <FileText className="h-4 w-4" aria-hidden />
+                        Sign-off PDF
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!release.nextStage.canAdvance}
+                      onClick={() => {
+                        const stage = release.nextStage!;
+                        void confirm({
+                          title: stage.confirmTitle,
+                          description: stage.confirmDescription,
+                          confirmLabel: stage.label,
+                          tone: 'warning',
+                        }).then((ok) => {
+                          if (ok) void actions.setSystemPhase(activeSystem.id, stage.targetPhase);
+                        });
+                      }}
+                      title={
+                        release.nextStage.canAdvance
+                          ? release.nextStage.confirmDescription
+                          : 'Complete all 3 QA gates above first'
+                      }
+                      className={QA_BTN_PRIMARY}
+                    >
+                      <span>{release.nextStage.label}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden />
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="space-y-3">
@@ -879,6 +926,25 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                           className={QA_BTN_TERTIARY}
                         >
                           {g.actionLabel}
+                        </button>
+                      )}
+                      {g.id === 'uat-signoff' && release.nextStage?.canAdvance && activeSystem && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const stage = release.nextStage!;
+                            void confirm({
+                              title: stage.confirmTitle,
+                              description: stage.confirmDescription,
+                              confirmLabel: stage.label,
+                              tone: 'warning',
+                            }).then((ok) => {
+                              if (ok) void actions.setSystemPhase(activeSystem.id, stage.targetPhase);
+                            });
+                          }}
+                          className={QA_BTN_TERTIARY}
+                        >
+                          {release.nextStage.label}
                         </button>
                       )}
                     </div>
@@ -955,55 +1021,86 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
             </div>
           </section>
 
-          {/* 4. Sliding Segmented Tabs */}
+          {/* 4. Sliding Segmented Tabs + Trash */}
           <section ref={tabsSectionRef} className="scroll-mt-16 space-y-6">
-            <div
-              role="tablist"
-              aria-label="QA workspace sections"
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-                  e.preventDefault();
-                  const delta = e.key === 'ArrowRight' ? 1 : -1;
-                  const next = TAB_ORDER[(activeTabIndex + delta + TAB_ORDER.length) % TAB_ORDER.length];
-                  setTab(next);
-                  syncUrl(next);
-                }
-              }}
-              className="relative grid w-full max-w-[680px] grid-cols-4 rounded-md bg-qa-s1 p-1"
-            >
-              <span
-                aria-hidden
-                className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/4)] rounded-md bg-qa-ink transition-transform duration-[260ms] ease-[cubic-bezier(.77,0,.175,1)]"
-                style={{ transform: `translateX(${activeTabIndex * 100}%)` }}
-              />
-              {(
-                [
-                  ['timeline', 'Timeline', milestones.length],
-                  ['cases', 'Test cases', testCases.length],
-                  ['bugs', 'Bug log', bugs.length],
-                  ['meetings', 'Minutes', meetings.length],
-                ] as const
-              ).map(([key, label, count]) => {
-                const active = tab === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => {
-                      setTab(key);
-                      syncUrl(key);
-                    }}
-                    className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium tabular-nums transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
-                      active ? 'text-qa-bg' : 'text-qa-ink3 hover-fine:text-qa-ink'
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div
+                role="tablist"
+                aria-label="QA workspace sections"
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                    e.preventDefault();
+                    const delta = e.key === 'ArrowRight' ? 1 : -1;
+                    const next = TAB_ORDER[(activeTabIndex + delta + TAB_ORDER.length) % TAB_ORDER.length];
+                    setTab(next);
+                    syncUrl(next);
+                  }
+                }}
+                className="relative grid w-full max-w-[680px] grid-cols-4 rounded-md bg-qa-s1 p-1"
+              >
+                {tab !== 'trash' && (
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/4)] rounded-md bg-qa-ink transition-transform duration-[260ms] ease-[cubic-bezier(.77,0,.175,1)]"
+                    style={{ transform: `translateX(${PRIMARY_TABS.indexOf(tab) * 100}%)` }}
+                  />
+                )}
+                {(
+                  [
+                    ['timeline', 'Timeline', milestones.length],
+                    ['cases', 'Test cases', testCases.length],
+                    ['bugs', 'Bug log', bugs.length],
+                    ['meetings', 'Minutes', meetings.length],
+                  ] as const
+                ).map(([key, label, count]) => {
+                  const active = tab === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setTab(key);
+                        syncUrl(key);
+                      }}
+                      className={`relative z-10 flex min-h-[44px] items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium tabular-nums transition-colors duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                        active ? 'text-qa-bg' : 'text-qa-ink3 hover-fine:text-qa-ink'
+                      }`}
+                    >
+                      <span className="truncate">{label}</span>
+                      <span className="opacity-75">{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={tab === 'trash'}
+                onClick={() => {
+                  setTab('trash');
+                  syncUrl('trash');
+                }}
+                className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 text-sm font-medium tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                  tab === 'trash'
+                    ? 'border-qa-ink bg-qa-ink text-qa-bg'
+                    : 'border-hair bg-qa-s1 text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink'
+                }`}
+              >
+                <Trash2 className="h-4 w-4" aria-hidden />
+                <span>Trash</span>
+                {trash.length > 0 && (
+                  <span
+                    className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                      tab === 'trash' ? 'bg-qa-bg/20 text-qa-bg' : 'bg-qa-s3b text-qa-ink2'
                     }`}
                   >
-                    <span className="truncate">{label}</span>
-                    <span className="opacity-75">{count}</span>
-                  </button>
-                );
-              })}
+                    {trash.length}
+                  </span>
+                )}
+              </button>
             </div>
 
             <div role="tabpanel" key={tab}>
@@ -1067,6 +1164,8 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
               )}
 
               {tab === 'meetings' && <MeetingsSection />}
+
+              {tab === 'trash' && <TrashSection />}
             </div>
           </section>
         </>

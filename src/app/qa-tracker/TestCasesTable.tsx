@@ -45,6 +45,9 @@ interface Props {
   testCases: QaTestCase[];
   modules: string[];
   categoryApi: CategoryApi;
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
+  onToggleSelectAll: () => void;
   onUpdate: (testCaseId: string, patch: TestCasePatch) => Promise<boolean>;
   onDuplicate: (tc: QaTestCase) => Promise<void>;
   onDelete: (testCaseId: string) => Promise<boolean>;
@@ -64,11 +67,23 @@ interface RowDraft {
   notes: string;
 }
 
-export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDuplicate, onDelete, onLogDefectFromCase }: Props) {
+export function TestCasesTable({
+  testCases,
+  modules,
+  categoryApi,
+  selectedIds,
+  onToggleSelect,
+  onToggleSelectAll,
+  onUpdate,
+  onDuplicate,
+  onDelete,
+  onLogDefectFromCase,
+}: Props) {
   const confirm = useQaConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<RowDraft | null>(null);
   const [saving, setSaving] = useState(false);
+  const allSelected = testCases.length > 0 && testCases.every((tc) => selectedIds.has(tc.id));
 
   function startEdit(tc: QaTestCase) {
     setEditingId(tc.id);
@@ -116,6 +131,15 @@ export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDu
       <table className="w-full min-w-[980px] border-collapse text-left text-sm">
         <thead>
           <tr className="border-b border-hair bg-qa-s2 font-mono text-xs text-qa-ink3">
+            <th className="w-10 px-3 py-2.5">
+              <input
+                type="checkbox"
+                aria-label="Select all visible test cases"
+                checked={allSelected}
+                onChange={onToggleSelectAll}
+                className="h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+              />
+            </th>
             <th className="px-3.5 py-2.5 font-medium">ID</th>
             <th className="px-3.5 py-2.5 font-medium">Scenario &amp; Module</th>
             <th className="px-3.5 py-2.5 font-medium">Preconditions</th>
@@ -137,10 +161,20 @@ export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDu
             const priority: TestCasePriority = tc.priority ?? 'Medium';
             const tone = QA_STATUS_PILL(tc.status);
             const isEditing = editingId === tc.id && draft !== null;
+            const checked = selectedIds.has(tc.id);
 
             return (
               <Fragment key={tc.id}>
-                <tr className="align-top transition-colors hover-fine:bg-qa-rowh">
+                <tr className={`align-top transition-colors hover-fine:bg-qa-rowh ${checked ? 'bg-qa-s2/60' : ''}`}>
+                  <td className="px-3 py-3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select test case ${tc.code}`}
+                      checked={checked}
+                      onChange={() => onToggleSelect(tc.id)}
+                      className="mt-0.5 h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+                    />
+                  </td>
                   <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold text-qa-ink tabular-nums">
                     {tc.code}
                   </td>
@@ -314,9 +348,9 @@ export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDu
                             onClick={() => {
                               close();
                               void confirm({
-                                title: `Delete test case ${tc.code}?`,
-                                description: 'This permanently removes the test case from this QA System.',
-                                confirmLabel: 'Delete test case',
+                                title: `Move test case ${tc.code} to Trash?`,
+                                description: 'You can restore it anytime from the Trash tab.',
+                                confirmLabel: 'Move to Trash',
                                 tone: 'danger',
                               }).then((ok) => {
                                 if (ok) void onDelete(tc.id);
@@ -335,7 +369,7 @@ export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDu
 
                 {isEditing && (
                   <tr className="bg-qa-s2">
-                    <td colSpan={9} className="p-4">
+                    <td colSpan={10} className="p-4">
                       <div className="space-y-3">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
                           <div className="sm:col-span-3">

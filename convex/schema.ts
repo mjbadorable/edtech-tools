@@ -8,6 +8,13 @@ export const categoryScopeValidator = v.union(
   v.literal('milestones'),
 );
 
+export const trashKindValidator = v.union(
+  v.literal('milestone'),
+  v.literal('testCase'),
+  v.literal('bug'),
+  v.literal('meeting'),
+);
+
 const categoryIdsField = v.optional(v.array(v.id('qaCategories')));
 
 export const phaseValidator = v.union(
@@ -88,6 +95,7 @@ export default defineSchema({
     notes: v.string(),
     sortOrder: v.number(),
     updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
     categoryIds: categoryIdsField,
   }).index('by_system', ['systemId', 'sortOrder']),
 
@@ -110,6 +118,7 @@ export default defineSchema({
     status: testCaseStatusValidator,
     notes: v.string(),
     updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
     categoryIds: categoryIdsField,
   }).index('by_system', ['systemId']),
 
@@ -124,6 +133,7 @@ export default defineSchema({
     expectedResult: v.string(),
     createdAt: v.number(),
     updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
     categoryIds: categoryIdsField,
   }).index('by_system', ['systemId']),
 
@@ -139,6 +149,7 @@ export default defineSchema({
     storageId: v.optional(v.id('_storage')),
     createdAt: v.number(),
     updatedAt: v.number(),
+    deletedAt: v.optional(v.number()),
     categoryIds: categoryIdsField,
   }).index('by_system', ['systemId']),
   qaCategories: defineTable({

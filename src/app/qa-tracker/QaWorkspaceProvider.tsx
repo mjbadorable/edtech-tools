@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { QaConfirmProvider } from '@/components/qa/QaConfirmDialog';
 import { QaToast, type QaToastMessage } from '@/components/qa/QaToast';
-import type { CategoryScope, QaSystem, QaWorkspaceSnapshot } from '@/lib/qa-tracker/types';
+import type { CategoryScope, QaSystem, QaTrashItem, QaWorkspaceSnapshot } from '@/lib/qa-tracker/types';
 import {
   buildQaBackup,
   createQaWorkspaceActions,
@@ -27,11 +27,13 @@ export type QaWorkspaceValue = {
   testCases: QaWorkspaceSnapshot['testCases'];
   bugs: QaWorkspaceSnapshot['bugs'];
   meetings: QaWorkspaceSnapshot['meetings'];
+  trash: QaTrashItem[];
   /** Add records to the active system. */
   addMilestone: Bound<QaWorkspaceActions['addMilestone']>;
   addTestCase: Bound<QaWorkspaceActions['addTestCase']>;
   addBug: Bound<QaWorkspaceActions['addBug']>;
   addMeeting: Bound<QaWorkspaceActions['addMeeting']>;
+  emptyTrash: () => Promise<boolean>;
   /** Every action, by explicit id. */
   actions: QaWorkspaceActions;
   /** Categories and category actions for one tab of the active system. */
@@ -43,7 +45,7 @@ export type QaWorkspaceValue = {
 
 const QaWorkspaceContext = createContext<QaWorkspaceValue | null>(null);
 
-const EMPTY: QaWorkspaceSnapshot = { systems: [], milestones: [], testCases: [], bugs: [], meetings: [], categories: [] };
+const EMPTY: QaWorkspaceSnapshot = { systems: [], milestones: [], testCases: [], bugs: [], meetings: [], categories: [], trash: [] };
 
 export function QaWorkspaceProvider({ adapter, children }: { adapter: QaWorkspaceAdapter; children: ReactNode }) {
   const snapshot = adapter.useSnapshot();
@@ -82,12 +84,14 @@ export function QaWorkspaceProvider({ adapter, children }: { adapter: QaWorkspac
       testCases: own(data.testCases),
       bugs: own(data.bugs),
       meetings: own(data.meetings),
+      trash: own(data.trash ?? []),
       actions,
       categoryApi: (scope) => actions.categoryApi(sysId, scope),
       addMilestone: (input) => actions.addMilestone(sysId, input),
       addTestCase: (input) => actions.addTestCase(sysId, input),
       addBug: (input) => actions.addBug(sysId, input),
       addMeeting: (input) => actions.addMeeting(sysId, input),
+      emptyTrash: () => actions.emptyTrash(sysId),
       flash,
       downloadBackup: () => {
         const now = new Date();

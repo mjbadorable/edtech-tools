@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, LayoutGrid, MoreHorizontal, Plus, Sparkles, Table2 } from 'lucide-react';
+import { QaBulkBar } from '@/components/qa/QaBulkBar';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaSelectField } from '@/components/qa/QaSelectField';
@@ -103,6 +104,8 @@ export function TestCasesSection({
     onFilterChange('All');
   }
   const [view, setView] = useState<'table' | 'cards'>('table');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [showAddModule, setShowAddModule] = useState(false);
@@ -204,6 +207,59 @@ export function TestCasesSection({
       );
     });
   }, [scoped, filter, activeModule, search]);
+
+  const visibleIds = useMemo(() => filtered.map((tc) => tc.id), [filtered]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+
+  function toggleOne(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleAllVisible() {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allIn = visibleIds.length > 0 && visibleIds.every((id) => next.has(id));
+      for (const id of visibleIds) {
+        if (allIn) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function handleBulkPass() {
+    const ids = [...selectedIds].filter((id) => testCases.some((tc) => tc.id === id));
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    try {
+      if (await ws.actions.bulkPassTestCases(ids)) setSelectedIds(new Set());
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkDelete() {
+    const ids = [...selectedIds].filter((id) => testCases.some((tc) => tc.id === id));
+    if (ids.length === 0) return;
+    const ok = await confirm({
+      title: `Move ${ids.length} ${ids.length === 1 ? 'test case' : 'test cases'} to Trash?`,
+      description: 'You can restore them anytime from the Trash tab.',
+      confirmLabel: 'Move to Trash',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      if (await ws.actions.bulkDeleteTestCases(ids)) setSelectedIds(new Set());
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -653,6 +709,18 @@ export function TestCasesSection({
         )}
       </div>
 
+      <QaBulkBar
+        selectedCount={selectedIds.size}
+        visibleCount={visibleIds.length}
+        allVisibleSelected={allVisibleSelected}
+        finishLabel="Mark Passed"
+        busy={bulkBusy}
+        onToggleSelectAll={toggleAllVisible}
+        onClear={() => setSelectedIds(new Set())}
+        onFinish={() => void handleBulkPass()}
+        onDelete={() => void handleBulkDelete()}
+      />
+
       {/* Test case cards */}
       <QaScrollBox
         count={filtered.length}
@@ -671,6 +739,9 @@ export function TestCasesSection({
             testCases={filtered}
             modules={allModuleNames}
             categoryApi={categoryApi}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleOne}
+            onToggleSelectAll={toggleAllVisible}
             onUpdate={onUpdate}
             onDuplicate={handleDuplicate}
             onDelete={onDelete}
@@ -692,6 +763,13 @@ export function TestCasesSection({
               <div className="min-w-0 flex-1 space-y-4" style={{ flexBasis: '540px' }}>
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-2 text-sm text-qa-ink3">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select test case ${tc.code}`}
+                      checked={selectedIds.has(tc.id)}
+                      onChange={() => toggleOne(tc.id)}
+                      className="h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+                    />
                     <span className="font-mono text-xs text-qa-ink2">{tc.code}</span>
                     <span>
                       · {tc.module} · {TYPE_LABEL[tc.testType ?? 'FUNC']}
@@ -894,9 +972,9 @@ export function TestCasesSection({
                             onClick={() => {
                               close();
                               void confirm({
-                                title: `Delete test case ${tc.code}?`,
-                                description: 'This permanently removes the test case from this QA System.',
-                                confirmLabel: 'Delete test case',
+                                title: `Move test case ${tc.code} to Trash?`,
+                                description: 'You can restore it anytime from the Trash tab.',
+                                confirmLabel: 'Move to Trash',
                                 tone: 'danger',
                               }).then((ok) => {
                                 if (ok) void onDelete(tc.id);

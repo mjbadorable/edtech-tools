@@ -11,6 +11,7 @@ import {
   Pencil,
   Plus,
 } from 'lucide-react';
+import { QaBulkBar } from '@/components/qa/QaBulkBar';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
@@ -61,11 +62,14 @@ interface Props {
 
 export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
   const ws = useQaWorkspace();
+  const confirm = useQaConfirm();
   const { milestones } = ws;
   const categoryApi = ws.categoryApi('milestones');
   const { setMilestoneStatus: onStatusChange, setMilestonePhase: onPhaseChange, deleteMilestone: onDelete } = ws.actions;
   const [view, setView] = useState<'list' | 'calendar'>('list');
   const [search, setSearch] = useState('');
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [editing, setEditing] = useState<{ milestone: QaMilestone; returnFocusTo: HTMLElement | null } | null>(null);
 
@@ -129,6 +133,58 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
   }, [scoped, filter, search, todayIso]);
 
   const phaseGroups = useMemo(() => groupMilestonesByPhase(filtered), [filtered]);
+  const visibleIds = useMemo(() => filtered.map((m) => m.id), [filtered]);
+  const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
+
+  function toggleOne(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function toggleGroup(ids: string[]) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      const allIn = ids.length > 0 && ids.every((id) => next.has(id));
+      for (const id of ids) {
+        if (allIn) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  }
+
+  async function handleBulkFinish() {
+    const ids = [...selectedIds].filter((id) => milestones.some((m) => m.id === id));
+    if (ids.length === 0) return;
+    setBulkBusy(true);
+    try {
+      if (await ws.actions.bulkFinishMilestones(ids)) setSelectedIds(new Set());
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function handleBulkDelete() {
+    const ids = [...selectedIds].filter((id) => milestones.some((m) => m.id === id));
+    if (ids.length === 0) return;
+    const ok = await confirm({
+      title: `Move ${ids.length} ${ids.length === 1 ? 'milestone' : 'milestones'} to Trash?`,
+      description: 'You can restore them anytime from the Trash tab.',
+      confirmLabel: 'Move to Trash',
+      tone: 'danger',
+    });
+    if (!ok) return;
+    setBulkBusy(true);
+    try {
+      if (await ws.actions.bulkDeleteMilestones(ids)) setSelectedIds(new Set());
+    } finally {
+      setBulkBusy(false);
+    }
+  }
   const grid = useMemo(
     () => buildMonthGrid(currentMonth.year, currentMonth.month, filtered),
     [currentMonth.year, currentMonth.month, filtered],
@@ -287,6 +343,20 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
         </form>
       )}
 
+      {view === 'list' && (
+        <QaBulkBar
+          selectedCount={selectedIds.size}
+          visibleCount={visibleIds.length}
+          allVisibleSelected={allVisibleSelected}
+          finishLabel="Mark Done"
+          busy={bulkBusy}
+          onToggleSelectAll={() => toggleGroup(visibleIds)}
+          onClear={() => setSelectedIds(new Set())}
+          onFinish={() => void handleBulkFinish()}
+          onDelete={() => void handleBulkDelete()}
+        />
+      )}
+
       {view === 'list' ? (
         <QaScrollBox
           count={phaseGroups.reduce((n, pg) => n + pg.items.length, 0)}
@@ -352,6 +422,15 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
                       <table className="w-full min-w-[820px] text-left text-sm">
                         <thead>
                           <tr className="text-sm font-medium text-qa-ink3">
+                            <th className="w-10 px-3 py-3">
+                              <input
+                                type="checkbox"
+                                aria-label={`Select all milestones in ${pg.phase}`}
+                                checked={pg.items.length > 0 && pg.items.every((m) => selectedIds.has(m.id))}
+                                onChange={() => toggleGroup(pg.items.map((m) => m.id))}
+                                className="h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+                              />
+                            </th>
                             <th className="px-4 py-3">Milestone</th>
                             <th className="px-4 py-3">Responsible</th>
                             <th className="px-4 py-3">Target date</th>
@@ -369,6 +448,8 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
                               doneCount={group.doneCount}
                               totalCount={group.totalCount}
                               items={group.items}
+                              selectedIds={selectedIds}
+                              onToggleSelect={toggleOne}
                               currentPhase={pg.phase}
                               todayIso={todayIso}
                               categoryApi={categoryApi}
@@ -545,6 +626,8 @@ function MonthGroupRows({
   doneCount,
   totalCount,
   items,
+  selectedIds,
+  onToggleSelect,
   currentPhase,
   todayIso,
   categoryApi,
@@ -557,6 +640,8 @@ function MonthGroupRows({
   doneCount: number;
   totalCount: number;
   items: QaMilestone[];
+  selectedIds: Set<string>;
+  onToggleSelect: (id: string) => void;
   currentPhase: string;
   todayIso: string;
   categoryApi: CategoryApi;
@@ -569,7 +654,7 @@ function MonthGroupRows({
   return (
     <>
       <tr>
-        <td colSpan={5} className="pt-3 pb-2">
+        <td colSpan={6} className="pt-3 pb-2">
           <div className="flex items-center justify-between rounded-lg bg-qa-s2 px-4 py-2.5 text-sm font-semibold text-qa-ink tabular-nums">
             <span>
               {label} ·{' '}
@@ -582,11 +667,21 @@ function MonthGroupRows({
       </tr>
       {items.map((m) => {
         const overdue = isMilestoneOverdue(m, todayIso);
+        const checked = selectedIds.has(m.id);
         return (
           <tr
             key={m.id}
-            className="border-b border-qa-track/60 transition-colors hover-fine:bg-qa-rowh last:border-b-0"
+            className={`border-b border-qa-track/60 transition-colors hover-fine:bg-qa-rowh last:border-b-0 ${checked ? 'bg-qa-s2/60' : ''}`}
           >
+            <td className="px-3 py-3.5 align-top">
+              <input
+                type="checkbox"
+                aria-label={`Select milestone ${m.title}`}
+                checked={checked}
+                onChange={() => onToggleSelect(m.id)}
+                className="mt-0.5 h-4 w-4 cursor-pointer rounded border-hair accent-qa-accent"
+              />
+            </td>
             <td className="px-4 py-3.5 font-medium text-qa-ink">
               <div>{m.title}</div>
               {m.notes && (
@@ -662,9 +757,9 @@ function MonthGroupRows({
                       onClick={() => {
                         close();
                         void confirm({
-                          title: `Delete milestone "${m.title}"?`,
-                          description: 'This permanently removes the milestone from the timeline.',
-                          confirmLabel: 'Delete milestone',
+                          title: `Move milestone "${m.title}" to Trash?`,
+                          description: 'You can restore it anytime from the Trash tab.',
+                          confirmLabel: 'Move to Trash',
                           tone: 'danger',
                         }).then((ok) => {
                           if (ok) void onDelete(m.id);
