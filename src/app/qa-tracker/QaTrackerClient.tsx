@@ -11,6 +11,7 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  LayoutGrid,
   Lock,
   MoreHorizontal,
   Pencil,
@@ -46,6 +47,7 @@ import { EditSystemModal } from './EditSystemModal';
 import { MeetingsSection } from './MeetingsSection';
 import { TestCasesSection } from './TestCasesSection';
 import { QaWorkspaceProvider, useQaWorkspace } from './QaWorkspaceProvider';
+import { SystemsOverviewSection } from './SystemsOverviewSection';
 import { TimelineSection, type TimelineFilter } from './TimelineSection';
 import { TrashSection } from './TrashSection';
 
@@ -183,6 +185,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
   const {
     ready,
     systems,
+    systemSummaries,
     activeSystem,
     selectSystem,
     milestones,
@@ -206,6 +209,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
 
   const [showNewSystem, setShowNewSystem] = useState(false);
   const [showSystemSettings, setShowSystemSettings] = useState(false);
+  const [showOverview, setShowOverview] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState('');
   const [savingName, setSavingName] = useState(false);
@@ -563,9 +567,9 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                     lineHeight: 1.05,
                   }}
                 >
-                  {activeSystem ? activeSystem.name : 'QA System Tracker'}
+                  {showOverview ? 'All QA Systems' : activeSystem ? activeSystem.name : 'QA System Tracker'}
                 </h1>
-                {activeSystem && (
+                {!showOverview && activeSystem && (
                   <button
                     ref={editNameBtnRef}
                     type="button"
@@ -580,6 +584,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
               </>
             )}
             {!editingName && (
+            <>
             <QaMenu
               align="left"
               widthClass="w-72"
@@ -606,16 +611,31 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                       role="menuitem"
                       onClick={() => {
                         selectSystem(s.id);
+                        setShowOverview(false);
                         close();
                       }}
                       className={`flex min-h-[42px] w-full items-center justify-between rounded-xl px-3 text-left text-sm transition-colors hover-fine:bg-qa-hov ${
-                        activeSystem?.id === s.id ? 'bg-qa-s2 font-semibold text-qa-ink' : 'text-qa-ink2'
+                        !showOverview && activeSystem?.id === s.id ? 'bg-qa-s2 font-semibold text-qa-ink' : 'text-qa-ink2'
                       }`}
                     >
                       <span className="truncate">{s.name}</span>
                       <span className="ml-2 shrink-0 text-xs text-qa-ink3">{s.code}</span>
                     </button>
                   ))}
+                  {systems.length > 0 && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setShowOverview(true);
+                        close();
+                      }}
+                      className="flex min-h-[42px] w-full items-center gap-2 rounded-xl px-3 text-left text-sm font-medium text-qa-ink2 hover-fine:bg-qa-hov"
+                    >
+                      <LayoutGrid className="h-4 w-4 text-qa-ink3" aria-hidden />
+                      All systems overview ({systems.length})
+                    </button>
+                  )}
                   <button
                     type="button"
                     role="menuitem"
@@ -631,9 +651,29 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                 </div>
               )}
             </QaMenu>
+            {systems.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={showOverview}
+                onClick={() => setShowOverview((v) => !v)}
+                className={
+                  showOverview
+                    ? 'inline-flex min-h-[40px] items-center gap-2 rounded-md border border-qa-ink bg-qa-ink px-3.5 text-sm font-medium text-qa-bg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link'
+                    : QA_BTN_SECONDARY
+                }
+              >
+                <LayoutGrid className="h-4 w-4" aria-hidden />
+                <span>{showOverview ? 'Back to workspace' : `All systems (${systems.length})`}</span>
+              </button>
+            )}
+            </>
             )}
           </div>
-          {activeSystem && (
+          {showOverview ? (
+            <p className="text-sm text-qa-ink3">
+              Side-by-side health, pass rates, open blockers, and UAT readiness across every registered system.
+            </p>
+          ) : activeSystem && (
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-qa-ink3">
               <span>
                 Owned by {activeSystem.owner || 'EdTech'}
@@ -802,7 +842,17 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
         </div>
       </section>
 
-      {!activeSystem ? (
+      {showOverview ? (
+        <SystemsOverviewSection
+          summaries={systemSummaries}
+          activeSystemId={activeSystem?.id ?? null}
+          onOpenSystem={(id) => {
+            selectSystem(id);
+            setShowOverview(false);
+          }}
+          onNewSystem={() => setShowNewSystem(true)}
+        />
+      ) : !activeSystem ? (
         <div className={`${QA_PANEL} p-12 text-center space-y-4`}>
           <h2 className="text-2xl font-bold text-qa-ink">No systems registered yet</h2>
           <p className="mx-auto max-w-md text-sm text-qa-ink3">
