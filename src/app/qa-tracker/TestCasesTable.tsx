@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useState } from 'react';
-import { Bug, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Bug, Check, ChevronDown, Copy, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaSelectField } from '@/components/qa/QaSelectField';
@@ -17,12 +17,13 @@ import {
 import {
   MANUAL_QA_STATUSES,
   TEST_CASE_PRIORITIES,
+  type QaBug,
   type QaTestCase,
   type TestCasePatch,
   type TestCasePriority,
   type TestCaseStatus,
 } from '@/lib/qa-tracker/types';
-import { splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
+import { findLinkedBugs, splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
 
 const PRIORITY_STYLE: Record<TestCasePriority, string> = {
   High: 'bg-qa-red-b text-qa-red-t',
@@ -43,6 +44,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 interface Props {
   testCases: QaTestCase[];
+  bugs: QaBug[];
   modules: string[];
   categoryApi: CategoryApi;
   selectedIds: Set<string>;
@@ -52,6 +54,7 @@ interface Props {
   onDuplicate: (tc: QaTestCase) => Promise<void>;
   onDelete: (testCaseId: string) => Promise<boolean>;
   onLogDefectFromCase: (tc: QaTestCase) => void;
+  onJumpToBug?: (query: string) => void;
 }
 
 interface RowDraft {
@@ -69,6 +72,7 @@ interface RowDraft {
 
 export function TestCasesTable({
   testCases,
+  bugs,
   modules,
   categoryApi,
   selectedIds,
@@ -78,6 +82,7 @@ export function TestCasesTable({
   onDuplicate,
   onDelete,
   onLogDefectFromCase,
+  onJumpToBug,
 }: Props) {
   const confirm = useQaConfirm();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -162,6 +167,8 @@ export function TestCasesTable({
             const tone = QA_STATUS_PILL(tc.status);
             const isEditing = editingId === tc.id && draft !== null;
             const checked = selectedIds.has(tc.id);
+            const linkedBugs = findLinkedBugs(tc, bugs);
+            const jumpQuery = tc.bugTicket?.trim() || linkedBugs[0]?.testCaseCode || tc.code;
 
             return (
               <Fragment key={tc.id}>
@@ -181,7 +188,21 @@ export function TestCasesTable({
 
                   <td className="max-w-[200px] px-3.5 py-3">
                     <p className="font-medium leading-snug text-qa-ink">{displayScenario}</p>
-                    <p className="mt-1 font-mono text-xs text-qa-ink4">{tc.module || 'General'}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs text-qa-ink4">{tc.module || 'General'}</span>
+                      {(tc.bugTicket || linkedBugs.length > 0) && onJumpToBug && (
+                        <button
+                          type="button"
+                          onClick={() => onJumpToBug(jumpQuery)}
+                          className="inline-flex items-center gap-1 rounded bg-qa-red-b px-1.5 py-0.5 font-mono text-xs font-semibold text-qa-red-t hover-fine:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-qa-link"
+                          title="View linked defect in Bug log"
+                        >
+                          <Bug className="h-3 w-3" aria-hidden />
+                          <span>{tc.bugTicket || `${linkedBugs.length} bug${linkedBugs.length === 1 ? '' : 's'}`}</span>
+                          <ArrowUpRight className="h-3 w-3" aria-hidden />
+                        </button>
+                      )}
+                    </div>
                     <div className="mt-1.5">
                       <QaCategoryPicker api={categoryApi} itemId={tc.id} itemLabel={tc.code} value={tc.categoryIds} />
                     </div>
@@ -227,6 +248,7 @@ export function TestCasesTable({
                   </td>
 
                   <td className="whitespace-nowrap px-3.5 py-3">
+                    <div className="flex items-center gap-1.5">
                     <QaMenu
                       align="right"
                       widthClass="w-44"
@@ -284,6 +306,33 @@ export function TestCasesTable({
                         </div>
                       )}
                     </QaMenu>
+                      <button
+                        type="button"
+                        onClick={() => void onUpdate(tc.id, { status: 'Pass' })}
+                        aria-label={`Quick pass ${tc.code}`}
+                        title="Quick Pass"
+                        className={`inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-qa-link ${
+                          tc.status === 'Pass'
+                            ? 'border-qa-green-t/40 bg-qa-green-b text-qa-green-t'
+                            : 'border-hair bg-qa-s1 text-qa-ink3 hover-fine:bg-qa-green-b hover-fine:text-qa-green-t'
+                        }`}
+                      >
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void onUpdate(tc.id, { status: 'Major' })}
+                        aria-label={`Quick fail ${tc.code}`}
+                        title="Quick Flag (Major)"
+                        className={`inline-flex h-9 w-9 items-center justify-center rounded-md border transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-qa-link ${
+                          tc.status === 'Major' || tc.status === 'Critical' || tc.status === 'Blocker' || tc.status === 'Fail'
+                            ? 'border-qa-red-t/40 bg-qa-red-b text-qa-red-t'
+                            : 'border-hair bg-qa-s1 text-qa-ink3 hover-fine:bg-qa-red-b hover-fine:text-qa-red-t'
+                        }`}
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    </div>
                   </td>
 
                   <td className="whitespace-nowrap px-2 py-3 text-right">

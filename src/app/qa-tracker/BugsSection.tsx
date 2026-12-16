@@ -60,15 +60,17 @@ export function BugsSection({
   const { updateBug: onUpdate, setBugStatus: onStatusChange, deleteBug: onDelete } = ws.actions;
   const [view, setView] = useState<'table' | 'list' | 'board'>('table');
   const [search, setSearch] = useState('');
+  const [severityFilter, setSeverityFilter] = useState<'All' | BugSeverity>('All');
   const [showAdd, setShowAdd] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(bugs, cat.selected), [bugs, cat.selected]);
-  const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All';
+  const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All' || severityFilter !== 'All';
   function clearFilters() {
     setSearch('');
     cat.setSelected([]);
+    setSeverityFilter('All');
     onFilterChange('All');
   }
 
@@ -127,6 +129,7 @@ export function BugsSection({
     return scoped.filter((b) => {
       if (filter === 'Unresolved' && b.status === 'Closed') return false;
       if (filter !== 'All' && filter !== 'Unresolved' && b.status !== filter) return false;
+      if (severityFilter !== 'All' && b.severity !== severityFilter) return false;
       if (!q) return true;
       return (
         b.title.toLowerCase().includes(q) ||
@@ -136,7 +139,7 @@ export function BugsSection({
         b.expectedResult.toLowerCase().includes(q)
       );
     });
-  }, [scoped, filter, search]);
+  }, [scoped, filter, severityFilter, search]);
 
   const visibleIds = useMemo(() => filtered.map((b) => b.id), [filtered]);
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
@@ -250,6 +253,44 @@ export function BugsSection({
         actions={
           <>
             <QaSearchInput id="qa-bugs-search" label="Search defects" value={search} onChange={setSearch} />
+            <QaMenu
+              align="left"
+              widthClass="w-40"
+              trigger={({ open, toggle, ref }) => (
+                <button
+                  ref={ref}
+                  type="button"
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  className={QA_BTN_SECONDARY_SM}
+                >
+                  <span>{severityFilter === 'All' ? 'Severity' : `Severity: ${severityFilter}`}</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
+                </button>
+              )}
+            >
+              {(close) => (
+                <div className="space-y-0.5">
+                  {(['All', ...BUG_SEVERITIES] as const).map((sev) => (
+                    <button
+                      key={sev}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setSeverityFilter(sev);
+                        close();
+                      }}
+                      className={`flex min-h-[40px] w-full items-center justify-between rounded-md px-3 text-left text-xs transition-colors hover-fine:bg-qa-hov ${
+                        severityFilter === sev ? 'bg-qa-s2 font-semibold text-qa-ink' : 'text-qa-ink2'
+                      }`}
+                    >
+                      <span>{sev === 'All' ? 'All severities' : sev}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </QaMenu>
             <div className={QA_VIEW_WRAP} role="group" aria-label="Defect view">
               <button
                 type="button"

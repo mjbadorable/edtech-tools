@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { QaConfirmProvider } from '@/components/qa/QaConfirmDialog';
 import { QaToast, type QaToastMessage } from '@/components/qa/QaToast';
-import type { CategoryScope, QaSystem, QaTrashItem, QaWorkspaceSnapshot } from '@/lib/qa-tracker/types';
+import type { CategoryScope, QaActivityLog, QaSystem, QaTrashItem, QaWorkspaceSnapshot } from '@/lib/qa-tracker/types';
 import { computeAllSystemSummaries, type SystemPortfolioSummary } from '@/lib/qa-tracker/v2Helpers';
 import {
   buildQaBackup,
@@ -30,6 +30,7 @@ export type QaWorkspaceValue = {
   bugs: QaWorkspaceSnapshot['bugs'];
   meetings: QaWorkspaceSnapshot['meetings'];
   trash: QaTrashItem[];
+  activityLogs: QaActivityLog[];
   /** Add records to the active system. */
   addMilestone: Bound<QaWorkspaceActions['addMilestone']>;
   addTestCase: Bound<QaWorkspaceActions['addTestCase']>;
@@ -47,7 +48,7 @@ export type QaWorkspaceValue = {
 
 const QaWorkspaceContext = createContext<QaWorkspaceValue | null>(null);
 
-const EMPTY: QaWorkspaceSnapshot = { systems: [], milestones: [], testCases: [], bugs: [], meetings: [], categories: [], trash: [] };
+const EMPTY: QaWorkspaceSnapshot = { systems: [], milestones: [], testCases: [], bugs: [], meetings: [], categories: [], trash: [], activityLogs: [] };
 
 export function QaWorkspaceProvider({ adapter, children }: { adapter: QaWorkspaceAdapter; children: ReactNode }) {
   const snapshot = adapter.useSnapshot();
@@ -88,6 +89,7 @@ export function QaWorkspaceProvider({ adapter, children }: { adapter: QaWorkspac
       bugs: own(data.bugs),
       meetings: own(data.meetings),
       trash: own(data.trash ?? []),
+      activityLogs: own(data.activityLogs ?? []),
       actions,
       categoryApi: (scope) => actions.categoryApi(sysId, scope),
       addMilestone: (input) => actions.addMilestone(sysId, input),

@@ -16,7 +16,7 @@ import {
 import { QA_CAPS, trimCap } from '../../../convex/qaFieldCaps';
 import { bugKey, milestoneKey, normalizeImportRows, selectNewItems, testCaseKey } from '../../../convex/qaImportKeys';
 import { cleanSystemName } from '../../../convex/qaSystemName';
-import type { QaBug, QaMeeting, QaMilestone, QaTestCase, QaTrashItem, QaTrashKind, QaWorkspaceSnapshot } from './types';
+import type { QaActivityCategory, QaActivityLog, QaBug, QaMeeting, QaMilestone, QaTestCase, QaTrashItem, QaTrashKind, QaWorkspaceSnapshot } from './types';
 import type { QaWorkspaceAdapter } from './workspace';
 
 type ScopedList = 'bugs' | 'testCases' | 'meetings' | 'milestones';
@@ -38,6 +38,7 @@ export function createInMemoryQaWorkspaceAdapter(
     meetings: initial.meetings ?? [],
     categories: initial.categories ?? [],
     trash: initial.trash ?? [],
+    activityLogs: initial.activityLogs ?? [],
   };
   const trashedMilestones = new Map<string, QaMilestone>();
   const trashedTestCases = new Map<string, QaTestCase>();
@@ -59,7 +60,7 @@ export function createInMemoryQaWorkspaceAdapter(
     return state.systems.map((s) => (s.id === systemId ? { ...s, updatedAt: at } : s));
   }
 
-  function patchItem<K extends Exclude<keyof QaWorkspaceSnapshot, 'trash'>>(
+  function patchItem<K extends Exclude<keyof QaWorkspaceSnapshot, 'trash' | 'activityLogs'>>(
     list: K,
     id: string,
     patch: Partial<QaWorkspaceSnapshot[K][number]>,
@@ -69,6 +70,11 @@ export function createInMemoryQaWorkspaceAdapter(
     if (!items.some((x) => x.id === id)) throw new Error(missing);
     commit({ [list]: items.map((x) => (x.id === id ? { ...x, ...patch } : x)) } as Partial<QaWorkspaceSnapshot>);
   }
+
+  const logEvent = (systemId: string, category: QaActivityCategory, summary: string, at: number = now()): QaActivityLog[] => [
+    { id: newId('log'), systemId, category, summary: trimCap(summary, 240), createdAt: at },
+    ...(state.activityLogs ?? []),
+  ].slice(0, 200);
 
   const remove = (list: keyof QaWorkspaceSnapshot, id: string) =>
     commit({ [list]: (state[list] as { id: string }[]).filter((x) => x.id !== id) } as Partial<QaWorkspaceSnapshot>);
@@ -127,11 +133,15 @@ export function createInMemoryQaWorkspaceAdapter(
             updatedAt: at,
           },
         ],
+        activityLogs: logEvent(id, 'system', `Registered system ${trimCap(input.code, 20).toUpperCase()} (${trimCap(input.name, 100)})`, at),
       });
       return id;
     },
     async updateSystemPhase(systemId, phase) {
-      patchItem('systems', systemId, { phase, updatedAt: now() }, 'System not found.');
+      const at = now();
+      patchItem('systems', systemId, { phase, updatedAt: at }, 'System not found.');
+      const label = phase === 'Signed Off' ? 'Released (Signed Off)' : phase === 'On Hold' ? 'Development' : phase;
+      commit({ activityLogs: logEvent(systemId, 'phase', `Moved project phase to ${label}`, at) });
     },
     async updateSystemName(systemId, name) {
       patchItem('systems', systemId, { name: cleanSystemName(name), updatedAt: now() }, 'System not found.');
@@ -168,6 +178,7 @@ export function createInMemoryQaWorkspaceAdapter(
         meetings: keep(state.meetings),
         categories: keep(state.categories),
         trash: keep(state.trash ?? []),
+        activityLogs: keep(state.activityLogs ?? []),
       });
     },
 
@@ -236,6 +247,7 @@ export function createInMemoryQaWorkspaceAdapter(
       commit({
         milestones: state.milestones.filter((m) => m.id !== milestoneId),
         trash: [entry, ...(state.trash ?? [])],
+        activityLogs: logEvent(item.systemId, 'trash', `Moved milestone “${item.title}” to Trash`),
       });
     },
 
@@ -291,6 +303,7 @@ export function createInMemoryQaWorkspaceAdapter(
       commit({
         testCases: state.testCases.filter((t) => t.id !== testCaseId),
         trash: [entry, ...(state.trash ?? [])],
+        activityLogs: logEvent(item.systemId, 'trash', `Moved test case ${item.code} to Trash`),
       });
     },
 
@@ -348,6 +361,7 @@ export function createInMemoryQaWorkspaceAdapter(
       commit({
         bugs: state.bugs.filter((b) => b.id !== bugId),
         trash: [entry, ...(state.trash ?? [])],
+        activityLogs: logEvent(item.systemId, 'trash', `Moved defect “${item.title}” to Trash`),
       });
     },
 
@@ -530,6 +544,7 @@ export function createInMemoryQaWorkspaceAdapter(
             systems: touchSystem(item.systemId, at),
             testCases: [...state.testCases, { ...item, updatedAt: at }],
             trash: nextTrash,
+            activityLogs: logEvent(item.systemId, 'trash', `Restored test case ${item.code} from Trash`, at),
           });
           return;
         }

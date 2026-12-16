@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useConvex } from 'convex/react';
 import {
+  Activity,
   AlertCircle,
   ArrowRight,
   Check,
@@ -39,9 +40,10 @@ import { createConvexQaWorkspaceAdapter } from '@/lib/qa-tracker/convexWorkspace
 import type { QaImportResult } from '@/lib/qa-tracker/importXlsx';
 import { buildQaSummaryText, computeSystemMetrics } from '@/lib/qa-tracker/metrics';
 import { qaReportFileName, renderQaSignOffPdfBlob } from '@/lib/qa-tracker/pdf';
-import type { SystemPhase, TestCaseStatus } from '@/lib/qa-tracker/types';
+import { qaBackupSchema, type SystemPhase, type TestCaseStatus } from '@/lib/qa-tracker/types';
 import { computeReleaseGates } from '@/lib/qa-tracker/v2Helpers';
 import { loadSignatories } from '@/lib/vpaa-report/signatories';
+import { ActivitySection } from './ActivitySection';
 import { BugsSection, type BugFilter } from './BugsSection';
 import { EditSystemModal } from './EditSystemModal';
 import { MeetingsSection } from './MeetingsSection';
@@ -52,14 +54,15 @@ import { TimelineSection, type TimelineFilter } from './TimelineSection';
 import { TrashSection } from './TrashSection';
 
 const SESSION_KEY = 'edtech-qa-passcode';
-type Tab = 'timeline' | 'cases' | 'bugs' | 'meetings' | 'trash';
-const PRIMARY_TABS: Exclude<Tab, 'trash'>[] = ['timeline', 'cases', 'bugs', 'meetings'];
-const TAB_ORDER: Tab[] = ['timeline', 'cases', 'bugs', 'meetings', 'trash'];
+type Tab = 'timeline' | 'cases' | 'bugs' | 'meetings' | 'activity' | 'trash';
+const PRIMARY_TABS: Exclude<Tab, 'activity' | 'trash'>[] = ['timeline', 'cases', 'bugs', 'meetings'];
+const TAB_ORDER: Tab[] = ['timeline', 'cases', 'bugs', 'meetings', 'activity', 'trash'];
 /** Search field per tab, focused by the "/" shortcut (Minutes has no search). */
 const SEARCH_INPUT_ID: Partial<Record<Tab, string>> = {
   timeline: 'qa-timeline-search',
   cases: 'qa-cases-search',
   bugs: 'qa-bugs-search',
+  activity: 'qa-activity-search',
   trash: 'qa-trash-search',
 };
 
@@ -193,6 +196,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
     bugs,
     meetings,
     trash,
+    activityLogs,
     actions,
     flash,
     downloadBackup,
@@ -235,8 +239,39 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
   const [bugSearchJump, setBugSearchJump] = useState<string | undefined>(undefined);
 
   const importFileRef = useRef<HTMLInputElement>(null);
+  const restoreFileRef = useRef<HTMLInputElement>(null);
   const [importPreview, setImportPreview] = useState<{ fileName: string; result: QaImportResult } | null>(null);
   const [importing, setImporting] = useState(false);
+
+  async function handleRestoreBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const raw = JSON.parse(text) as unknown;
+      const parsed = qaBackupSchema.safeParse(raw);
+      if (!parsed.success) {
+        flash('error', 'That file is not a valid QA Tracker JSON backup.');
+        return;
+      }
+      const bundle = parsed.data;
+      const totalMs = bundle.systems.reduce((n, s) => n + s.milestones.length, 0);
+      const totalTc = bundle.systems.reduce((n, s) => n + s.testCases.length, 0);
+      const totalBugs = bundle.systems.reduce((n, s) => n + s.bugs.length, 0);
+      const ok = await confirm({
+        title: `Restore backup (${bundle.systems.length} ${bundle.systems.length === 1 ? 'system' : 'systems'})?`,
+        description: `Merges ${totalMs} milestones, ${totalTc} test cases, and ${totalBugs} defects. Existing records are kept; duplicates are skipped.`,
+        confirmLabel: 'Restore backup',
+        tone: 'warning',
+      });
+      if (!ok) return;
+      const targetId = await actions.restoreJsonBackup(bundle);
+      if (targetId) selectSystem(targetId);
+    } catch {
+      flash('error', 'Could not read that JSON backup file.');
+    }
+  }
 
   const [sysName, setSysName] = useState('');
   const [sysCode, setSysCode] = useState('');
@@ -771,9 +806,29 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                   <div className="text-sm font-medium text-qa-ink">Download backup</div>
                   <div className="text-xs text-qa-ink3">All data for this system as JSON</div>
                 </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    close();
+                    restoreFileRef.current?.click();
+                  }}
+                  className="block w-full rounded-xl px-3.5 py-2.5 text-left transition-colors hover-fine:bg-qa-hov"
+                >
+                  <div className="text-sm font-medium text-qa-ink">Restore JSON backup</div>
+                  <div className="text-xs text-qa-ink3">Merge systems and records from a backup file</div>
+                </button>
               </div>
             )}
           </QaMenu>
+          <input
+            ref={restoreFileRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            aria-label="Restore QA Tracker JSON backup"
+            onChange={handleRestoreBackupFile}
+          />
 
           {activeSystem && (
             <button type="button" onClick={handleExportPdf} className={QA_BTN_PRIMARY}>
@@ -1119,7 +1174,7 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                 }}
                 className="relative grid w-full max-w-[680px] grid-cols-4 rounded-md bg-qa-s1 p-1"
               >
-                {tab !== 'trash' && (
+                {tab !== 'trash' && tab !== 'activity' && (
                   <span
                     aria-hidden
                     className="pointer-events-none absolute inset-y-1 left-1 w-[calc((100%-8px)/4)] rounded-md bg-qa-ink transition-transform duration-[260ms] ease-[cubic-bezier(.77,0,.175,1)]"
@@ -1156,32 +1211,61 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
                 })}
               </div>
 
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === 'trash'}
-                onClick={() => {
-                  setTab('trash');
-                  syncUrl('trash');
-                }}
-                className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 text-sm font-medium tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
-                  tab === 'trash'
-                    ? 'border-qa-ink bg-qa-ink text-qa-bg'
-                    : 'border-hair bg-qa-s1 text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink'
-                }`}
-              >
-                <Trash2 className="h-4 w-4" aria-hidden />
-                <span>Trash</span>
-                {trash.length > 0 && (
-                  <span
-                    className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
-                      tab === 'trash' ? 'bg-qa-bg/20 text-qa-bg' : 'bg-qa-s3b text-qa-ink2'
-                    }`}
-                  >
-                    {trash.length}
-                  </span>
-                )}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'activity'}
+                  onClick={() => {
+                    setTab('activity');
+                    syncUrl('activity');
+                  }}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 text-sm font-medium tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                    tab === 'activity'
+                      ? 'border-qa-ink bg-qa-ink text-qa-bg'
+                      : 'border-hair bg-qa-s1 text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink'
+                  }`}
+                >
+                  <Activity className="h-4 w-4" aria-hidden />
+                  <span>Activity</span>
+                  {activityLogs.length > 0 && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                        tab === 'activity' ? 'bg-qa-bg/20 text-qa-bg' : 'bg-qa-s3b text-qa-ink2'
+                      }`}
+                    >
+                      {activityLogs.length}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === 'trash'}
+                  onClick={() => {
+                    setTab('trash');
+                    syncUrl('trash');
+                  }}
+                  className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 text-sm font-medium tabular-nums transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
+                    tab === 'trash'
+                      ? 'border-qa-ink bg-qa-ink text-qa-bg'
+                      : 'border-hair bg-qa-s1 text-qa-ink3 hover-fine:bg-qa-hov hover-fine:text-qa-ink'
+                  }`}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden />
+                  <span>Trash</span>
+                  {trash.length > 0 && (
+                    <span
+                      className={`rounded px-1.5 py-0.5 text-xs font-semibold ${
+                        tab === 'trash' ? 'bg-qa-bg/20 text-qa-bg' : 'bg-qa-s3b text-qa-ink2'
+                      }`}
+                    >
+                      {trash.length}
+                    </span>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div role="tabpanel" key={tab}>
@@ -1245,6 +1329,8 @@ function QaWorkspaceView({ onLock }: { onLock: () => void }) {
               )}
 
               {tab === 'meetings' && <MeetingsSection />}
+
+              {tab === 'activity' && <ActivitySection />}
 
               {tab === 'trash' && <TrashSection />}
             </div>

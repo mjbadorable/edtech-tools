@@ -93,13 +93,16 @@ export function TestCasesSection({
   const categoryApi = ws.categoryApi('testCases');
   const { updateTestCase: onUpdate, deleteTestCase: onDelete } = ws.actions;
   const [search, setSearch] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState<'All' | TestCasePriority>('All');
   const [activeModule, setActiveModule] = useState<string | null>(null);
   const cat = useCategoryFilter(categoryApi);
   const scoped = useMemo(() => filterByCategories(testCases, cat.selected), [testCases, cat.selected]);
-  const filtersActive = search.trim() !== '' || cat.selected.length > 0 || filter !== 'All' || activeModule !== null;
+  const filtersActive =
+    search.trim() !== '' || cat.selected.length > 0 || filter !== 'All' || priorityFilter !== 'All' || activeModule !== null;
   function clearFilters() {
     setSearch('');
     cat.setSelected([]);
+    setPriorityFilter('All');
     setActiveModule(null);
     onFilterChange('All');
   }
@@ -193,6 +196,7 @@ export function TestCasesSection({
     const q = search.trim().toLowerCase();
     return scoped.filter((tc) => {
       if (filter !== 'All' && tc.status !== filter) return false;
+      if (priorityFilter !== 'All' && (tc.priority ?? 'Medium') !== priorityFilter) return false;
       if (activeModule && (tc.module.trim() || 'General').toLowerCase() !== activeModule.toLowerCase()) {
         return false;
       }
@@ -206,7 +210,7 @@ export function TestCasesSection({
         (tc.bugTicket ?? '').toLowerCase().includes(q)
       );
     });
-  }, [scoped, filter, activeModule, search]);
+  }, [scoped, filter, priorityFilter, activeModule, search]);
 
   const visibleIds = useMemo(() => filtered.map((tc) => tc.id), [filtered]);
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
@@ -387,6 +391,44 @@ export function TestCasesSection({
         actions={
           <>
             <QaSearchInput id="qa-cases-search" label="Search test cases" value={search} onChange={setSearch} />
+            <QaMenu
+              align="left"
+              widthClass="w-40"
+              trigger={({ open, toggle, ref }) => (
+                <button
+                  ref={ref}
+                  type="button"
+                  onClick={toggle}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  className={QA_BTN_SECONDARY_SM}
+                >
+                  <span>{priorityFilter === 'All' ? 'Priority' : `Priority: ${priorityFilter}`}</span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-70" aria-hidden />
+                </button>
+              )}
+            >
+              {(close) => (
+                <div className="space-y-0.5">
+                  {(['All', ...TEST_CASE_PRIORITIES] as const).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setPriorityFilter(p);
+                        close();
+                      }}
+                      className={`flex min-h-[40px] w-full items-center justify-between rounded-md px-3 text-left text-xs transition-colors hover-fine:bg-qa-hov ${
+                        priorityFilter === p ? 'bg-qa-s2 font-semibold text-qa-ink' : 'text-qa-ink2'
+                      }`}
+                    >
+                      <span>{p === 'All' ? 'All priorities' : p}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </QaMenu>
             <div className={QA_VIEW_WRAP} role="group" aria-label="Test cases view">
               <button
                 type="button"
@@ -737,6 +779,7 @@ export function TestCasesSection({
         {filtered.length > 0 && view === 'table' && (
           <TestCasesTable
             testCases={filtered}
+            bugs={bugs}
             modules={allModuleNames}
             categoryApi={categoryApi}
             selectedIds={selectedIds}
@@ -746,6 +789,7 @@ export function TestCasesSection({
             onDuplicate={handleDuplicate}
             onDelete={onDelete}
             onLogDefectFromCase={onLogDefectFromCase}
+            onJumpToBug={onJumpToBug}
           />
         )}
         {view === 'cards' &&
