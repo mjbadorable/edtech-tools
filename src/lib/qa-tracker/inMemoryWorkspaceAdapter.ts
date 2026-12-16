@@ -210,8 +210,15 @@ export function createInMemoryQaWorkspaceAdapter(
     },
     async updateTestCase(testCaseId, p) {
       const patch: Record<string, unknown> = { updatedAt: now() };
+      if (p.module !== undefined && p.module.trim()) patch.module = trimCap(p.module, 80);
       if (p.testType !== undefined) patch.testType = p.testType;
       if (p.roleScope !== undefined) patch.roleScope = trimCap(p.roleScope, 40);
+      if (p.preconditions !== undefined) patch.preconditions = trimCap(p.preconditions, 240);
+      if (p.steps !== undefined) patch.steps = trimCap(p.steps, 600);
+      if (p.testData !== undefined) patch.testData = trimCap(p.testData, 240);
+      if (p.priority !== undefined) patch.priority = p.priority;
+      if (p.scenario !== undefined) patch.scenario = trimCap(p.scenario, 400);
+      if (p.expectedResult !== undefined) patch.expectedResult = trimCap(p.expectedResult, 300);
       if (p.actualResult !== undefined) patch.actualResult = trimCap(p.actualResult, 400);
       if (p.bugTicket !== undefined) patch.bugTicket = trimCap(p.bugTicket, 40);
       if (p.testedBy !== undefined) patch.testedBy = trimCap(p.testedBy, 60);

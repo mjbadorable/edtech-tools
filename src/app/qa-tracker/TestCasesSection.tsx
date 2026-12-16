@@ -1,12 +1,14 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, MoreHorizontal, Plus } from 'lucide-react';
+import { ArrowUpRight, Bug, Check, ChevronDown, HelpCircle, Layers, LayoutGrid, MoreHorizontal, Plus, Table2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaSearchInput } from '@/components/qa/QaSearchInput';
+import { TestCasesTable } from './TestCasesTable';
 
 import {
   QA_BTN_ICON,
@@ -21,13 +23,17 @@ import {
   QA_SEGMENT_WRAP,
   QA_STATUS_PILL,
   QA_TILE,
+  QA_VIEW_BTN,
+  QA_VIEW_WRAP,
   TEST_RESULT_DOT,
 } from '@/components/qa/styles';
 import { formatDisplayDate } from '@/lib/qa-tracker/calendar';
 import {
   MANUAL_QA_STATUSES,
+  TEST_CASE_PRIORITIES,
   TEST_CASE_TYPES,
   type QaTestCase,
+  type TestCasePriority,
   type TestCaseStatus,
   type TestCaseType,
 } from '@/lib/qa-tracker/types';
@@ -50,6 +56,12 @@ const TYPE_LABEL: Record<TestCaseType, string> = {
   FUNC: 'Functional',
   Negative: 'Negative',
   'Out of the Box': 'Exploratory',
+};
+
+const PRIORITY_DOT: Record<TestCasePriority, string> = {
+  High: '#ef4444',
+  Medium: '#eab308',
+  Low: '#71717a',
 };
 
 interface Props {
@@ -86,14 +98,56 @@ export function TestCasesSection({
     setActiveModule(null);
     onFilterChange('All');
   }
+  const [view, setView] = useState<'table' | 'cards'>('table');
   const [showGuide, setShowGuide] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
+  const [showAddModule, setShowAddModule] = useState(false);
+  const [newModuleName, setNewModuleName] = useState('');
+  const [customModules, setCustomModules] = useState<string[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
+
+  const moduleStorageKey = `qa-custom-modules:${ws.activeSystem?.id ?? 'default'}`;
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(moduleStorageKey);
+      const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+      if (Array.isArray(parsed)) {
+        setCustomModules(parsed.filter((x): x is string => typeof x === 'string' && x.trim().length > 0));
+      }
+    } catch {
+      setCustomModules([]);
+    }
+  }, [moduleStorageKey]);
+
+  function handleAddModule(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmed = newModuleName.trim().slice(0, 80);
+    if (!trimmed) return;
+    const exists = allModuleNames.some((m) => m.toLowerCase() === trimmed.toLowerCase());
+    if (!exists) {
+      const next = [...customModules, trimmed];
+      setCustomModules(next);
+      try {
+        window.localStorage.setItem(moduleStorageKey, JSON.stringify(next));
+      } catch {
+        // ignore storage quota / private mode errors
+      }
+    }
+    setTcModule(trimmed);
+    setActiveModule(trimmed);
+    setNewModuleName('');
+    setShowAddModule(false);
+  }
 
   const [tcModule, setTcModule] = useState('');
   const [tcType, setTcType] = useState<TestCaseType>('FUNC');
+  const [tcPriority, setTcPriority] = useState<TestCasePriority>('High');
   const [tcRole, setTcRole] = useState('');
+  const [tcPreconditions, setTcPreconditions] = useState('');
   const [tcScenario, setTcScenario] = useState('');
+  const [tcSteps, setTcSteps] = useState('');
+  const [tcTestData, setTcTestData] = useState('');
   const [tcExpected, setTcExpected] = useState('');
   const [tcTester, setTcTester] = useState('Marvin');
 
@@ -113,7 +167,19 @@ export function TestCasesSection({
     }
   }, [externalSearch, onClearExternalSearch]);
 
-  const moduleHealth = useMemo(() => computeModuleHealth(scoped, bugs), [scoped, bugs]);
+  const moduleHealth = useMemo(() => {
+    const computed = computeModuleHealth(scoped, bugs);
+    const seen = new Set(computed.map((m) => m.module.toLowerCase()));
+    const extras = customModules
+      .filter((name) => !seen.has(name.toLowerCase()))
+      .map((module) => ({ module, total: 0, passed: 0, passRate: 0, openBugs: 0 }));
+    return [...computed, ...extras];
+  }, [scoped, bugs, customModules]);
+
+  const allModuleNames = useMemo(
+    () => Array.from(new Set([...moduleHealth.map((m) => m.module), ...customModules].filter(Boolean))),
+    [moduleHealth, customModules],
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -140,13 +206,20 @@ export function TestCasesSection({
     const added = await ws.addTestCase({
       module: tcModule.trim(),
       testType: tcType,
+      priority: tcPriority,
       roleScope: tcRole.trim(),
+      preconditions: tcPreconditions.trim(),
       scenario: tcScenario.trim(),
+      steps: tcSteps.trim(),
+      testData: tcTestData.trim(),
       expectedResult: tcExpected.trim(),
       testedBy: tcTester.trim(),
     });
     if (!added) return; // the workspace showed the error; keep what was typed
     setTcScenario('');
+    setTcPreconditions('');
+    setTcSteps('');
+    setTcTestData('');
     setTcExpected('');
     setShowAdd(false);
   }
@@ -208,6 +281,26 @@ export function TestCasesSection({
         actions={
           <>
             <QaSearchInput id="qa-cases-search" label="Search test cases" value={search} onChange={setSearch} />
+            <div className={QA_VIEW_WRAP} role="group" aria-label="Test cases view">
+              <button
+                type="button"
+                aria-pressed={view === 'table'}
+                onClick={() => setView('table')}
+                className={QA_VIEW_BTN(view === 'table')}
+              >
+                <Table2 className="h-3.5 w-3.5" aria-hidden />
+                Table
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'cards'}
+                onClick={() => setView('cards')}
+                className={QA_VIEW_BTN(view === 'cards')}
+              >
+                <LayoutGrid className="h-3.5 w-3.5" aria-hidden />
+                Cards
+              </button>
+            </div>
             <button type="button" onClick={() => void onExportMatrix()} className={QA_BTN_SECONDARY_SM}>
               Export .xlsx
             </button>
@@ -247,55 +340,115 @@ export function TestCasesSection({
 
       {/* Collapsible add form */}
       {showAdd && (
-        <form onSubmit={handleSubmit} className={`${QA_PANEL} space-y-3 p-6`}>
+        <form onSubmit={handleSubmit} className={`${QA_PANEL} space-y-4 p-6`}>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-            <input
-              value={tcModule}
-              onChange={(e) => setTcModule(e.target.value)}
-              placeholder="Test function (e.g. Login page)"
-              className={`${QA_INPUT} sm:col-span-4`}
-              required
-            />
-            <select
-              aria-label="Test type"
-              value={tcType}
-              onChange={(e) => setTcType(e.target.value as TestCaseType)}
-              className={`${QA_INPUT} sm:col-span-3`}
-            >
-              {TEST_CASE_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TYPE_LABEL[t]}
-                </option>
-              ))}
-            </select>
-            <input
-              value={tcRole}
-              onChange={(e) => setTcRole(e.target.value)}
-              placeholder="Role (optional)"
-              className={`${QA_INPUT} sm:col-span-2`}
-            />
-            <input
-              value={tcTester}
-              onChange={(e) => setTcTester(e.target.value)}
-              placeholder="Tester"
-              className={`${QA_INPUT} sm:col-span-3`}
-            />
+            <label className="space-y-1.5 sm:col-span-3">
+              <span className="block text-xs font-medium text-qa-ink2">Module / Page</span>
+              <input
+                value={tcModule}
+                onChange={(e) => setTcModule(e.target.value)}
+                placeholder="e.g. Login page"
+                list="qa-known-modules"
+                className={`${QA_INPUT} w-full`}
+                required
+              />
+              <datalist id="qa-known-modules">
+                {allModuleNames.map((m) => (
+                  <option key={m} value={m} />
+                ))}
+              </datalist>
+            </label>
+            <label className="space-y-1.5 sm:col-span-4">
+              <span className="block text-xs font-medium text-qa-ink2">Test Scenario</span>
+              <input
+                value={tcScenario}
+                onChange={(e) => setTcScenario(e.target.value)}
+                placeholder="e.g. Valid Login"
+                className={`${QA_INPUT} w-full`}
+                required
+              />
+            </label>
+            <div className="sm:col-span-2">
+              <QaSelectField
+                id="add-tc-priority"
+                label="Priority"
+                value={tcPriority}
+                options={TEST_CASE_PRIORITIES}
+                onChange={setTcPriority}
+                renderMark={(p) => (
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: PRIORITY_DOT[p] }} aria-hidden />
+                )}
+              />
+            </div>
+            <div className="sm:col-span-3">
+              <QaSelectField
+                id="add-tc-type"
+                label="Test Type"
+                value={tcType}
+                options={TEST_CASE_TYPES}
+                onChange={setTcType}
+                renderLabel={(t) => TYPE_LABEL[t]}
+              />
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-            <input
-              value={tcScenario}
-              onChange={(e) => setTcScenario(e.target.value)}
-              placeholder="Steps (e.g. 1. Open login 2. Enter valid credentials)"
-              className={`${QA_INPUT} sm:col-span-5`}
-              required
-            />
-            <input
-              value={tcExpected}
-              onChange={(e) => setTcExpected(e.target.value)}
-              placeholder="Expected result"
-              className={`${QA_INPUT} sm:col-span-5`}
-              required
-            />
+            <label className="space-y-1.5 sm:col-span-4">
+              <span className="block text-xs font-medium text-qa-ink2">Preconditions</span>
+              <input
+                value={tcPreconditions}
+                onChange={(e) => setTcPreconditions(e.target.value)}
+                placeholder="e.g. User has a valid account"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
+            <label className="space-y-1.5 sm:col-span-5">
+              <span className="block text-xs font-medium text-qa-ink2">Test Steps</span>
+              <input
+                value={tcSteps}
+                onChange={(e) => setTcSteps(e.target.value)}
+                placeholder="1. Enter username  2. Enter password  3. Click Login"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
+            <label className="space-y-1.5 sm:col-span-3">
+              <span className="block text-xs font-medium text-qa-ink2">Test Data</span>
+              <input
+                value={tcTestData}
+                onChange={(e) => setTcTestData(e.target.value)}
+                placeholder="e.g. user1 / Pass@123"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
+          </div>
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-12">
+            <label className="space-y-1.5 sm:col-span-6">
+              <span className="block text-xs font-medium text-qa-ink2">Expected Result</span>
+              <input
+                value={tcExpected}
+                onChange={(e) => setTcExpected(e.target.value)}
+                placeholder="Expected outcome"
+                className={`${QA_INPUT} w-full`}
+                required
+              />
+            </label>
+            <label className="space-y-1.5 sm:col-span-2">
+              <span className="block text-xs font-medium text-qa-ink2">Role</span>
+              <input
+                value={tcRole}
+                onChange={(e) => setTcRole(e.target.value)}
+                placeholder="Optional"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
+            <label className="space-y-1.5 sm:col-span-2">
+              <span className="block text-xs font-medium text-qa-ink2">Tester</span>
+              <input
+                value={tcTester}
+                onChange={(e) => setTcTester(e.target.value)}
+                placeholder="Tester"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
             <div className="flex gap-2 sm:col-span-2">
               <button type="submit" className={`${QA_BTN_PRIMARY} flex-1`}>
                 Save
@@ -308,15 +461,15 @@ export function TestCasesSection({
         </form>
       )}
 
-      {/* Module health strip (Plane-inspired scope grouping) */}
-      {moduleHealth.length > 0 && (
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-medium text-qa-ink2">
-              <Layers className="h-4 w-4 text-qa-ink3" aria-hidden />
-              <span>Modules</span>
-              <span className="text-qa-ink4 tabular-nums">({moduleHealth.length})</span>
-            </div>
+      {/* Module health strip (Plane-inspired scope grouping + Add module) */}
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm font-medium text-qa-ink2">
+            <Layers className="h-4 w-4 text-qa-ink3" aria-hidden />
+            <span>Modules</span>
+            <span className="text-qa-ink4 tabular-nums">({moduleHealth.length})</span>
+          </div>
+          <div className="flex items-center gap-2">
             {activeModule && (
               <button
                 type="button"
@@ -326,7 +479,38 @@ export function TestCasesSection({
                 Clear module filter
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => setShowAddModule((v) => !v)}
+              className={QA_BTN_SECONDARY_SM}
+            >
+              <Plus className="h-3.5 w-3.5" aria-hidden />
+              Add module
+            </button>
           </div>
+        </div>
+
+        {showAddModule && (
+          <form onSubmit={handleAddModule} className="flex flex-wrap items-center gap-2 rounded-lg border border-hair bg-qa-s1 p-3">
+            <input
+              value={newModuleName}
+              onChange={(e) => setNewModuleName(e.target.value)}
+              placeholder="Module name (e.g. Dashboard, Enrollment, User Management)"
+              aria-label="New module name"
+              className={`${QA_INPUT} min-w-[220px] flex-1`}
+              autoFocus
+              required
+            />
+            <button type="submit" className={QA_BTN_PRIMARY_SM}>
+              Add
+            </button>
+            <button type="button" onClick={() => setShowAddModule(false)} className={QA_BTN_SECONDARY_SM}>
+              Cancel
+            </button>
+          </form>
+        )}
+
+        {moduleHealth.length > 0 && (
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             {moduleHealth.map((mh) => {
               const selected = activeModule?.toLowerCase() === mh.module.toLowerCase();
@@ -334,7 +518,11 @@ export function TestCasesSection({
                 <button
                   key={mh.module}
                   type="button"
-                  onClick={() => setActiveModule(selected ? null : mh.module)}
+                  onClick={() => {
+                    const next = selected ? null : mh.module;
+                    setActiveModule(next);
+                    if (next) setTcModule(next);
+                  }}
                   aria-pressed={selected}
                   className={`flex flex-col gap-2 rounded-lg p-4 text-left transition-all duration-150 ease-[cubic-bezier(.23,1,.32,1)] active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${
                     selected ? 'bg-qa-ink text-qa-bg' : 'bg-qa-s1 text-qa-ink hover-fine:bg-qa-s2'
@@ -374,8 +562,8 @@ export function TestCasesSection({
               );
             })}
           </div>
-        </div>
-      )}
+        )}
+      </div>
 
       {/* Test case cards */}
       <QaScrollBox
@@ -390,7 +578,18 @@ export function TestCasesSection({
             onClear={filtersActive ? clearFilters : undefined}
           />
         )}
-        {filtered.map((tc) => {
+        {filtered.length > 0 && view === 'table' && (
+          <TestCasesTable
+            testCases={filtered}
+            modules={allModuleNames}
+            categoryApi={categoryApi}
+            onUpdate={onUpdate}
+            onDelete={onDelete}
+            onLogDefectFromCase={onLogDefectFromCase}
+          />
+        )}
+        {view === 'cards' &&
+          filtered.map((tc) => {
           const steps = splitTestSteps(tc.scenario);
           const title = steps[0] ?? tc.scenario;
           const tone = QA_STATUS_PILL(tc.status);
