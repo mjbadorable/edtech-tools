@@ -1,6 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { QaConfirmProvider } from '@/components/qa/QaConfirmDialog';
 import { QaToast, type QaToastMessage } from '@/components/qa/QaToast';
 import type { CategoryScope, QaSystem, QaWorkspaceSnapshot } from '@/lib/qa-tracker/types';
 import {
@@ -103,8 +104,10 @@ export function QaWorkspaceProvider({ adapter, children }: { adapter: QaWorkspac
 
   return (
     <QaWorkspaceContext.Provider value={value}>
-      <QaToast toast={toast} onDismiss={() => setToast(null)} />
-      {children}
+      <QaConfirmProvider>
+        <QaToast toast={toast} onDismiss={() => setToast(null)} />
+        {children}
+      </QaConfirmProvider>
     </QaWorkspaceContext.Provider>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus, Table2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaScrollArea, QaScrollBox } from '@/components/qa/QaScrollBox';
@@ -52,6 +53,7 @@ export function BugsSection({
   onClearPrefill,
 }: Props) {
   const ws = useQaWorkspace();
+  const confirm = useQaConfirm();
   const { bugs } = ws;
   const categoryApi = ws.categoryApi('bugs');
   const { updateBug: onUpdate, setBugStatus: onStatusChange, deleteBug: onDelete } = ws.actions;
@@ -426,9 +428,14 @@ export function BugsSection({
                                     role="menuitem"
                                     onClick={() => {
                                       close();
-                                      if (window.confirm(`Delete defect "${b.title}"?`)) {
-                                        void onDelete(b.id);
-                                      }
+                                      void confirm({
+                                        title: `Delete defect "${b.title}"?`,
+                                        description: 'This permanently removes the defect record from the Bug Log.',
+                                        confirmLabel: 'Delete defect',
+                                        tone: 'danger',
+                                      }).then((ok) => {
+                                        if (ok) void onDelete(b.id);
+                                      });
                                     }}
                                     className="flex min-h-[38px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
                                   >
@@ -582,9 +589,14 @@ export function BugsSection({
                         role="menuitem"
                         onClick={() => {
                           close();
-                          if (window.confirm(`Delete defect "${b.title}"?`)) {
-                            void onDelete(b.id);
-                          }
+                          void confirm({
+                            title: `Delete defect "${b.title}"?`,
+                            description: 'This permanently removes the defect record from the Bug Log.',
+                            confirmLabel: 'Delete defect',
+                            tone: 'danger',
+                          }).then((ok) => {
+                            if (ok) void onDelete(b.id);
+                          });
                         }}
                         className="flex min-h-[40px] w-full items-center rounded-xl px-3 text-left text-sm font-medium text-qa-red-t hover-fine:bg-qa-red-b"
                       >
