@@ -43,6 +43,7 @@ export function createConvexQaWorkspaceAdapter(client: ConvexReactClient, passco
       client.mutation(m.deleteTestCase, { passcode, testCaseId: id<'qaTestCases'>(testCaseId) }),
 
     createBug: (systemId, input) => client.mutation(m.createBug, { passcode, systemId: id<'qaSystems'>(systemId), ...input }),
+    updateBug: (bugId, patch) => client.mutation(m.updateBug, { passcode, bugId: id<'qaBugs'>(bugId), ...patch }),
     updateBugStatus: (bugId, status) => client.mutation(m.updateBugStatus, { passcode, bugId: id<'qaBugs'>(bugId), status }),
     deleteBug: (bugId) => client.mutation(m.deleteBug, { passcode, bugId: id<'qaBugs'>(bugId) }),
 

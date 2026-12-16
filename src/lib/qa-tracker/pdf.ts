@@ -20,6 +20,7 @@ import {
   WASH,
 } from '../pdf/a4Document';
 import { computeSystemMetrics } from './metrics';
+import { computeModuleHealth } from './v2Helpers';
 import type { QaBug, QaMilestone, QaSystem, QaTestCase } from './types';
 
 export function qaReportFileName(codeOrName: string, now: Date): string {
@@ -106,6 +107,25 @@ export function renderQaSignOffPdf(
   doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...INK);
   doc.text(`${passPct}%`, MX + CONTENT_W - 20, y + 3);
   y += 8;
+
+  // Module pass-rate breakdown
+  const modules = computeModuleHealth(testCases, bugs);
+  if (modules.length > 0) {
+    y = a4.ensureRoom(y, 26, 4);
+    doc.setFont('helvetica', 'bold').setFontSize(9).setTextColor(...INK);
+    doc.text('MODULE PASS-RATE BREAKDOWN', MX, y);
+    autoTable(doc, {
+      startY: y + 2,
+      margin: tableMargin,
+      theme: 'grid',
+      styles: { font: 'helvetica', fontSize: 7.5, textColor: INK, lineColor: HAIR, lineWidth: 0.2 },
+      headStyles: { fillColor: WASH, textColor: INK, fontStyle: 'bold' },
+      head: [['Module', 'Passed / Total', 'Pass Rate', 'Open Defects']],
+      body: modules.map((m) => [m.module, `${m.passed} / ${m.total}`, `${m.passRate}%`, String(m.openBugs)]),
+      willDrawPage,
+    });
+    y = a4.lastTableY() + 6;
+  }
 
   // Milestones table
   if (milestones.length > 0) {

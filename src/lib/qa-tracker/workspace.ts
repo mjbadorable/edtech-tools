@@ -10,6 +10,7 @@ import { proposeCategories, type CategoryProposal } from './autoCategorize';
 import type { QaImportResult } from './importXlsx';
 import { nextTestCaseCode } from './metrics';
 import type {
+  BugPatch,
   BugSeverity,
   BugStatus,
   CategoryScope,
@@ -51,6 +52,7 @@ export interface QaWorkspaceAdapter {
   updateTestCase(testCaseId: string, patch: TestCasePatch): Promise<unknown>;
   deleteTestCase(testCaseId: string): Promise<unknown>;
   createBug(systemId: string, input: QaBugDraft): Promise<string>;
+  updateBug(bugId: string, patch: BugPatch): Promise<unknown>;
   updateBugStatus(bugId: string, status: BugStatus): Promise<unknown>;
   deleteBug(bugId: string): Promise<unknown>;
   importSystemData(systemId: string, rows: QaImportRows): Promise<QaImportSummary>;
@@ -290,10 +292,23 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
 
     async addBug(
       systemId: string,
-      input: { title: string; severity: BugSeverity; testCaseCode: string; actualResult: string; expectedResult: string },
+      input: {
+        title: string;
+        severity: BugSeverity;
+        testCaseCode: string;
+        stepsToReproduce?: string;
+        actualResult: string;
+        expectedResult: string;
+      },
     ) {
-      const draft: QaBugDraft = { ...input, status: 'Open', stepsToReproduce: '' };
+      const draft: QaBugDraft = { ...input, status: 'Open', stepsToReproduce: input.stepsToReproduce ?? '' };
       return (await attempt(() => adapter.createBug(systemId, draft), 'Could not log the defect.')).ok;
+    },
+
+    async updateBug(bugId: string, patch: BugPatch) {
+      const r = await attempt(() => adapter.updateBug(bugId, patch), 'Could not save defect changes.');
+      if (r.ok) notify('ok', `“${patch.title}” saved.`);
+      return r.ok;
     },
 
     async setBugStatus(bugId: string, status: BugStatus) {

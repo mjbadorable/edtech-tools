@@ -1,18 +1,21 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, Columns3, List, MoreHorizontal, Plus, Table2 } from 'lucide-react';
 import { QaMenu } from '@/components/qa/QaMenu';
+import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter } from '@/components/qa/QaCategories';
 import { QaScrollArea, QaScrollBox } from '@/components/qa/QaScrollBox';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaSearchInput } from '@/components/qa/QaSearchInput';
+import { BugsTable } from './BugsTable';
 
 import {
   QA_BTN_ICON,
   QA_BTN_PRIMARY,
   QA_BTN_PRIMARY_SM,
   QA_BTN_SECONDARY,
+  QA_BTN_SECONDARY_SM,
   QA_INPUT,
   QA_PANEL,
   QA_SEGMENT,
@@ -51,8 +54,8 @@ export function BugsSection({
   const ws = useQaWorkspace();
   const { bugs } = ws;
   const categoryApi = ws.categoryApi('bugs');
-  const { setBugStatus: onStatusChange, deleteBug: onDelete } = ws.actions;
-  const [view, setView] = useState<'list' | 'board'>('list');
+  const { updateBug: onUpdate, setBugStatus: onStatusChange, deleteBug: onDelete } = ws.actions;
+  const [view, setView] = useState<'table' | 'list' | 'board'>('table');
   const [search, setSearch] = useState('');
   const [showAdd, setShowAdd] = useState(false);
   const cat = useCategoryFilter(categoryApi);
@@ -67,8 +70,24 @@ export function BugsSection({
   const [bugTitle, setBugTitle] = useState('');
   const [bugSeverity, setBugSeverity] = useState<BugSeverity>('Medium');
   const [bugTc, setBugTc] = useState('');
+  const [bugSteps, setBugSteps] = useState('');
   const [bugActual, setBugActual] = useState('');
   const [bugExpected, setBugExpected] = useState('');
+
+  async function handleExportBugs() {
+    if (!ws.activeSystem) return;
+    const { buildQaBugsWorkbookBytes, qaBugsFileName } = await import('@/lib/qa-tracker/exportXlsx');
+    const bytes = buildQaBugsWorkbookBytes(ws.activeSystem, filtered);
+    const blob = new Blob([bytes.buffer as ArrayBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = qaBugsFileName(ws.activeSystem.code || ws.activeSystem.name, new Date());
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   useEffect(() => {
     if (externalSearch) {
@@ -121,12 +140,14 @@ export function BugsSection({
       title: bugTitle.trim(),
       severity: bugSeverity,
       testCaseCode: bugTc.trim(),
+      stepsToReproduce: bugSteps.trim(),
       actualResult: bugActual.trim(),
       expectedResult: bugExpected.trim(),
     });
     if (!added) return; // the workspace showed the error; keep what was typed
     setBugTitle('');
     setBugTc('');
+    setBugSteps('');
     setBugActual('');
     setBugExpected('');
     setShowAdd(false);
@@ -174,6 +195,15 @@ export function BugsSection({
             <div className={QA_VIEW_WRAP} role="group" aria-label="Defect view">
               <button
                 type="button"
+                onClick={() => setView('table')}
+                aria-pressed={view === 'table'}
+                className={QA_VIEW_BTN(view === 'table')}
+              >
+                <Table2 className="h-3.5 w-3.5" aria-hidden />
+                Table
+              </button>
+              <button
+                type="button"
                 onClick={() => setView('list')}
                 aria-pressed={view === 'list'}
                 className={QA_VIEW_BTN(view === 'list')}
@@ -191,6 +221,9 @@ export function BugsSection({
                 Board
               </button>
             </div>
+            <button type="button" onClick={() => void handleExportBugs()} className={QA_BTN_SECONDARY_SM}>
+              Export .xlsx
+            </button>
             <button type="button" onClick={() => setShowAdd((v) => !v)} className={QA_BTN_PRIMARY_SM}>
               <Plus className="h-4 w-4" aria-hidden />
               Log defect
@@ -201,32 +234,35 @@ export function BugsSection({
 
       {showAdd && (
         <form onSubmit={handleSubmit} className={`${QA_PANEL} space-y-3 p-6`}>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
-            <input
-              value={bugTitle}
-              onChange={(e) => setBugTitle(e.target.value)}
-              placeholder="Defect summary"
-              className={`${QA_INPUT} sm:col-span-6`}
-              required
-            />
-            <select
-              aria-label="Severity"
-              value={bugSeverity}
-              onChange={(e) => setBugSeverity(e.target.value as BugSeverity)}
-              className={`${QA_INPUT} sm:col-span-2`}
-            >
-              {BUG_SEVERITIES.map((sev) => (
-                <option key={sev} value={sev}>
-                  {sev}
-                </option>
-              ))}
-            </select>
-            <input
-              value={bugTc}
-              onChange={(e) => setBugTc(e.target.value)}
-              placeholder="Ticket / Ref"
-              className={`${QA_INPUT} sm:col-span-2`}
-            />
+          <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-12">
+            <label className="space-y-1.5 sm:col-span-5">
+              <span className="block text-xs font-medium text-qa-ink2">Defect Summary</span>
+              <input
+                value={bugTitle}
+                onChange={(e) => setBugTitle(e.target.value)}
+                placeholder="e.g. Login fails when Caps Lock is ON"
+                className={`${QA_INPUT} w-full`}
+                required
+              />
+            </label>
+            <div className="sm:col-span-3">
+              <QaSelectField
+                id="add-bug-severity"
+                label="Severity"
+                value={bugSeverity}
+                options={BUG_SEVERITIES}
+                onChange={setBugSeverity}
+              />
+            </div>
+            <label className="space-y-1.5 sm:col-span-2">
+              <span className="block text-xs font-medium text-qa-ink2">Test Case Ref</span>
+              <input
+                value={bugTc}
+                onChange={(e) => setBugTc(e.target.value)}
+                placeholder="TC-001"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
             <div className="flex gap-2 sm:col-span-2">
               <button type="submit" className={`${QA_BTN_PRIMARY} flex-1`}>
                 Save
@@ -243,19 +279,34 @@ export function BugsSection({
               </button>
             </div>
           </div>
+          <label className="block space-y-1.5">
+            <span className="block text-xs font-medium text-qa-ink2">Steps to Reproduce</span>
+            <input
+              value={bugSteps}
+              onChange={(e) => setBugSteps(e.target.value)}
+              placeholder="1. Open Login Page  2. Enter valid credentials  3. Click Login"
+              className={`${QA_INPUT} w-full`}
+            />
+          </label>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <input
-              value={bugActual}
-              onChange={(e) => setBugActual(e.target.value)}
-              placeholder="QA note / actual result"
-              className={QA_INPUT}
-            />
-            <input
-              value={bugExpected}
-              onChange={(e) => setBugExpected(e.target.value)}
-              placeholder="Developer note / expected result"
-              className={QA_INPUT}
-            />
+            <label className="space-y-1.5">
+              <span className="block text-xs font-medium text-qa-ink2">Actual Result / QA Note</span>
+              <input
+                value={bugActual}
+                onChange={(e) => setBugActual(e.target.value)}
+                placeholder="What actually happened"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
+            <label className="space-y-1.5">
+              <span className="block text-xs font-medium text-qa-ink2">Expected Result / Developer Note</span>
+              <input
+                value={bugExpected}
+                onChange={(e) => setBugExpected(e.target.value)}
+                placeholder="What should happen"
+                className={`${QA_INPUT} w-full`}
+              />
+            </label>
           </div>
         </form>
       )}
@@ -404,7 +455,18 @@ export function BugsSection({
               onClear={filtersActive ? clearFilters : undefined}
             />
           )}
-          {filtered.map((b) => {
+          {filtered.length > 0 && view === 'table' && (
+            <BugsTable
+              bugs={filtered}
+              categoryApi={categoryApi}
+              onUpdate={onUpdate}
+              onStatusChange={onStatusChange}
+              onDelete={onDelete}
+              onJumpToTestCase={onJumpToTestCase}
+            />
+          )}
+          {view === 'list' &&
+            filtered.map((b) => {
             const { qaNote, devNote } = parseBugRemarks(b.actualResult, b.expectedResult);
             const tone = QA_STATUS_PILL(b.status);
             return (

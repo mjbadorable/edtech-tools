@@ -3,6 +3,7 @@ import type { Id } from './_generated/dataModel';
 import { v } from 'convex/values';
 import { requirePasscode } from './qaAuth';
 import { MAX_IMPORT_ITEMS, bugKey, milestoneKey, normalizeImportRows, selectNewItems, testCaseKey } from './qaImportKeys';
+import { QA_CAPS, trimCap } from './qaFieldCaps';
 import { cleanSystemName } from './qaSystemName';
 import {
   CATEGORY_COLORS,
@@ -23,8 +24,6 @@ import {
   testCaseStatusValidator,
   testCaseTypeValidator,
 } from './schema';
-
-const trimCap = (value: string, max: number) => value.trim().slice(0, max);
 
 export const verifyAccess = query({
   args: { passcode: v.string() },
@@ -475,6 +474,39 @@ export const createBug = mutation({
       createdAt: now,
       updatedAt: now,
     });
+  },
+});
+
+export const updateBug = mutation({
+  args: {
+    passcode: v.string(),
+    bugId: v.id('qaBugs'),
+    title: v.string(),
+    severity: bugSeverityValidator,
+    status: bugStatusValidator,
+    testCaseCode: v.string(),
+    stepsToReproduce: v.string(),
+    actualResult: v.string(),
+    expectedResult: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const existing = await ctx.db.get(args.bugId);
+    if (!existing) throw new Error('Defect not found.');
+    const title = trimCap(args.title, QA_CAPS.bugTitle);
+    if (title.length < 3) throw new Error('Defect title must be at least 3 characters.');
+    const now = Date.now();
+    await ctx.db.patch(args.bugId, {
+      title,
+      severity: args.severity,
+      status: args.status,
+      testCaseCode: trimCap(args.testCaseCode, QA_CAPS.bugTestCaseCode),
+      stepsToReproduce: trimCap(args.stepsToReproduce, QA_CAPS.bugSteps),
+      actualResult: trimCap(args.actualResult, QA_CAPS.bugActual),
+      expectedResult: trimCap(args.expectedResult, QA_CAPS.bugExpected),
+      updatedAt: now,
+    });
+    await ctx.db.patch(existing.systemId, { updatedAt: now });
   },
 });
 

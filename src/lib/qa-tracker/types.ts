@@ -222,6 +222,9 @@ export type QaBugDraft = {
   expectedResult: string;
 };
 
+/** Editable defect fields saved by qaTracker:updateBug. */
+export type BugPatch = QaBugDraft;
+
 /** Rows handed to qaTracker:importSystemData for one QA System. */
 export type QaImportRows = {
   milestones: QaMilestoneDraft[];

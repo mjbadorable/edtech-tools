@@ -13,12 +13,11 @@ import {
   sanitizeCategoryIds,
   type CategoryScope,
 } from '../../../convex/qaCategories';
+import { QA_CAPS, trimCap } from '../../../convex/qaFieldCaps';
 import { bugKey, milestoneKey, normalizeImportRows, selectNewItems, testCaseKey } from '../../../convex/qaImportKeys';
 import { cleanSystemName } from '../../../convex/qaSystemName';
 import type { QaWorkspaceSnapshot } from './types';
 import type { QaWorkspaceAdapter } from './workspace';
-
-const trimCap = (value: string, max: number) => value.trim().slice(0, max);
 
 type ScopedList = 'bugs' | 'testCases' | 'meetings' | 'milestones';
 
@@ -246,6 +245,29 @@ export function createInMemoryQaWorkspaceAdapter(
         bugs: [{ id, systemId, ...row, createdAt: at, updatedAt: at, categoryIds: [] }, ...state.bugs],
       });
       return id;
+    },
+    async updateBug(bugId, patch) {
+      const title = trimCap(patch.title, QA_CAPS.bugTitle);
+      if (title.length < 3) throw new Error('Defect title must be at least 3 characters.');
+      const existing = state.bugs.find((b) => b.id === bugId);
+      if (!existing) throw new Error('Defect not found.');
+      const at = now();
+      patchItem(
+        'bugs',
+        bugId,
+        {
+          title,
+          severity: patch.severity,
+          status: patch.status,
+          testCaseCode: trimCap(patch.testCaseCode, QA_CAPS.bugTestCaseCode),
+          stepsToReproduce: trimCap(patch.stepsToReproduce, QA_CAPS.bugSteps),
+          actualResult: trimCap(patch.actualResult, QA_CAPS.bugActual),
+          expectedResult: trimCap(patch.expectedResult, QA_CAPS.bugExpected),
+          updatedAt: at,
+        },
+        'Defect not found.',
+      );
+      commit({ systems: touchSystem(existing.systemId, at) });
     },
     async updateBugStatus(bugId, status) {
       patchItem('bugs', bugId, { status, updatedAt: now() }, 'Defect not found.');

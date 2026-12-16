@@ -26,7 +26,7 @@ export function selectNewItems<T>(items: readonly T[], existing: ReadonlySet<str
   return fresh;
 }
 
-const trimCap = (value: string, max: number) => value.trim().slice(0, max);
+import { QA_CAPS, trimCap } from './qaFieldCaps';
 
 type MilestoneRow = { title: string; phase?: string; targetDate: string; status: string; owner: string; notes: string };
 type TestCaseRow = {
@@ -69,43 +69,43 @@ export function normalizeImportRows<M extends MilestoneRow, T extends TestCaseRo
 }) {
   const milestones = args.milestones
     .map((m) => ({
-      title: trimCap(m.title, 120),
-      phase: m.phase ? trimCap(m.phase, 40) : undefined,
-      targetDate: trimCap(m.targetDate, 20),
+      title: trimCap(m.title, QA_CAPS.milestoneTitle),
+      phase: m.phase ? trimCap(m.phase, QA_CAPS.milestonePhase) : undefined,
+      targetDate: trimCap(m.targetDate, QA_CAPS.targetDate),
       status: m.status as M['status'],
-      owner: trimCap(m.owner, 80),
-      notes: trimCap(m.notes, 400),
+      owner: trimCap(m.owner, QA_CAPS.owner),
+      notes: trimCap(m.notes, QA_CAPS.milestoneNotes),
     }))
     .filter((m) => m.title.length >= 2);
   const testCases = args.testCases
     .map((t) => ({
-      code: trimCap(t.code, 24),
-      module: trimCap(t.module, 80),
+      code: trimCap(t.code, QA_CAPS.testCaseCode),
+      module: trimCap(t.module, QA_CAPS.module),
       testType: (t.testType ?? 'FUNC') as NonNullable<T['testType']> | 'FUNC',
-      roleScope: t.roleScope ? trimCap(t.roleScope, 40) : '',
-      preconditions: t.preconditions ? trimCap(t.preconditions, 240) : '',
-      steps: t.steps ? trimCap(t.steps, 600) : '',
-      testData: t.testData ? trimCap(t.testData, 240) : '',
+      roleScope: t.roleScope ? trimCap(t.roleScope, QA_CAPS.roleScope) : '',
+      preconditions: t.preconditions ? trimCap(t.preconditions, QA_CAPS.preconditions) : '',
+      steps: t.steps ? trimCap(t.steps, QA_CAPS.steps) : '',
+      testData: t.testData ? trimCap(t.testData, QA_CAPS.testData) : '',
       priority: (t.priority ?? 'Medium') as NonNullable<T['priority']> | 'Medium',
-      scenario: trimCap(t.scenario, 400),
-      expectedResult: trimCap(t.expectedResult, 300),
-      actualResult: t.actualResult ? trimCap(t.actualResult, 400) : '',
-      bugTicket: t.bugTicket ? trimCap(t.bugTicket, 40) : '',
-      testedBy: t.testedBy ? trimCap(t.testedBy, 60) : '',
-      dateTested: t.dateTested ? trimCap(t.dateTested, 24) : '',
+      scenario: trimCap(t.scenario, QA_CAPS.scenario),
+      expectedResult: trimCap(t.expectedResult, QA_CAPS.expectedResult),
+      actualResult: t.actualResult ? trimCap(t.actualResult, QA_CAPS.actualResult) : '',
+      bugTicket: t.bugTicket ? trimCap(t.bugTicket, QA_CAPS.bugTicket) : '',
+      testedBy: t.testedBy ? trimCap(t.testedBy, QA_CAPS.testedBy) : '',
+      dateTested: t.dateTested ? trimCap(t.dateTested, QA_CAPS.dateTested) : '',
       status: t.status as T['status'],
-      notes: trimCap(t.notes, 400),
+      notes: trimCap(t.notes, QA_CAPS.testCaseNotes),
     }))
     .filter((t) => t.code.length >= 2 && t.module.length >= 1 && t.scenario.length >= 3 && t.expectedResult.length >= 2);
   const bugs = args.bugs
     .map((b) => ({
-      title: trimCap(b.title, 140),
+      title: trimCap(b.title, QA_CAPS.bugTitle),
       severity: b.severity as B['severity'],
       status: b.status as B['status'],
-      testCaseCode: trimCap(b.testCaseCode, 24),
-      stepsToReproduce: trimCap(b.stepsToReproduce, 800),
-      actualResult: trimCap(b.actualResult, 400),
-      expectedResult: trimCap(b.expectedResult, 400),
+      testCaseCode: trimCap(b.testCaseCode, QA_CAPS.bugTestCaseCode),
+      stepsToReproduce: trimCap(b.stepsToReproduce, QA_CAPS.bugSteps),
+      actualResult: trimCap(b.actualResult, QA_CAPS.bugActual),
+      expectedResult: trimCap(b.expectedResult, QA_CAPS.bugExpected),
     }))
     .filter((b) => b.title.length >= 3);
   return { milestones, testCases, bugs };

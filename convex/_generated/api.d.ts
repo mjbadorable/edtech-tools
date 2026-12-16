@@ -10,6 +10,7 @@
 
 import type * as qaAuth from "../qaAuth.js";
 import type * as qaCategories from "../qaCategories.js";
+import type * as qaFieldCaps from "../qaFieldCaps.js";
 import type * as qaImportKeys from "../qaImportKeys.js";
 import type * as qaSystemName from "../qaSystemName.js";
 import type * as qaTracker from "../qaTracker.js";
@@ -23,6 +24,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   qaAuth: typeof qaAuth;
   qaCategories: typeof qaCategories;
+  qaFieldCaps: typeof qaFieldCaps;
   qaImportKeys: typeof qaImportKeys;
   qaSystemName: typeof qaSystemName;
   qaTracker: typeof qaTracker;
