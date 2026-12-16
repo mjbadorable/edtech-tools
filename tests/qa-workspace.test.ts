@@ -612,4 +612,42 @@ describe('QA Workspace: Trash (soft-delete, restore, purge, empty)', () => {
     ).toBe(false);
     expect(notices.at(-1)?.tone).toBe('error');
   });
+
+  it('computes independent side-by-side summaries for multiple systems via computeAllSystemSummaries', async () => {
+    const { computeAllSystemSummaries } = await import('../src/lib/qa-tracker/v2Helpers');
+    const { ws, snap } = setup();
+    const sysA = (await ws.createSystem({ ...SYSTEM, name: 'System Alpha', code: 'ALPHA' }))!;
+    const sysB = (await ws.createSystem({ ...SYSTEM, name: 'System Beta', code: 'BETA', phase: 'UAT' }))!;
+
+    await ws.addMilestone(sysA, { title: 'Kickoff', phase: 'Phase 1', targetDate: '2026-12-10', owner: 'EdTech' });
+    await ws.setMilestoneStatus(snap().milestones[0].id, 'Done');
+    await ws.addTestCase(sysA, {
+      code: 'TC-001',
+      module: 'Auth',
+      testType: 'FUNC',
+      roleScope: '',
+      scenario: 'Login',
+      expectedResult: 'OK',
+      testedBy: '',
+    });
+    await ws.updateTestCase(snap().testCases[0].id, { status: 'Pass' });
+
+    await ws.addBug(sysB, {
+      title: 'Crash on export',
+      severity: 'Critical',
+      testCaseCode: '',
+      actualResult: 'Blank page',
+      expectedResult: 'Downloads',
+    });
+
+    const summaries = computeAllSystemSummaries(snap(), '2026-12-16');
+    expect(summaries).toHaveLength(2);
+    const a = summaries.find((s) => s.system.id === sysA)!;
+    const b = summaries.find((s) => s.system.id === sysB)!;
+
+    expect(a.metrics.passRatePct).toBe(100);
+    expect(a.release.qaGatesMet).toBe(true);
+    expect(b.metrics.openBugs.critical).toBe(1);
+    expect(b.release.qaGatesMet).toBe(false);
+  });
 });

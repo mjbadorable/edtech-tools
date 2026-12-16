@@ -1,6 +1,6 @@
 import { formatDisplayDate, parseIsoDate } from './calendar';
 import { computeSystemMetrics } from './metrics';
-import type { BugStatus, QaBug, QaMeeting, QaMilestone, QaSystem, QaTestCase, SystemPhase } from './types';
+import type { BugStatus, QaBug, QaMeeting, QaMilestone, QaSystem, QaSystemMetrics, QaTestCase, QaWorkspaceSnapshot, SystemPhase } from './types';
 
 export const QA_PASS_RATE_GATE = 0.95;
 
@@ -418,4 +418,29 @@ export function countByCategory(items: { categoryIds?: string[] }[]): Map<string
     for (const id of ids) counts.set(id, (counts.get(id) ?? 0) + 1);
   }
   return counts;
+}
+
+export interface SystemPortfolioSummary {
+  system: QaSystem;
+  metrics: QaSystemMetrics;
+  release: ReleaseGatesSummary;
+  meetingCount: number;
+  trashCount: number;
+}
+
+/** Side-by-side health & release summary for every registered QA System in the workspace. */
+export function computeAllSystemSummaries(
+  snapshot: Pick<QaWorkspaceSnapshot, 'systems' | 'milestones' | 'testCases' | 'bugs' | 'meetings' | 'trash'>,
+  todayIso: string = new Date().toISOString().slice(0, 10),
+): SystemPortfolioSummary[] {
+  return snapshot.systems.map((system) => {
+    const milestones = snapshot.milestones.filter((m) => m.systemId === system.id);
+    const testCases = snapshot.testCases.filter((t) => t.systemId === system.id);
+    const bugs = snapshot.bugs.filter((b) => b.systemId === system.id);
+    const meetingCount = snapshot.meetings.filter((m) => m.systemId === system.id).length;
+    const trashCount = (snapshot.trash ?? []).filter((t) => t.systemId === system.id).length;
+    const metrics = computeSystemMetrics(milestones, testCases, bugs);
+    const release = computeReleaseGates(system, milestones, testCases, bugs, todayIso);
+    return { system, metrics, release, meetingCount, trashCount };
+  });
 }

@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { QaConfirmProvider } from '@/components/qa/QaConfirmDialog';
 import { QaToast, type QaToastMessage } from '@/components/qa/QaToast';
 import type { CategoryScope, QaSystem, QaTrashItem, QaWorkspaceSnapshot } from '@/lib/qa-tracker/types';
+import { computeAllSystemSummaries, type SystemPortfolioSummary } from '@/lib/qa-tracker/v2Helpers';
 import {
   buildQaBackup,
   createQaWorkspaceActions,
@@ -20,6 +21,7 @@ export type QaWorkspaceValue = {
   /** False until the first snapshot arrives. */
   ready: boolean;
   systems: QaSystem[];
+  systemSummaries: SystemPortfolioSummary[];
   activeSystem: QaSystem | null;
   selectSystem: (systemId: string) => void;
   /** Records of the active system only. */
@@ -78,6 +80,7 @@ export function QaWorkspaceProvider({ adapter, children }: { adapter: QaWorkspac
     return {
       ready: snapshot !== undefined,
       systems: data.systems,
+      systemSummaries: computeAllSystemSummaries(data),
       activeSystem,
       selectSystem: setSelectedId,
       milestones: own(data.milestones),
