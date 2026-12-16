@@ -2,36 +2,42 @@ import { jsPDF } from 'jspdf';
 import autoTable, { type CellDef, type RowInput } from 'jspdf-autotable';
 import type { ApprovalCounts, FacultyStatus, PeriodState } from '../grade-engine';
 import { formatProgramLabel } from '../grade-engine/degree-titles';
+import {
+  A4Document,
+  ADDRESS,
+  AMBER,
+  BAR_TRACK,
+  CONTENT_W,
+  GREEN,
+  HAIR,
+  INK,
+  MUTED,
+  MX,
+  PAGE_H,
+  PAGE_W,
+  progressColor,
+  RED,
+  SAFE_BOTTOM_MM,
+  SAFE_TOP_MM,
+  UNIVERSITY,
+  WASH,
+  type RGB,
+} from '../pdf/a4Document';
+import {
+  FACULTY_BAR_H,
+  NAME_ROW_H,
+  planFacultyPlacement,
+  planFullyListChunks,
+  planPage1Overflow,
+  TIER_HEAD_H,
+} from './layout';
 import type { FacultyGroup, ProgramSection, VpaaModel } from './model';
 import { DEFAULT_SIGNATORIES, normalizeSignatories, type ReportSignatories, type SignatoryInfo } from './signatories';
 
-export const UNIVERSITY = 'University of San Agustin, Inc.';
-export const ADDRESS = 'General Luna St, Iloilo City Proper, Iloilo City, 5000 Iloilo, Philippines';
-export const REPORT_TITLE = 'GRADE ENCODING STATUS REPORT (EXECUTIVE VPAA SUMMARY)';
-
-export const PAGE_W = 210;
-export const PAGE_H = 297;
-/** Printable window between the letterhead's header block and its footer logos. */
-export const SAFE_TOP_MM = 45;
-export const SAFE_BOTTOM_MM = 250;
-const MX = 16;
-const CONTENT_W = PAGE_W - MX * 2;
-
-export { DEFAULT_SIGNATORIES };
+export { UNIVERSITY, ADDRESS, PAGE_W, PAGE_H, SAFE_TOP_MM, SAFE_BOTTOM_MM, progressColor, DEFAULT_SIGNATORIES };
 export type { ReportSignatories, SignatoryInfo };
 
-type RGB = [number, number, number];
-const GREEN: RGB = [22, 163, 74];
-const AMBER: RGB = [217, 119, 6];
-const RED: RGB = [220, 38, 38];
-
-/** Completion health: on track >= 90, in progress >= 70, otherwise action required. */
-export function progressColor(pct: number): RGB {
-  if (pct >= 90) return GREEN;
-  if (pct >= 70) return AMBER;
-  return RED;
-}
-const BAR_TRACK: [number, number, number] = [241, 245, 249];
+export const REPORT_TITLE = 'GRADE ENCODING STATUS REPORT (EXECUTIVE VPAA SUMMARY)';
 
 const DEFINITIONS: [string, string][] = [
   [
@@ -47,11 +53,6 @@ const DEFINITIONS: [string, string][] = [
   ['@ Dean', 'Exam grades approved by the Program Head and awaiting final approval by the Dean.'],
   ['@ Prog.Hd', 'Exam grades submitted by faculty and awaiting review by the Program Head (Academic Supervisor).'],
 ];
-
-const INK: [number, number, number] = [17, 17, 17];
-const MUTED: [number, number, number] = [102, 102, 102];
-const HAIR: [number, number, number] = [200, 200, 200];
-const WASH: [number, number, number] = [243, 243, 243];
 
 const STATUS_COLOR: Record<FacultyStatus, RGB> = {
   'FULLY ENCODED': GREEN,
@@ -72,64 +73,19 @@ export interface RenderOptions {
   letterhead?: { dataUrl: string };
 }
 
-type WithTable = jsPDF & { lastAutoTable?: { finalY: number } };
-const lastY = (doc: jsPDF) => (doc as WithTable).lastAutoTable!.finalY;
 const pct = (n: number | null) => (n === null ? 'N/A' : `${n}%`);
 const share = (n: number, total: number) => (total === 0 ? '0%' : `${Math.round((n / total) * 100)}%`);
 const stateText = (s: PeriodState) => (s === 'SUBMITTED' ? 'Submitted' : s === 'PENDING' ? 'Pending' : 'N/A');
 
-/** Per-document drawing state: which pages already carry the letterhead and what section is open. */
-class Ctx {
-  private stamped = new Set<number>();
-  college: { name: string; startPage: number } | null = null;
-  headerPage = 0;
-
-  constructor(
-    readonly doc: jsPDF,
-    readonly m: VpaaModel,
-    readonly letterhead?: { dataUrl: string },
-    readonly signatories: ReportSignatories = DEFAULT_SIGNATORIES,
-  ) {}
-
-  get page() {
-    return this.doc.getCurrentPageInfo().pageNumber;
-  }
-
-  /** Called once for every page before anything else is drawn on it (also by autoTable). */
-  beginPage() {
-    if (this.stamped.has(this.page)) return;
-    this.stamped.add(this.page);
-    this.stampLetterhead();
-    if (this.college && this.page !== this.college.startPage) {
-      this.doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...INK);
-      this.doc.text(`${this.college.name} (continued)`, MX, SAFE_TOP_MM + 4);
-    }
-  }
-
-  private stampLetterhead() {
-    const { doc } = this;
-    if (this.letterhead) {
-      const fmt = /^data:image\/jpe?g/i.test(this.letterhead.dataUrl) ? 'JPEG' : 'PNG';
-      // One alias: the image data is embedded once and referenced on every page.
-      doc.addImage(this.letterhead.dataUrl, fmt, 0, 0, PAGE_W, PAGE_H, 'letterhead', 'FAST');
-      return;
-    }
-    // Stand-in when no image letterhead is available.
-    doc.setFont('helvetica', 'bold').setFontSize(15).setTextColor(...INK);
-    doc.text(UNIVERSITY, PAGE_W / 2, 20, { align: 'center' });
-    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...MUTED);
-    doc.text(ADDRESS, PAGE_W / 2, 26, { align: 'center' });
-    doc.setDrawColor(...HAIR).setLineWidth(0.3);
-    doc.line(MX, 32, PAGE_W - MX, 32);
-  }
-
-  addPage() {
-    this.doc.addPage();
-    this.beginPage();
-  }
+interface VpaaCtx {
+  a4: A4Document;
+  doc: jsPDF;
+  m: VpaaModel;
+  signatories: ReportSignatories;
+  headerPage: number;
 }
 
-const tableBase = (ctx: Ctx) => ({
+const tableBase = (ctx: VpaaCtx) => ({
   theme: 'grid' as const,
   tableWidth: CONTENT_W,
   margin: { left: MX, right: MX, top: SAFE_TOP_MM + 9, bottom: PAGE_H - SAFE_BOTTOM_MM },
@@ -143,15 +99,10 @@ const tableBase = (ctx: Ctx) => ({
     valign: 'middle' as const,
   },
   headStyles: { fillColor: WASH, textColor: INK, fontStyle: 'bold' as const, fontSize: 7 },
-  willDrawPage: () => ctx.beginPage(),
+  willDrawPage: () => ctx.a4.beginPage(),
 });
 
-function heading(doc: jsPDF, text: string, y: number) {
-  doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...INK);
-  doc.text(text.toUpperCase(), MX, y);
-}
-
-function drawTitle(ctx: Ctx, y: number): number {
+function drawTitle(ctx: VpaaCtx, y: number): number {
   const { doc, m } = ctx;
   doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...MUTED);
   doc.text(`Generated: ${m.generatedAt}`, MX, y);
@@ -202,7 +153,7 @@ interface Kpi {
 }
 
 /** The 4-column headcount box. Page 1 and every program section share this exact drawing. */
-function drawKpis(ctx: Ctx, y: number, k: Kpi, headLabel: string, gap = 7): number {
+function drawKpis(ctx: VpaaCtx, y: number, k: Kpi, headLabel: string, gap = 7): number {
   autoTable(ctx.doc, {
     ...tableBase(ctx),
     startY: y,
@@ -224,13 +175,13 @@ function drawKpis(ctx: Ctx, y: number, k: Kpi, headLabel: string, gap = 7): numb
       }
     },
   });
-  return lastY(ctx.doc) + gap;
+  return ctx.a4.lastTableY() + gap;
 }
 
 /** Heading plus one horizontal bar per exam period. Shared by page 1 and every program section. */
-function drawProgress(ctx: Ctx, y: number, progress: VpaaModel['progress'], title: string, gap = 5, rowStep = 5.8): number {
-  const { doc } = ctx;
-  heading(doc, title, y);
+function drawProgress(ctx: VpaaCtx, y: number, progress: VpaaModel['progress'], title: string, gap = 5, rowStep = 5.8): number {
+  const { doc, a4 } = ctx;
+  a4.drawHeading(title, y);
   y += 4.2;
   const items = [
     ['Prelim', progress.prelim],
@@ -263,9 +214,9 @@ function drawApprovalStrip(doc: jsPDF, y: number, a: ApprovalCounts, gap = 3): n
   return y + h + gap;
 }
 
-function drawColleges(ctx: Ctx, y: number): number {
-  const { doc, m } = ctx;
-  heading(doc, 'College summary', y);
+function drawColleges(ctx: VpaaCtx, y: number): number {
+  const { doc, a4, m } = ctx;
+  a4.drawHeading('College summary', y);
   const num = { halign: 'right' as const };
   const total: RowInput = [
     'Institution (unique faculty)',
@@ -318,7 +269,7 @@ function drawColleges(ctx: Ctx, y: number): number {
       if (d.section === 'head' && d.column.index > 0) d.cell.styles.halign = 'right';
     },
   });
-  let end = lastY(doc) + 2;
+  let end = a4.lastTableY() + 2;
   if (m.excludedPlaceholderRows > 0) {
     doc.setFont('helvetica', 'italic').setFontSize(7).setTextColor(...MUTED);
     doc.text(
@@ -363,52 +314,8 @@ function drawDefinitions(doc: jsPDF, y: number): number {
   return y + h;
 }
 
-const SIG_TITLE_W = { preparedBy: 80, notedBy: 84 } as const;
-
-/** Label at +0, line at +13, name at +17.5, title lines from +22 every 3.6mm: the block grows with long titles. */
-function signaturesHeight(doc: jsPDF, sig: ReportSignatories): number {
-  doc.setFont('helvetica', 'normal').setFontSize(8);
-  const lines = Math.max(
-    (doc.splitTextToSize(sig.preparedBy.title, SIG_TITLE_W.preparedBy) as string[]).length,
-    (doc.splitTextToSize(sig.notedBy.title, SIG_TITLE_W.notedBy) as string[]).length,
-    1,
-  );
-  return 22 + (lines - 1) * 3.6 + 0.6;
-}
-
-function drawSignatures(doc: jsPDF, y: number, sig: ReportSignatories) {
-  const cols = [
-    { x: MX, label: 'Prepared by:', who: sig.preparedBy, w: SIG_TITLE_W.preparedBy },
-    { x: 110, label: 'Noted by:', who: sig.notedBy, w: SIG_TITLE_W.notedBy },
-  ];
-  for (const c of cols) {
-    // The e-signature is drawn FIRST, in a box that starts below the label (480x126 aspect, 49mm x 12.9mm,
-    // resting just over the line). The label and line are drawn after it, so even an opaque image can't hide them.
-    if (c.who.signatureDataUrl) {
-      try {
-        const format = /^data:image\/jpe?g/.test(c.who.signatureDataUrl) ? 'JPEG' : 'PNG';
-        doc.addImage(c.who.signatureDataUrl, format, c.x + 4, y + 0.8, 49, 12.9, undefined, 'FAST');
-      } catch {
-        // Ignore malformed image data so PDF generation never fails.
-      }
-    }
-    doc.setFont('helvetica', 'normal').setFontSize(8.5).setTextColor(...INK);
-    doc.text(c.label, c.x, y);
-    doc.setDrawColor(...INK).setLineWidth(0.2);
-    doc.line(c.x, y + 13, c.x + c.w - 8, y + 13);
-    doc.setFont('helvetica', 'bold').setFontSize(9);
-    doc.text(c.who.name, c.x, y + 17.5);
-    doc.setFont('helvetica', 'normal').setFontSize(8).setTextColor(...INK);
-    let ty = y + 22;
-    for (const line of doc.splitTextToSize(c.who.title, c.w) as string[]) {
-      doc.text(line, c.x, ty);
-      ty += 3.6;
-    }
-  }
-}
-
-function drawPage1(ctx: Ctx) {
-  const { doc } = ctx;
+function drawPage1(ctx: VpaaCtx) {
+  const { doc, a4 } = ctx;
   let y = drawTitle(ctx, SAFE_TOP_MM + 4);
   const headLabel = ctx.m.program
     ? 'Program Faculty Headcount'
@@ -420,21 +327,18 @@ function drawPage1(ctx: Ctx) {
   y = drawApprovalStrip(doc, y, ctx.m.approvals, 3);
   y = drawColleges(ctx, y);
 
-  const sigTop = SAFE_BOTTOM_MM - signaturesHeight(doc, ctx.signatories);
-  const defH = definitionsHeight(doc);
-  if (y + 2 + defH + 4 <= sigTop) {
-    drawDefinitions(doc, y + 2);
-    drawSignatures(doc, sigTop, ctx.signatories); // pinned to the bottom of the printable area
-  } else if (y + 4 <= sigTop) {
-    // Many colleges: page 1 still ends signed; only the definitions box continues at the top of the next page.
-    drawSignatures(doc, sigTop, ctx.signatories);
-    ctx.addPage();
-    drawDefinitions(doc, SAFE_TOP_MM + 4);
+  const plan = planPage1Overflow(y, definitionsHeight(doc), a4.signaturesHeight(ctx.signatories));
+  if (plan.mode === 'both-on-page1') {
+    drawDefinitions(doc, plan.definitionsY);
+    a4.drawSignatures(plan.signaturesY, ctx.signatories);
+  } else if (plan.mode === 'signatures-page1-definitions-page2') {
+    a4.drawSignatures(plan.signaturesY, ctx.signatories);
+    a4.addPage();
+    drawDefinitions(doc, plan.definitionsY);
   } else {
-    // The summary itself fills page 1: definitions and signatures continue on the next page, inside the safe window.
-    ctx.addPage();
-    const end = drawDefinitions(doc, SAFE_TOP_MM + 4);
-    drawSignatures(doc, Math.min(sigTop, end + 8), ctx.signatories);
+    a4.addPage();
+    drawDefinitions(doc, plan.definitionsY);
+    a4.drawSignatures(plan.signaturesY, ctx.signatories);
   }
 }
 
@@ -453,42 +357,18 @@ function rowHeight(doc: jsPDF, c: FacultyGroup['classes'][number]): number {
   return lines * LINE_MM + PAD_MM * 2;
 }
 
-const BAR_H = 6.5;
-const TIER_HEAD_H = 7.5;
-
-/** Room a faculty block needs before it may start on this page (mirrors the split rule in placeFaculty). */
-function facultyNeed(doc: jsPDF, f: FacultyGroup): number {
-  const rowsH = f.classes.map((c) => rowHeight(doc, c));
-  const total = BAR_H + rowsH.reduce((a, b) => a + b, 0);
-  const minFit = BAR_H + (rowsH[0] ?? 0) + 6;
-  return total > 100 ? minFit : total + 6;
-}
-
-/** Start a new page unless `need` mm fit above the printable bottom. Returns the y to draw at. */
-function ensureRoom(ctx: Ctx, y: number, need: number): number {
-  if (SAFE_BOTTOM_MM - y >= need) return y;
-  ctx.addPage();
-  return SAFE_TOP_MM + 9;
-}
-
 /** One instructor: a single numbered header bar, then every pending class nested beneath it. */
-function placeFaculty(ctx: Ctx, f: FacultyGroup, y: number, no: number): number {
-  const { doc } = ctx;
+function placeFaculty(ctx: VpaaCtx, f: FacultyGroup, y: number, no: number): number {
+  const { doc, a4 } = ctx;
   const rowsH = f.classes.map((c) => rowHeight(doc, c));
-  const total = BAR_H + rowsH.reduce((a, b) => a + b, 0);
-  const minFit = BAR_H + (rowsH[0] ?? 0) + 6;
-  const room = SAFE_BOTTOM_MM - y;
-  const tall = total > 100;
-
-  // Keep the block together; only a very long block may split, and then never orphan its header bar.
-  if (total + 6 > room && (!tall || minFit > room)) {
-    ctx.addPage();
-    y = SAFE_TOP_MM + 9;
+  const plan = planFacultyPlacement(y, rowsH);
+  if (!plan.fitsOnCurrentPage) {
+    a4.addPage();
   }
-
-  const needHead = ctx.headerPage !== ctx.page || tall;
+  const startY = plan.startY;
+  const needHead = ctx.headerPage !== a4.page || plan.isTall;
   const body: RowInput[] = [];
-  body.push([{ content: '', colSpan: 7, styles: { fillColor: WASH, minCellHeight: BAR_H } }]);
+  body.push([{ content: '', colSpan: 7, styles: { fillColor: WASH, minCellHeight: FACULTY_BAR_H } }]);
   for (const c of f.classes) {
     const st = (s: PeriodState): CellDef => ({
       content: stateText(s),
@@ -500,7 +380,7 @@ function placeFaculty(ctx: Ctx, f: FacultyGroup, y: number, no: number): number 
 
   autoTable(doc, {
     ...tableBase(ctx),
-    startY: y,
+    startY,
     head: needHead ? [COLS] : undefined,
     showHead: needHead ? 'everyPage' : 'never',
     body,
@@ -510,7 +390,7 @@ function placeFaculty(ctx: Ctx, f: FacultyGroup, y: number, no: number): number 
       if (d.section !== 'body' || d.row.index !== 0 || d.column.index !== 0) return;
       const { x, y: cy, height } = d.cell;
       const base = cy + height / 2 + 1;
-      doc.setFillColor(...color).rect(x, cy, 1.6, height, 'F'); // status colour stripe
+      doc.setFillColor(...color).rect(x, cy, 1.6, height, 'F');
       doc.setFont('helvetica', 'bold').setFontSize(8).setTextColor(...INK);
       const who = `${no}. ${f.teacher}`;
       doc.text(who, x + 3.6, base);
@@ -533,8 +413,8 @@ function placeFaculty(ctx: Ctx, f: FacultyGroup, y: number, no: number): number 
       doc.text(`${n} ${n === 1 ? 'class' : 'classes'} pending`, cx, base);
     },
   });
-  if (needHead) ctx.headerPage = ctx.page;
-  return lastY(doc) + 2.5;
+  if (needHead) ctx.headerPage = a4.page;
+  return a4.lastTableY() + 2.5;
 }
 
 /** Coloured group heading: "NOT YET ENCODED (3)" over a rule in the same colour. */
@@ -549,9 +429,10 @@ function drawTierHeading(doc: jsPDF, y: number, text: string, color: RGB): numbe
 }
 
 /** Not Yet / Partially encoded: heading, then each instructor's numbered header bar and pending classes. */
-function drawFacultyTier(ctx: Ctx, y: number, status: FacultyStatus, list: FacultyGroup[]): number {
+function drawFacultyTier(ctx: VpaaCtx, y: number, status: FacultyStatus, list: FacultyGroup[]): number {
   if (list.length === 0) return y;
-  y = ensureRoom(ctx, y, TIER_HEAD_H + facultyNeed(ctx.doc, list[0]));
+  const firstNeed = planFacultyPlacement(y, list[0].classes.map((c) => rowHeight(ctx.doc, c))).needMm;
+  y = ctx.a4.ensureRoom(y, TIER_HEAD_H + firstNeed);
   y = drawTierHeading(ctx.doc, y, `${STATUS_LABEL[status]} (${list.length})`, STATUS_COLOR[status]);
   list.forEach((f, i) => {
     y = placeFaculty(ctx, f, y, i + 1);
@@ -559,7 +440,6 @@ function drawFacultyTier(ctx: Ctx, y: number, status: FacultyStatus, list: Facul
   return y + 1;
 }
 
-const NAME_ROW_H = 4.2;
 const NAME_COL_W = CONTENT_W / 2;
 
 function fitName(doc: jsPDF, text: string, maxW: number): string {
@@ -570,34 +450,31 @@ function fitName(doc: jsPDF, text: string, maxW: number): string {
 }
 
 /** Fully encoded: instructor names only, numbered, in two columns that read top to bottom. */
-function drawFullyList(ctx: Ctx, y: number, names: string[]): number {
-  if (names.length === 0) return y;
-  const { doc } = ctx;
-  let done = 0;
-  while (done < names.length) {
-    const left = names.length - done;
-    y = ensureRoom(ctx, y, TIER_HEAD_H + Math.min(2, Math.ceil(left / 2)) * NAME_ROW_H + 2);
-    const label =
-      done === 0 ? `${STATUS_LABEL['FULLY ENCODED']} (${names.length})` : `${STATUS_LABEL['FULLY ENCODED']} (continued)`;
-    y = drawTierHeading(doc, y, label, GREEN);
-    const rowsAvail = Math.floor((SAFE_BOTTOM_MM - y - 1) / NAME_ROW_H);
-    const take = Math.min(left, rowsAvail * 2);
-    const rows = Math.ceil(take / 2);
+function drawFullyList(ctx: VpaaCtx, y: number, names: string[]): number {
+  const chunks = planFullyListChunks(y, names.length);
+  if (chunks.length === 0) return y;
+  const { doc, a4 } = ctx;
+  let lastEndY = y;
+  for (const chunk of chunks) {
+    if (chunk.pageBreak) a4.addPage();
+    const label = chunk.headingContinued
+      ? `${STATUS_LABEL['FULLY ENCODED']} (continued)`
+      : `${STATUS_LABEL['FULLY ENCODED']} (${names.length})`;
+    const listY = drawTierHeading(doc, chunk.startY, label, GREEN);
     doc.setFont('helvetica', 'normal').setFontSize(7.5).setTextColor(...INK);
-    for (let k = 0; k < take; k++) {
-      const col = Math.floor(k / rows);
-      const row = k % rows;
-      const text = fitName(doc, `${done + k + 1}. ${names[done + k]}`, NAME_COL_W - 4);
-      doc.text(text, MX + 1.5 + col * NAME_COL_W, y + row * NAME_ROW_H + 3.2);
+    for (let k = 0; k < chunk.count; k++) {
+      const col = Math.floor(k / chunk.rows);
+      const row = k % chunk.rows;
+      const text = fitName(doc, `${chunk.startIndex + k + 1}. ${names[chunk.startIndex + k]}`, NAME_COL_W - 4);
+      doc.text(text, MX + 1.5 + col * NAME_COL_W, listY + row * NAME_ROW_H + 3.2);
     }
-    y += rows * NAME_ROW_H + 2;
-    done += take;
+    lastEndY = chunk.endY;
   }
-  return y;
+  return lastEndY;
 }
 
 /** Program band: a tinted block with a dark edge and the full program label. */
-function drawProgramBand(ctx: Ctx, y: number, label: string): number {
+function drawProgramBand(ctx: VpaaCtx, y: number, label: string): number {
   const { doc } = ctx;
   doc.setFont('helvetica', 'bold').setFontSize(9.5);
   const lines = doc.splitTextToSize(label, CONTENT_W - 8) as string[];
@@ -609,7 +486,7 @@ function drawProgramBand(ctx: Ctx, y: number, label: string): number {
   return y + h + 3;
 }
 
-function drawProgramIntro(ctx: Ctx, p: ProgramSection, y: number): number {
+function drawProgramIntro(ctx: VpaaCtx, p: ProgramSection, y: number): number {
   const s = p.summary;
   y = drawProgramBand(ctx, y, formatProgramLabel(s.program));
   y = drawKpis(
@@ -623,12 +500,12 @@ function drawProgramIntro(ctx: Ctx, p: ProgramSection, y: number): number {
   return drawApprovalStrip(ctx.doc, y, s.approvals, 1.5);
 }
 
-function drawDetail(ctx: Ctx) {
-  const { doc, m } = ctx;
+function drawDetail(ctx: VpaaCtx) {
+  const { doc, a4, m } = ctx;
   for (const g of m.groups) {
     doc.addPage();
-    ctx.college = { name: g.college, startPage: ctx.page };
-    ctx.beginPage();
+    a4.continuation = { label: g.college, startPage: a4.page };
+    a4.beginPage();
     let y = SAFE_TOP_MM + 5;
     doc.setFont('helvetica', 'bold').setFontSize(11).setTextColor(...INK);
     doc.text(g.college, MX, y);
@@ -647,7 +524,7 @@ function drawDetail(ctx: Ctx) {
     g.programs.forEach((p, i) => {
       // Every program begins cleanly at the top of its own page so no two programs ever share a page.
       if (i > 0) {
-        ctx.addPage();
+        a4.addPage();
         y = SAFE_TOP_MM + 9;
       }
       y = drawProgramIntro(ctx, p, y);
@@ -656,18 +533,7 @@ function drawDetail(ctx: Ctx) {
       y = drawFullyList(ctx, y, p.fully);
     });
   }
-  ctx.college = null;
-}
-
-function drawFooters(ctx: Ctx) {
-  const { doc, m } = ctx;
-  const total = doc.getNumberOfPages();
-  for (let i = 1; i <= total; i++) {
-    doc.setPage(i);
-    doc.setFont('helvetica', 'normal').setFontSize(7).setTextColor(...MUTED);
-    doc.text(`${m.semester ? m.semester + '  |  ' : ''}Generated ${m.generatedAt}`, MX, SAFE_BOTTOM_MM + 12);
-    doc.text(`Page ${i} of ${total}`, PAGE_W - MX, SAFE_BOTTOM_MM + 12, { align: 'right' });
-  }
+  a4.continuation = null;
 }
 
 /** The finished report as a PDF Blob, for a preview object URL or a file download. */
@@ -683,10 +549,17 @@ export function renderVpaaPdf(m: VpaaModel, options: RenderOptions = {}): jsPDF 
     subject: UNIVERSITY,
     creator: 'EdTech Tools',
   });
-  const ctx = new Ctx(doc, m, options.letterhead, normalizeSignatories(options.signatories));
-  ctx.beginPage();
+  const a4 = new A4Document(doc, { letterhead: options.letterhead, fallbackHeader: true });
+  const ctx: VpaaCtx = {
+    a4,
+    doc,
+    m,
+    signatories: normalizeSignatories(options.signatories),
+    headerPage: 0,
+  };
+  a4.beginPage();
   drawPage1(ctx);
   drawDetail(ctx);
-  drawFooters(ctx);
+  a4.drawFooters(`${m.semester ? m.semester + '  |  ' : ''}Generated ${m.generatedAt}`);
   return doc;
 }
