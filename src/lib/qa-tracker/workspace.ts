@@ -26,6 +26,7 @@ import type {
   QaSystem,
   QaSystemDraft,
   QaTestCaseDraft,
+  QaTrashKind,
   QaWorkspaceSnapshot,
   SystemPhase,
   TestCasePatch,
@@ -67,6 +68,9 @@ export interface QaWorkspaceAdapter {
     scope: CategoryScope,
     proposals: { name: string; itemIds: string[] }[],
   ): Promise<{ created: number; tagged: number }>;
+  restoreTrashItem(kind: QaTrashKind, itemId: string): Promise<unknown>;
+  purgeTrashItem(kind: QaTrashKind, itemId: string): Promise<unknown>;
+  emptyTrash(systemId: string): Promise<{ purged: number }>;
 }
 
 export type QaNoticeTone = 'ok' | 'info' | 'error';
@@ -226,7 +230,12 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
     },
 
     async setSystemPhase(systemId: string, phase: SystemPhase) {
-      return (await attempt(() => adapter.updateSystemPhase(systemId, phase), 'Could not change the phase.')).ok;
+      const r = await attempt(() => adapter.updateSystemPhase(systemId, phase), 'Could not change the phase.');
+      if (r.ok) {
+        const label = phase === 'Signed Off' ? 'Released (Signed Off)' : phase === 'On Hold' ? 'Development' : phase;
+        notify(phase === 'Signed Off' || phase === 'UAT' ? 'ok' : 'info', `Project moved to ${label}.`);
+      }
+      return r.ok;
     },
 
     async deleteSystem(systemId: string) {
@@ -259,7 +268,9 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
     },
 
     async deleteMilestone(milestoneId: string) {
-      return (await attempt(() => adapter.deleteMilestone(milestoneId), 'Could not delete the milestone.')).ok;
+      const r = await attempt(() => adapter.deleteMilestone(milestoneId), 'Could not move the milestone to Trash.');
+      if (r.ok) notify('info', 'Milestone moved to Trash.');
+      return r.ok;
     },
 
     async addTestCase(
@@ -293,7 +304,9 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
     },
 
     async deleteTestCase(testCaseId: string) {
-      return (await attempt(() => adapter.deleteTestCase(testCaseId), 'Could not delete the test case.')).ok;
+      const r = await attempt(() => adapter.deleteTestCase(testCaseId), 'Could not move the test case to Trash.');
+      if (r.ok) notify('info', 'Test case moved to Trash.');
+      return r.ok;
     },
 
     async addBug(
@@ -325,7 +338,9 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
     },
 
     async deleteBug(bugId: string) {
-      return (await attempt(() => adapter.deleteBug(bugId), 'Could not delete the defect.')).ok;
+      const r = await attempt(() => adapter.deleteBug(bugId), 'Could not move the defect to Trash.');
+      if (r.ok) notify('info', 'Defect moved to Trash.');
+      return r.ok;
     },
 
     async addMeeting(systemId: string, input: QaMeetingDraft) {
@@ -333,7 +348,90 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
     },
 
     async deleteMeeting(meetingId: string) {
-      return (await attempt(() => adapter.deleteMeeting(meetingId), 'Could not delete the meeting minutes.')).ok;
+      const r = await attempt(() => adapter.deleteMeeting(meetingId), 'Could not move meeting minutes to Trash.');
+      if (r.ok) notify('info', 'Meeting minutes moved to Trash.');
+      return r.ok;
+    },
+
+    async restoreTrashItem(kind: QaTrashKind, itemId: string) {
+      const r = await attempt(() => adapter.restoreTrashItem(kind, itemId), 'Could not restore item from Trash.');
+      if (r.ok) notify('ok', 'Restored from Trash.');
+      return r.ok;
+    },
+
+    async purgeTrashItem(kind: QaTrashKind, itemId: string) {
+      const r = await attempt(() => adapter.purgeTrashItem(kind, itemId), 'Could not permanently delete item.');
+      if (r.ok) notify('info', 'Permanently deleted.');
+      return r.ok;
+    },
+
+    async emptyTrash(systemId: string) {
+      const r = await attempt(() => adapter.emptyTrash(systemId), 'Could not empty Trash.');
+      if (r.ok) {
+        const n = r.value.purged;
+        notify('info', n === 0 ? 'Trash is already empty.' : `Emptied Trash (${n} ${n === 1 ? 'item' : 'items'} removed).`);
+      }
+      return r.ok;
+    },
+
+    async bulkFinishMilestones(ids: string[]) {
+      if (ids.length === 0) return true;
+      const r = await attempt(
+        () => Promise.all(ids.map((id) => adapter.updateMilestoneStatus(id, 'Done'))),
+        'Could not update selected milestones.',
+      );
+      if (r.ok) notify('ok', `Marked ${ids.length} ${ids.length === 1 ? 'milestone' : 'milestones'} Done.`);
+      return r.ok;
+    },
+
+    async bulkDeleteMilestones(ids: string[]) {
+      if (ids.length === 0) return true;
+      const r = await attempt(
+        () => Promise.all(ids.map((id) => adapter.deleteMilestone(id))),
+        'Could not move selected milestones to Trash.',
+      );
+      if (r.ok) notify('info', `Moved ${ids.length} ${ids.length === 1 ? 'milestone' : 'milestones'} to Trash.`);
+      return r.ok;
+    },
+
+    async bulkPassTestCases(ids: string[]) {
+      if (ids.length === 0) return true;
+      const r = await attempt(
+        () => Promise.all(ids.map((id) => adapter.updateTestCase(id, { status: 'Pass' }))),
+        'Could not update selected test cases.',
+      );
+      if (r.ok) notify('ok', `Marked ${ids.length} ${ids.length === 1 ? 'test case' : 'test cases'} Passed.`);
+      return r.ok;
+    },
+
+    async bulkDeleteTestCases(ids: string[]) {
+      if (ids.length === 0) return true;
+      const r = await attempt(
+        () => Promise.all(ids.map((id) => adapter.deleteTestCase(id))),
+        'Could not move selected test cases to Trash.',
+      );
+      if (r.ok) notify('info', `Moved ${ids.length} ${ids.length === 1 ? 'test case' : 'test cases'} to Trash.`);
+      return r.ok;
+    },
+
+    async bulkCloseBugs(ids: string[]) {
+      if (ids.length === 0) return true;
+      const r = await attempt(
+        () => Promise.all(ids.map((id) => adapter.updateBugStatus(id, 'Closed'))),
+        'Could not close selected defects.',
+      );
+      if (r.ok) notify('ok', `Marked ${ids.length} ${ids.length === 1 ? 'defect' : 'defects'} Closed.`);
+      return r.ok;
+    },
+
+    async bulkDeleteBugs(ids: string[]) {
+      if (ids.length === 0) return true;
+      const r = await attempt(
+        () => Promise.all(ids.map((id) => adapter.deleteBug(id))),
+        'Could not move selected defects to Trash.',
+      );
+      if (r.ok) notify('info', `Moved ${ids.length} ${ids.length === 1 ? 'defect' : 'defects'} to Trash.`);
+      return r.ok;
     },
 
     /**

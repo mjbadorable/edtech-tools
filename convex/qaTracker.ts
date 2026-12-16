@@ -23,6 +23,7 @@ import {
   testCasePriorityValidator,
   testCaseStatusValidator,
   testCaseTypeValidator,
+  trashKindValidator,
 } from './schema';
 
 export const verifyAccess = query({
@@ -53,8 +54,13 @@ export const getWorkspace = query({
       ctx.db.query('qaCategories').collect(),
     ]);
 
+    const activeMilestones = milestones.filter((m) => m.deletedAt === undefined);
+    const activeTestCases = testCases.filter((t) => t.deletedAt === undefined);
+    const activeBugs = bugs.filter((b) => b.deletedAt === undefined);
+    const activeMeetings = rawMeetings.filter((m) => m.deletedAt === undefined);
+
     const meetings = await Promise.all(
-      rawMeetings
+      activeMeetings
         .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate) || b.createdAt - a.createdAt)
         .map(async (m) => ({
           id: m._id,
@@ -73,6 +79,57 @@ export const getWorkspace = query({
         })),
     );
 
+    const trash = [
+      ...milestones
+        .filter((m) => m.deletedAt !== undefined)
+        .map((m) => ({
+          id: m._id as string,
+          systemId: m.systemId as string,
+          kind: 'milestone' as const,
+          code: undefined as string | undefined,
+          title: m.title,
+          subtitle: [m.phase, m.targetDate].filter(Boolean).join(' · '),
+          status: m.status as string,
+          deletedAt: m.deletedAt!,
+        })),
+      ...testCases
+        .filter((t) => t.deletedAt !== undefined)
+        .map((t) => ({
+          id: t._id as string,
+          systemId: t.systemId as string,
+          kind: 'testCase' as const,
+          code: t.code as string | undefined,
+          title: t.scenario,
+          subtitle: t.module,
+          status: t.status as string,
+          deletedAt: t.deletedAt!,
+        })),
+      ...bugs
+        .filter((b) => b.deletedAt !== undefined)
+        .map((b) => ({
+          id: b._id as string,
+          systemId: b.systemId as string,
+          kind: 'bug' as const,
+          code: (b.testCaseCode || undefined) as string | undefined,
+          title: b.title,
+          subtitle: `${b.severity} severity`,
+          status: b.status as string,
+          deletedAt: b.deletedAt!,
+        })),
+      ...rawMeetings
+        .filter((m) => m.deletedAt !== undefined)
+        .map((m) => ({
+          id: m._id as string,
+          systemId: m.systemId as string,
+          kind: 'meeting' as const,
+          code: undefined as string | undefined,
+          title: m.title,
+          subtitle: m.meetingDate,
+          status: m.fileName ? 'Has file' : 'Minutes',
+          deletedAt: m.deletedAt!,
+        })),
+    ].sort((a, b) => b.deletedAt - a.deletedAt);
+
     return {
       systems: systems.map((s) => ({
         id: s._id,
@@ -86,7 +143,7 @@ export const getWorkspace = query({
         createdAt: s.createdAt,
         updatedAt: s.updatedAt,
       })),
-      milestones: milestones
+      milestones: activeMilestones
         .sort((a, b) => a.sortOrder - b.sortOrder)
         .map((m) => ({
           id: m._id,
@@ -101,7 +158,7 @@ export const getWorkspace = query({
           updatedAt: m.updatedAt,
           categoryIds: m.categoryIds ?? [],
         })),
-      testCases: testCases.map((t) => ({
+      testCases: activeTestCases.map((t) => ({
         id: t._id,
         systemId: t.systemId,
         code: t.code,
@@ -123,7 +180,7 @@ export const getWorkspace = query({
         updatedAt: t.updatedAt,
         categoryIds: t.categoryIds ?? [],
       })),
-      bugs: bugs
+      bugs: activeBugs
         .sort((a, b) => b.createdAt - a.createdAt)
         .map((b) => ({
           id: b._id,
@@ -150,6 +207,7 @@ export const getWorkspace = query({
           color: c.color,
           createdAt: c.createdAt,
         })),
+      trash,
     };
   },
 });
@@ -327,7 +385,9 @@ export const deleteMilestone = mutation({
   args: { passcode: v.string(), milestoneId: v.id('qaMilestones') },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    await ctx.db.delete(args.milestoneId);
+    const doc = await ctx.db.get(args.milestoneId);
+    if (!doc) return;
+    await ctx.db.patch(args.milestoneId, { deletedAt: Date.now() });
   },
 });
 
@@ -442,7 +502,9 @@ export const deleteTestCase = mutation({
   args: { passcode: v.string(), testCaseId: v.id('qaTestCases') },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    await ctx.db.delete(args.testCaseId);
+    const doc = await ctx.db.get(args.testCaseId);
+    if (!doc) return;
+    await ctx.db.patch(args.testCaseId, { deletedAt: Date.now() });
   },
 });
 
@@ -526,7 +588,9 @@ export const deleteBug = mutation({
   args: { passcode: v.string(), bugId: v.id('qaBugs') },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    await ctx.db.delete(args.bugId);
+    const doc = await ctx.db.get(args.bugId);
+    if (!doc) return;
+    await ctx.db.patch(args.bugId, { deletedAt: Date.now() });
   },
 });
 
@@ -602,9 +666,13 @@ export const importSystemData = mutation({
     // Same trimming and length caps as the single-item mutations; rows missing a required field are dropped.
     const { milestones, testCases, bugs } = normalizeImportRows(args);
 
-    const newMilestones = selectNewItems(milestones, new Set(existingMilestones.map((m) => milestoneKey(m.title))), (m) => milestoneKey(m.title));
-    const newCases = selectNewItems(testCases, new Set(existingCases.map((t) => testCaseKey(t.code))), (t) => testCaseKey(t.code));
-    const newBugs = selectNewItems(bugs, new Set(existingBugs.map((b) => bugKey(b.testCaseCode, b.title))), (b) => bugKey(b.testCaseCode, b.title));
+    const activeExistingMilestones = existingMilestones.filter((m) => m.deletedAt === undefined);
+    const activeExistingCases = existingCases.filter((t) => t.deletedAt === undefined);
+    const activeExistingBugs = existingBugs.filter((b) => b.deletedAt === undefined);
+
+    const newMilestones = selectNewItems(milestones, new Set(activeExistingMilestones.map((m) => milestoneKey(m.title))), (m) => milestoneKey(m.title));
+    const newCases = selectNewItems(testCases, new Set(activeExistingCases.map((t) => testCaseKey(t.code))), (t) => testCaseKey(t.code));
+    const newBugs = selectNewItems(bugs, new Set(activeExistingBugs.map((b) => bugKey(b.testCaseCode, b.title))), (b) => bugKey(b.testCaseCode, b.title));
 
     const now = Date.now();
     let sortOrder = existingMilestones.length;
@@ -678,10 +746,136 @@ export const deleteMeeting = mutation({
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
     const doc = await ctx.db.get(args.meetingId);
-    if (doc?.storageId) {
-      await ctx.storage.delete(doc.storageId);
+    if (!doc) return;
+    await ctx.db.patch(args.meetingId, { deletedAt: Date.now() });
+  },
+});
+
+// ---------------------------------------------------------------------------
+// Trash: restore soft-deleted items, permanently delete one, or empty Trash.
+// ---------------------------------------------------------------------------
+
+export const restoreTrashItem = mutation({
+  args: {
+    passcode: v.string(),
+    kind: trashKindValidator,
+    itemId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const now = Date.now();
+    switch (args.kind) {
+      case 'milestone': {
+        const id = ctx.db.normalizeId('qaMilestones', args.itemId);
+        const doc = id ? await ctx.db.get(id) : null;
+        if (!id || !doc) throw new Error('Milestone not found.');
+        await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
+        await ctx.db.patch(doc.systemId, { updatedAt: now });
+        return;
+      }
+      case 'testCase': {
+        const id = ctx.db.normalizeId('qaTestCases', args.itemId);
+        const doc = id ? await ctx.db.get(id) : null;
+        if (!id || !doc) throw new Error('Test case not found.');
+        await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
+        await ctx.db.patch(doc.systemId, { updatedAt: now });
+        return;
+      }
+      case 'bug': {
+        const id = ctx.db.normalizeId('qaBugs', args.itemId);
+        const doc = id ? await ctx.db.get(id) : null;
+        if (!id || !doc) throw new Error('Defect not found.');
+        await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
+        await ctx.db.patch(doc.systemId, { updatedAt: now });
+        return;
+      }
+      case 'meeting': {
+        const id = ctx.db.normalizeId('qaMeetings', args.itemId);
+        const doc = id ? await ctx.db.get(id) : null;
+        if (!id || !doc) throw new Error('Meeting minutes not found.');
+        await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
+        await ctx.db.patch(doc.systemId, { updatedAt: now });
+        return;
+      }
     }
-    await ctx.db.delete(args.meetingId);
+  },
+});
+
+export const purgeTrashItem = mutation({
+  args: {
+    passcode: v.string(),
+    kind: trashKindValidator,
+    itemId: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    switch (args.kind) {
+      case 'milestone': {
+        const id = ctx.db.normalizeId('qaMilestones', args.itemId);
+        if (id && (await ctx.db.get(id))) await ctx.db.delete(id);
+        return;
+      }
+      case 'testCase': {
+        const id = ctx.db.normalizeId('qaTestCases', args.itemId);
+        if (id && (await ctx.db.get(id))) await ctx.db.delete(id);
+        return;
+      }
+      case 'bug': {
+        const id = ctx.db.normalizeId('qaBugs', args.itemId);
+        if (id && (await ctx.db.get(id))) await ctx.db.delete(id);
+        return;
+      }
+      case 'meeting': {
+        const id = ctx.db.normalizeId('qaMeetings', args.itemId);
+        const doc = id ? await ctx.db.get(id) : null;
+        if (doc?.storageId) await ctx.storage.delete(doc.storageId);
+        if (id && doc) await ctx.db.delete(id);
+        return;
+      }
+    }
+  },
+});
+
+export const emptyTrash = mutation({
+  args: {
+    passcode: v.string(),
+    systemId: v.id('qaSystems'),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const [milestones, testCases, bugs, meetings] = await Promise.all([
+      ctx.db.query('qaMilestones').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
+      ctx.db.query('qaTestCases').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
+      ctx.db.query('qaBugs').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
+      ctx.db.query('qaMeetings').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
+    ]);
+    let purged = 0;
+    for (const m of milestones) {
+      if (m.deletedAt !== undefined) {
+        await ctx.db.delete(m._id);
+        purged++;
+      }
+    }
+    for (const t of testCases) {
+      if (t.deletedAt !== undefined) {
+        await ctx.db.delete(t._id);
+        purged++;
+      }
+    }
+    for (const b of bugs) {
+      if (b.deletedAt !== undefined) {
+        await ctx.db.delete(b._id);
+        purged++;
+      }
+    }
+    for (const m of meetings) {
+      if (m.deletedAt !== undefined) {
+        if (m.storageId) await ctx.storage.delete(m.storageId);
+        await ctx.db.delete(m._id);
+        purged++;
+      }
+    }
+    return { purged };
   },
 });
 

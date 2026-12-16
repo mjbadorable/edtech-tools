@@ -1,6 +1,6 @@
 import { formatDisplayDate, parseIsoDate } from './calendar';
 import { computeSystemMetrics } from './metrics';
-import type { BugStatus, QaBug, QaMeeting, QaMilestone, QaSystem, QaTestCase } from './types';
+import type { BugStatus, QaBug, QaMeeting, QaMilestone, QaSystem, QaTestCase, SystemPhase } from './types';
 
 export const QA_PASS_RATE_GATE = 0.95;
 
@@ -15,9 +15,21 @@ export interface ReleaseGate {
   targetFilter?: string;
 }
 
+export interface NextStageAction {
+  label: string;
+  targetPhase: SystemPhase;
+  canAdvance: boolean;
+  confirmTitle: string;
+  confirmDescription: string;
+}
+
 export interface ReleaseGatesSummary {
   ready: boolean;
+  qaGatesMet: boolean;
   metCount: number;
+  headline: string;
+  subtitle: string;
+  nextStage: NextStageAction | null;
   gates: ReleaseGate[];
   unresolvedCount: number;
   openCount: number;
@@ -59,7 +71,9 @@ export function computeReleaseGates(
   const milestonesMet = milestones.length > 0 && metrics.milestoneCounts.done === milestones.length;
   const critHigh = metrics.openBugs.critical + metrics.openBugs.high;
   const bugsMet = critHigh === 0;
+  const qaGatesMet = passMet && milestonesMet && bugsMet;
   const uatMet = system.phase === 'Signed Off';
+  const inUat = system.phase === 'UAT';
 
   const gates: ReleaseGate[] = [
     {
@@ -107,16 +121,60 @@ export function computeReleaseGates(
     {
       id: 'uat-signoff',
       title: 'UAT sign-off received',
-      reason: uatMet ? 'System is signed off for release.' : 'Waiting for final UAT approval.',
-      value: uatMet ? 'Done' : 'Pending',
+      reason: uatMet
+        ? 'System is signed off for release.'
+        : inUat
+          ? 'In UAT — export the Sign-Off PDF and click Approve UAT & Release once approved.'
+          : qaGatesMet
+            ? 'All QA entry gates are met. Proceed to UAT to begin stakeholder sign-off.'
+            : 'Complete the 3 QA gates above before entering UAT.',
+      value: uatMet ? 'Done' : inUat ? 'In UAT' : 'Pending',
       state: uatMet ? 'met' : 'neutral',
     },
   ];
 
   const metCount = gates.filter((g) => g.state === 'met').length;
+
+  let headline: string;
+  let subtitle: string;
+  let nextStage: NextStageAction | null = null;
+
+  if (uatMet) {
+    headline = 'Signed off & Released';
+    subtitle = 'All 4 release gates met. Project is signed off.';
+  } else if (inUat) {
+    headline = qaGatesMet ? 'In UAT — ready for sign-off' : 'In UAT — blockers remaining';
+    subtitle = qaGatesMet
+      ? 'All 3 QA gates met. Export the Sign-Off PDF and approve UAT when stakeholders sign off.'
+      : `${metCount} of 4 release gates met.`;
+    nextStage = {
+      label: 'Approve UAT & Release',
+      targetPhase: 'Signed Off',
+      canAdvance: qaGatesMet,
+      confirmTitle: 'Approve UAT & mark as Released?',
+      confirmDescription: 'This records final UAT sign-off and moves the project to Released (Signed Off).',
+    };
+  } else {
+    headline = qaGatesMet ? 'Ready for UAT' : 'Not ready for UAT yet';
+    subtitle = qaGatesMet
+      ? 'All 3 QA entry gates met. Proceed to UAT to start final stakeholder sign-off.'
+      : `${metCount} of 4 release gates met.`;
+    nextStage = {
+      label: 'Proceed to UAT',
+      targetPhase: 'UAT',
+      canAdvance: qaGatesMet,
+      confirmTitle: 'Proceed to UAT?',
+      confirmDescription: 'All 3 QA entry gates are met. Move this project into User Acceptance Testing (UAT)?',
+    };
+  }
+
   return {
     ready: metCount === 4,
+    qaGatesMet,
     metCount,
+    headline,
+    subtitle,
+    nextStage,
     gates,
     unresolvedCount,
     openCount,

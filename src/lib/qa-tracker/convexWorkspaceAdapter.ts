@@ -84,5 +84,9 @@ export function createConvexQaWorkspaceAdapter(client: ConvexReactClient, passco
       client.mutation(m.setItemCategories, { passcode, scope, itemId, categoryIds: categoryIds.map(id<'qaCategories'>) }),
     applyAutoCategories: (systemId, scope, proposals) =>
       client.mutation(m.applyAutoCategories, { passcode, systemId: id<'qaSystems'>(systemId), scope, proposals }),
+
+    restoreTrashItem: (kind, itemId) => client.mutation(m.restoreTrashItem, { passcode, kind, itemId }),
+    purgeTrashItem: (kind, itemId) => client.mutation(m.purgeTrashItem, { passcode, kind, itemId }),
+    emptyTrash: (systemId) => client.mutation(m.emptyTrash, { passcode, systemId: id<'qaSystems'>(systemId) }),
   };
 }
