@@ -267,6 +267,36 @@ export const updateSystemName = mutation({
   },
 });
 
+export const updateSystem = mutation({
+  args: {
+    passcode: v.string(),
+    systemId: v.id('qaSystems'),
+    name: v.string(),
+    code: v.string(),
+    environmentUrl: v.string(),
+    owner: v.string(),
+    version: v.string(),
+    notes: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const system = await ctx.db.get(args.systemId);
+    if (!system) throw new Error('System not found.');
+    const name = cleanSystemName(args.name);
+    const code = trimCap(args.code, 20).toUpperCase();
+    if (code.length < 2) throw new Error('Short code must be at least 2 characters.');
+    await ctx.db.patch(args.systemId, {
+      name,
+      code,
+      environmentUrl: trimCap(args.environmentUrl, 240),
+      owner: trimCap(args.owner, 80),
+      version: trimCap(args.version, 40),
+      notes: trimCap(args.notes, 600),
+      updatedAt: Date.now(),
+    });
+  },
+});
+
 export const deleteSystem = mutation({
   args: {
     passcode: v.string(),
@@ -738,6 +768,35 @@ export const createMeeting = mutation({
       createdAt: now,
       updatedAt: now,
     });
+  },
+});
+
+export const updateMeeting = mutation({
+  args: {
+    passcode: v.string(),
+    meetingId: v.id('qaMeetings'),
+    title: v.string(),
+    meetingDate: v.string(),
+    attendees: v.string(),
+    summary: v.string(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const existing = await ctx.db.get(args.meetingId);
+    if (!existing) throw new Error('Meeting minutes not found.');
+    const title = trimCap(args.title, 140);
+    if (title.length < 2) throw new Error('Meeting title must be at least 2 characters.');
+    const meetingDate = trimCap(args.meetingDate, 20);
+    if (meetingDate.length < 4) throw new Error('Meeting date is required.');
+    const now = Date.now();
+    await ctx.db.patch(args.meetingId, {
+      title,
+      meetingDate,
+      attendees: trimCap(args.attendees, 240),
+      summary: trimCap(args.summary, 1500),
+      updatedAt: now,
+    });
+    await ctx.db.patch(existing.systemId, { updatedAt: now });
   },
 });
 

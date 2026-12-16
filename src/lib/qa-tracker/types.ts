@@ -133,6 +133,16 @@ export type QaSystemDraft = {
   notes: string;
 };
 
+/** Editable metadata for an existing QA System (qaTracker:updateSystem). */
+export type QaSystemPatch = {
+  name: string;
+  code: string;
+  environmentUrl: string;
+  owner: string;
+  version: string;
+  notes: string;
+};
+
 /** A new milestone (qaTracker:createMilestone); also one imported milestone row. */
 export type QaMilestoneDraft = {
   title: string;
@@ -325,6 +335,14 @@ export interface QaTrashItem {
   status: string;
   deletedAt: number;
 }
+
+/** Editable fields for existing meeting minutes (qaTracker:updateMeeting). */
+export type QaMeetingPatch = {
+  title: string;
+  meetingDate: string;
+  attendees: string;
+  summary: string;
+};
 
 /** Every persistent record in the QA Workspace, as qaTracker:getWorkspace returns it. */
 export interface QaWorkspaceSnapshot {

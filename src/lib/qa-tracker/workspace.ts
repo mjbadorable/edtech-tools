@@ -22,9 +22,11 @@ import type {
   QaImportRows,
   QaImportSummary,
   QaMeetingDraft,
+  QaMeetingPatch,
   QaMilestoneDraft,
   QaSystem,
   QaSystemDraft,
+  QaSystemPatch,
   QaTestCaseDraft,
   QaTrashKind,
   QaWorkspaceSnapshot,
@@ -43,6 +45,7 @@ export interface QaWorkspaceAdapter {
   createSystem(input: QaSystemDraft): Promise<string>;
   updateSystemPhase(systemId: string, phase: SystemPhase): Promise<unknown>;
   updateSystemName(systemId: string, name: string): Promise<unknown>;
+  updateSystem(systemId: string, patch: QaSystemPatch): Promise<unknown>;
   deleteSystem(systemId: string): Promise<unknown>;
   createMilestone(systemId: string, input: QaMilestoneDraft): Promise<string>;
   updateMilestone(milestoneId: string, patch: MilestonePatch): Promise<unknown>;
@@ -58,6 +61,7 @@ export interface QaWorkspaceAdapter {
   deleteBug(bugId: string): Promise<unknown>;
   importSystemData(systemId: string, rows: QaImportRows): Promise<QaImportSummary>;
   createMeeting(systemId: string, input: QaMeetingDraft): Promise<string>;
+  updateMeeting(meetingId: string, patch: QaMeetingPatch): Promise<unknown>;
   deleteMeeting(meetingId: string): Promise<unknown>;
   createCategory(systemId: string, scope: CategoryScope, name: string, color: string): Promise<string>;
   updateCategory(categoryId: string, name: string, color: string): Promise<unknown>;
@@ -229,6 +233,12 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
       return r.ok;
     },
 
+    async updateSystem(systemId: string, patch: QaSystemPatch) {
+      const r = await attempt(() => adapter.updateSystem(systemId, patch), 'Could not save system settings.');
+      if (r.ok) notify('ok', 'System settings saved.');
+      return r.ok;
+    },
+
     async setSystemPhase(systemId: string, phase: SystemPhase) {
       const r = await attempt(() => adapter.updateSystemPhase(systemId, phase), 'Could not change the phase.');
       if (r.ok) {
@@ -345,6 +355,12 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
 
     async addMeeting(systemId: string, input: QaMeetingDraft) {
       return (await attempt(() => adapter.createMeeting(systemId, input), 'Could not save meeting minutes.')).ok;
+    },
+
+    async updateMeeting(meetingId: string, patch: QaMeetingPatch) {
+      const r = await attempt(() => adapter.updateMeeting(meetingId, patch), 'Could not save meeting minutes.');
+      if (r.ok) notify('ok', `“${patch.title.trim()}” saved.`);
+      return r.ok;
     },
 
     async deleteMeeting(meetingId: string) {

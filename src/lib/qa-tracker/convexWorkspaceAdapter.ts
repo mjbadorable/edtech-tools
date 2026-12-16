@@ -22,6 +22,8 @@ export function createConvexQaWorkspaceAdapter(client: ConvexReactClient, passco
       client.mutation(m.updateSystemPhase, { passcode, systemId: id<'qaSystems'>(systemId), phase }),
     updateSystemName: (systemId, name) =>
       client.mutation(m.updateSystemName, { passcode, systemId: id<'qaSystems'>(systemId), name }),
+    updateSystem: (systemId, patch) =>
+      client.mutation(m.updateSystem, { passcode, systemId: id<'qaSystems'>(systemId), ...patch }),
     deleteSystem: (systemId) => client.mutation(m.deleteSystem, { passcode, systemId: id<'qaSystems'>(systemId) }),
 
     createMilestone: (systemId, input) =>
@@ -72,6 +74,8 @@ export function createConvexQaWorkspaceAdapter(client: ConvexReactClient, passco
         storageId,
       });
     },
+    updateMeeting: (meetingId, patch) =>
+      client.mutation(m.updateMeeting, { passcode, meetingId: id<'qaMeetings'>(meetingId), ...patch }),
     deleteMeeting: (meetingId) => client.mutation(m.deleteMeeting, { passcode, meetingId: id<'qaMeetings'>(meetingId) }),
 
     createCategory: (systemId, scope, name, color) =>

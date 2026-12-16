@@ -136,6 +136,24 @@ export function createInMemoryQaWorkspaceAdapter(
     async updateSystemName(systemId, name) {
       patchItem('systems', systemId, { name: cleanSystemName(name), updatedAt: now() }, 'System not found.');
     },
+    async updateSystem(systemId, patch) {
+      const code = trimCap(patch.code, 20).toUpperCase();
+      if (code.length < 2) throw new Error('Short code must be at least 2 characters.');
+      patchItem(
+        'systems',
+        systemId,
+        {
+          name: cleanSystemName(patch.name),
+          code,
+          environmentUrl: trimCap(patch.environmentUrl, 240),
+          owner: trimCap(patch.owner, 80),
+          version: trimCap(patch.version, 40),
+          notes: trimCap(patch.notes, 600),
+          updatedAt: now(),
+        },
+        'System not found.',
+      );
+    },
     async deleteSystem(systemId) {
       const keep = <T extends { systemId: string }>(items: T[]) => items.filter((x) => x.systemId !== systemId);
       for (const [id, m] of trashedMilestones) if (m.systemId === systemId) trashedMilestones.delete(id);
@@ -384,6 +402,30 @@ export function createInMemoryQaWorkspaceAdapter(
       );
       commit({ systems: touchSystem(systemId, at), meetings });
       return id;
+    },
+    async updateMeeting(meetingId, patch) {
+      const existing = state.meetings.find((m) => m.id === meetingId);
+      if (!existing) throw new Error('Meeting minutes not found.');
+      const title = trimCap(patch.title, 140);
+      if (title.length < 2) throw new Error('Meeting title must be at least 2 characters.');
+      const meetingDate = trimCap(patch.meetingDate, 20);
+      if (meetingDate.length < 4) throw new Error('Meeting date is required.');
+      const at = now();
+      const meetings = state.meetings
+        .map((m) =>
+          m.id === meetingId
+            ? {
+                ...m,
+                title,
+                meetingDate,
+                attendees: trimCap(patch.attendees, 240),
+                summary: trimCap(patch.summary, 1500),
+                updatedAt: at,
+              }
+            : m,
+        )
+        .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate) || b.createdAt - a.createdAt);
+      commit({ systems: touchSystem(existing.systemId, at), meetings });
     },
     async deleteMeeting(meetingId) {
       const item = state.meetings.find((m) => m.id === meetingId);
