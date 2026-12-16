@@ -34,6 +34,10 @@ type TestCaseRow = {
   module: string;
   testType?: string;
   roleScope?: string;
+  preconditions?: string;
+  steps?: string;
+  testData?: string;
+  priority?: string;
   scenario: string;
   expectedResult: string;
   actualResult?: string;
@@ -79,6 +83,10 @@ export function normalizeImportRows<M extends MilestoneRow, T extends TestCaseRo
       module: trimCap(t.module, 80),
       testType: (t.testType ?? 'FUNC') as NonNullable<T['testType']> | 'FUNC',
       roleScope: t.roleScope ? trimCap(t.roleScope, 40) : '',
+      preconditions: t.preconditions ? trimCap(t.preconditions, 240) : '',
+      steps: t.steps ? trimCap(t.steps, 600) : '',
+      testData: t.testData ? trimCap(t.testData, 240) : '',
+      priority: (t.priority ?? 'Medium') as NonNullable<T['priority']> | 'Medium',
       scenario: trimCap(t.scenario, 400),
       expectedResult: trimCap(t.expectedResult, 300),
       actualResult: t.actualResult ? trimCap(t.actualResult, 400) : '',

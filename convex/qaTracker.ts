@@ -19,6 +19,7 @@ import {
   categoryScopeValidator,
   milestoneStatusValidator,
   phaseValidator,
+  testCasePriorityValidator,
   testCaseStatusValidator,
   testCaseTypeValidator,
 } from './schema';
@@ -108,6 +109,10 @@ export const getWorkspace = query({
         module: t.module,
         testType: t.testType ?? 'FUNC',
         roleScope: t.roleScope ?? '',
+        preconditions: t.preconditions ?? '',
+        steps: t.steps ?? '',
+        testData: t.testData ?? '',
+        priority: t.priority ?? 'Medium',
         scenario: t.scenario,
         expectedResult: t.expectedResult,
         actualResult: t.actualResult ?? '',
@@ -335,6 +340,10 @@ export const createTestCase = mutation({
     module: v.string(),
     testType: v.optional(testCaseTypeValidator),
     roleScope: v.optional(v.string()),
+    preconditions: v.optional(v.string()),
+    steps: v.optional(v.string()),
+    testData: v.optional(v.string()),
+    priority: v.optional(testCasePriorityValidator),
     scenario: v.string(),
     expectedResult: v.string(),
     actualResult: v.optional(v.string()),
@@ -354,6 +363,10 @@ export const createTestCase = mutation({
       module: trimCap(args.module, 80),
       testType: args.testType ?? 'FUNC',
       roleScope: args.roleScope ? trimCap(args.roleScope, 40) : '',
+      preconditions: args.preconditions ? trimCap(args.preconditions, 240) : '',
+      steps: args.steps ? trimCap(args.steps, 600) : '',
+      testData: args.testData ? trimCap(args.testData, 240) : '',
+      priority: args.priority ?? 'Medium',
       scenario: trimCap(args.scenario, 400),
       expectedResult: trimCap(args.expectedResult, 300),
       actualResult: args.actualResult ? trimCap(args.actualResult, 400) : '',
@@ -371,8 +384,15 @@ export const updateTestCase = mutation({
   args: {
     passcode: v.string(),
     testCaseId: v.id('qaTestCases'),
+    module: v.optional(v.string()),
     testType: v.optional(testCaseTypeValidator),
     roleScope: v.optional(v.string()),
+    preconditions: v.optional(v.string()),
+    steps: v.optional(v.string()),
+    testData: v.optional(v.string()),
+    priority: v.optional(testCasePriorityValidator),
+    scenario: v.optional(v.string()),
+    expectedResult: v.optional(v.string()),
     actualResult: v.optional(v.string()),
     bugTicket: v.optional(v.string()),
     testedBy: v.optional(v.string()),
@@ -383,8 +403,15 @@ export const updateTestCase = mutation({
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
     const patch: Record<string, unknown> = { updatedAt: Date.now() };
+    if (args.module !== undefined && args.module.trim()) patch.module = trimCap(args.module, 80);
     if (args.testType !== undefined) patch.testType = args.testType;
     if (args.roleScope !== undefined) patch.roleScope = trimCap(args.roleScope, 40);
+    if (args.preconditions !== undefined) patch.preconditions = trimCap(args.preconditions, 240);
+    if (args.steps !== undefined) patch.steps = trimCap(args.steps, 600);
+    if (args.testData !== undefined) patch.testData = trimCap(args.testData, 240);
+    if (args.priority !== undefined) patch.priority = args.priority;
+    if (args.scenario !== undefined) patch.scenario = trimCap(args.scenario, 400);
+    if (args.expectedResult !== undefined) patch.expectedResult = trimCap(args.expectedResult, 300);
     if (args.actualResult !== undefined) patch.actualResult = trimCap(args.actualResult, 400);
     if (args.bugTicket !== undefined) patch.bugTicket = trimCap(args.bugTicket, 40);
     if (args.testedBy !== undefined) patch.testedBy = trimCap(args.testedBy, 60);
@@ -496,6 +523,10 @@ export const importSystemData = mutation({
         module: v.string(),
         testType: v.optional(testCaseTypeValidator),
         roleScope: v.optional(v.string()),
+        preconditions: v.optional(v.string()),
+        steps: v.optional(v.string()),
+        testData: v.optional(v.string()),
+        priority: v.optional(testCasePriorityValidator),
         scenario: v.string(),
         expectedResult: v.string(),
         actualResult: v.optional(v.string()),

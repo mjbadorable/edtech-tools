@@ -45,6 +45,12 @@ export const testCaseTypeValidator = v.union(
   v.literal('Out of the Box'),
 );
 
+export const testCasePriorityValidator = v.union(
+  v.literal('High'),
+  v.literal('Medium'),
+  v.literal('Low'),
+);
+
 export const bugSeverityValidator = v.union(
   v.literal('Critical'),
   v.literal('High'),
@@ -91,6 +97,10 @@ export default defineSchema({
     module: v.string(),
     testType: v.optional(testCaseTypeValidator),
     roleScope: v.optional(v.string()),
+    preconditions: v.optional(v.string()),
+    steps: v.optional(v.string()),
+    testData: v.optional(v.string()),
+    priority: v.optional(testCasePriorityValidator),
     scenario: v.string(),
     expectedResult: v.string(),
     actualResult: v.optional(v.string()),

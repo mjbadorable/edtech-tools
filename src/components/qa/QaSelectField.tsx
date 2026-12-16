@@ -13,13 +13,23 @@ interface QaSelectFieldProps<T extends string> {
   onChange: (next: T) => void;
   /** Optional leading mark for an option (e.g. a status dot), shown in the trigger and in the list. */
   renderMark?: (option: T) => React.ReactNode;
+  /** Optional display text formatter for each option. */
+  renderLabel?: (option: T) => string;
 }
 
 /**
  * Full-width form dropdown built on QaMenu: a labelled trigger styled like QA_INPUT and a list of
  * 40px menuitemradio options with a checkmark on the selected one. Escape closes only the list.
  */
-export function QaSelectField<T extends string>({ id, label, value, options, onChange, renderMark }: QaSelectFieldProps<T>) {
+export function QaSelectField<T extends string>({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+  renderMark,
+  renderLabel,
+}: QaSelectFieldProps<T>) {
   const labelId = `${id}-label`;
   const valueId = `${id}-value`;
   return (
@@ -44,7 +54,7 @@ export function QaSelectField<T extends string>({ id, label, value, options, onC
             <span className="inline-flex min-w-0 items-center gap-2">
               {renderMark?.(value)}
               <span id={valueId} className="truncate">
-                {value}
+                {renderLabel ? renderLabel(value) : value}
               </span>
             </span>
             <ChevronDown
@@ -74,7 +84,7 @@ export function QaSelectField<T extends string>({ id, label, value, options, onC
                 >
                   <span className="inline-flex items-center gap-2">
                     {renderMark?.(option)}
-                    <span>{option}</span>
+                    <span>{renderLabel ? renderLabel(option) : option}</span>
                   </span>
                   {selected && <Check className="h-3.5 w-3.5 text-qa-ink" aria-hidden />}
                 </button>

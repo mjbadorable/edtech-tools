@@ -113,6 +113,10 @@ export function buildQaBackup(snapshot: QaWorkspaceSnapshot, now: Date): QaBacku
           module: t.module,
           testType: t.testType ?? 'FUNC',
           roleScope: t.roleScope ?? '',
+          preconditions: t.preconditions ?? '',
+          steps: t.steps ?? '',
+          testData: t.testData ?? '',
+          priority: t.priority ?? 'Medium',
           scenario: t.scenario,
           expectedResult: t.expectedResult,
           actualResult: t.actualResult ?? '',
@@ -258,7 +262,18 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
 
     async addTestCase(
       systemId: string,
-      input: { module: string; testType: TestCaseType; roleScope: string; scenario: string; expectedResult: string; testedBy: string },
+      input: {
+        module: string;
+        testType: TestCaseType;
+        roleScope: string;
+        preconditions?: string;
+        steps?: string;
+        testData?: string;
+        priority?: QaTestCaseDraft['priority'];
+        scenario: string;
+        expectedResult: string;
+        testedBy: string;
+      },
     ) {
       const codes = (getSnapshot()?.testCases ?? []).filter((t) => t.systemId === systemId).map((t) => t.code);
       const draft: QaTestCaseDraft = { ...input, code: nextTestCaseCode(codes), status: 'Pending', notes: '' };

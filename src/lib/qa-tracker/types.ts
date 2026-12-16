@@ -35,6 +35,9 @@ export const MANUAL_QA_STATUSES = [
 export const TEST_CASE_TYPES = ['UI', 'FUNC', 'Negative', 'Out of the Box'] as const;
 export type TestCaseType = (typeof TEST_CASE_TYPES)[number];
 
+export const TEST_CASE_PRIORITIES = ['High', 'Medium', 'Low'] as const;
+export type TestCasePriority = (typeof TEST_CASE_PRIORITIES)[number];
+
 export const BUG_SEVERITIES = ['Critical', 'High', 'Medium', 'Low'] as const;
 export type BugSeverity = (typeof BUG_SEVERITIES)[number];
 
@@ -67,6 +70,10 @@ export const qaTestCaseInputSchema = z.object({
   module: z.string().trim().min(1, 'Module is required').max(80),
   testType: z.enum(TEST_CASE_TYPES).optional().default('FUNC'),
   roleScope: z.string().trim().max(40).optional().default(''),
+  preconditions: z.string().trim().max(240).optional().default(''),
+  steps: z.string().trim().max(600).optional().default(''),
+  testData: z.string().trim().max(240).optional().default(''),
+  priority: z.enum(TEST_CASE_PRIORITIES).optional().default('Medium'),
   scenario: z.string().trim().min(3, 'Scenario is required').max(400),
   expectedResult: z.string().trim().min(2, 'Expected result is required').max(300),
   actualResult: z.string().trim().max(400).optional().default(''),
@@ -142,6 +149,10 @@ export type QaTestCaseDraft = {
   module: string;
   testType?: TestCaseType;
   roleScope?: string;
+  preconditions?: string;
+  steps?: string;
+  testData?: string;
+  priority?: TestCasePriority;
   scenario: string;
   expectedResult: string;
   actualResult?: string;
@@ -154,8 +165,15 @@ export type QaTestCaseDraft = {
 
 /** The test-case fields the inline editor and quick status buttons change (qaTracker:updateTestCase). */
 export type TestCasePatch = {
+  module?: string;
   testType?: TestCaseType;
   roleScope?: string;
+  preconditions?: string;
+  steps?: string;
+  testData?: string;
+  priority?: TestCasePriority;
+  scenario?: string;
+  expectedResult?: string;
   actualResult?: string;
   bugTicket?: string;
   testedBy?: string;
@@ -164,11 +182,19 @@ export type TestCasePatch = {
   status?: TestCaseStatus;
 };
 
-export interface QaTestCase extends Omit<z.output<typeof qaTestCaseInputSchema>, 'testType' | 'roleScope' | 'actualResult' | 'bugTicket' | 'testedBy' | 'dateTested'> {
+export interface QaTestCase
+  extends Omit<
+    z.output<typeof qaTestCaseInputSchema>,
+    'testType' | 'roleScope' | 'preconditions' | 'steps' | 'testData' | 'priority' | 'actualResult' | 'bugTicket' | 'testedBy' | 'dateTested'
+  > {
   id: string;
   systemId: string;
   testType?: TestCaseType;
   roleScope?: string;
+  preconditions?: string;
+  steps?: string;
+  testData?: string;
+  priority?: TestCasePriority;
   actualResult?: string;
   bugTicket?: string;
   testedBy?: string;

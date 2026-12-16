@@ -36,6 +36,10 @@ const FULL_CASE: QaTestCaseDraft = {
   module: 'Admin',
   testType: 'Negative',
   roleScope: 'Super Admin',
+  preconditions: 'Account is active',
+  steps: '1. Sign in as Super Admin 2. Open role picker',
+  testData: 'user: admin@test',
+  priority: 'High',
   scenario: 'S'.repeat(400),
   expectedResult: 'Role picker appears after login',
   actualResult: 'Picker missing on second login',
@@ -284,5 +288,45 @@ describe('importSystemData row normalising (shared by Convex and the in-memory a
       dateTested: FULL_CASE.dateTested,
     });
     expect(rows.testCases[0].scenario).toHaveLength(400);
+  });
+
+  it('preserves preconditions, steps, testData, and priority across create, update, and JSON backup', async () => {
+    const { ws, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    const ok = await ws.addTestCase(sys, {
+      module: 'Login Page',
+      testType: 'FUNC',
+      priority: 'High',
+      roleScope: 'Student',
+      preconditions: 'User has a valid account',
+      scenario: 'Valid Login',
+      steps: '1. Enter valid username 2. Enter valid password 3. Click Login',
+      testData: 'Username: user1 / Password: Pass@123',
+      expectedResult: 'User logs in and redirects to Dashboard',
+      testedBy: 'Marvin',
+    });
+    expect(ok).toBe(true);
+    const tc = snap().testCases[0];
+    expect(tc).toMatchObject({
+      preconditions: 'User has a valid account',
+      steps: '1. Enter valid username 2. Enter valid password 3. Click Login',
+      testData: 'Username: user1 / Password: Pass@123',
+      priority: 'High',
+    });
+
+    await ws.updateTestCase(tc.id, { priority: 'Low', testData: 'N/A', actualResult: 'Redirected cleanly' });
+    expect(snap().testCases[0]).toMatchObject({
+      priority: 'Low',
+      testData: 'N/A',
+      actualResult: 'Redirected cleanly',
+    });
+
+    const backup = buildQaBackup(snap(), new Date('2026-12-16T00:00:00Z'));
+    expect(backup.systems[0].testCases[0]).toMatchObject({
+      preconditions: 'User has a valid account',
+      steps: '1. Enter valid username 2. Enter valid password 3. Click Login',
+      testData: 'N/A',
+      priority: 'Low',
+    });
   });
 });

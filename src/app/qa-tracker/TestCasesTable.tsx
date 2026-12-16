@@ -1,0 +1,439 @@
+'use client';
+
+import { Fragment, useState } from 'react';
+import { Bug, Check, ChevronDown, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { QaMenu } from '@/components/qa/QaMenu';
+import { QaSelectField } from '@/components/qa/QaSelectField';
+import { QaCategoryPicker, type CategoryApi } from '@/components/qa/QaCategories';
+import {
+  QA_BTN_ICON,
+  QA_BTN_PRIMARY,
+  QA_BTN_SECONDARY,
+  QA_INPUT,
+  QA_STATUS_PILL,
+  TEST_RESULT_DOT,
+} from '@/components/qa/styles';
+import {
+  MANUAL_QA_STATUSES,
+  TEST_CASE_PRIORITIES,
+  type QaTestCase,
+  type TestCasePatch,
+  type TestCasePriority,
+  type TestCaseStatus,
+} from '@/lib/qa-tracker/types';
+import { splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
+
+const PRIORITY_STYLE: Record<TestCasePriority, string> = {
+  High: 'bg-qa-red-b text-qa-red-t',
+  Medium: 'bg-qa-s3 text-qa-amber-t',
+  Low: 'bg-qa-s3b text-qa-ink3',
+};
+
+const PRIORITY_DOT: Record<TestCasePriority, string> = {
+  High: '#ef4444',
+  Medium: '#eab308',
+  Low: '#71717a',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  Pass: 'Passed',
+  'Out of Scope': 'Out of scope',
+};
+
+interface Props {
+  testCases: QaTestCase[];
+  modules: string[];
+  categoryApi: CategoryApi;
+  onUpdate: (testCaseId: string, patch: TestCasePatch) => Promise<boolean>;
+  onDelete: (testCaseId: string) => Promise<boolean>;
+  onLogDefectFromCase: (tc: QaTestCase) => void;
+}
+
+interface RowDraft {
+  module: string;
+  scenario: string;
+  preconditions: string;
+  steps: string;
+  testData: string;
+  expectedResult: string;
+  actualResult: string;
+  priority: TestCasePriority;
+  bugTicket: string;
+  notes: string;
+}
+
+export function TestCasesTable({ testCases, modules, categoryApi, onUpdate, onDelete, onLogDefectFromCase }: Props) {
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<RowDraft | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  function startEdit(tc: QaTestCase) {
+    setEditingId(tc.id);
+    setDraft({
+      module: tc.module || 'General',
+      scenario: tc.scenario,
+      preconditions: tc.preconditions ?? '',
+      steps: tc.steps ?? '',
+      testData: tc.testData ?? '',
+      expectedResult: tc.expectedResult,
+      actualResult: tc.actualResult ?? '',
+      priority: tc.priority ?? 'Medium',
+      bugTicket: tc.bugTicket ?? '',
+      notes: tc.notes ?? '',
+    });
+  }
+
+  async function saveEdit(tcId: string) {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      const ok = await onUpdate(tcId, {
+        module: draft.module.trim() || 'General',
+        scenario: draft.scenario.trim(),
+        preconditions: draft.preconditions.trim(),
+        steps: draft.steps.trim(),
+        testData: draft.testData.trim(),
+        expectedResult: draft.expectedResult.trim(),
+        actualResult: draft.actualResult.trim(),
+        priority: draft.priority,
+        bugTicket: draft.bugTicket.trim(),
+        notes: draft.notes.trim(),
+      });
+      if (ok) {
+        setEditingId(null);
+        setDraft(null);
+      }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="overflow-x-auto rounded-lg border border-hair bg-qa-s1">
+      <table className="w-full min-w-[980px] border-collapse text-left text-sm">
+        <thead>
+          <tr className="border-b border-hair bg-qa-s2 font-mono text-xs text-qa-ink3">
+            <th className="px-3.5 py-2.5 font-medium">ID</th>
+            <th className="px-3.5 py-2.5 font-medium">Scenario &amp; Module</th>
+            <th className="px-3.5 py-2.5 font-medium">Preconditions</th>
+            <th className="px-3.5 py-2.5 font-medium">Test Steps</th>
+            <th className="px-3.5 py-2.5 font-medium">Test Data</th>
+            <th className="px-3.5 py-2.5 font-medium">Expected Result</th>
+            <th className="px-3.5 py-2.5 font-medium">Priority</th>
+            <th className="px-3.5 py-2.5 font-medium">Status</th>
+            <th className="w-12 px-2 py-2.5 text-right font-medium">
+              <span className="sr-only">Actions</span>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-hair">
+          {testCases.map((tc) => {
+            const rawSteps = tc.steps?.trim() ? splitTestSteps(tc.steps) : splitTestSteps(tc.scenario);
+            const hasSeparateSteps = Boolean(tc.steps?.trim()) || rawSteps.length > 1;
+            const displayScenario = tc.steps?.trim() ? tc.scenario : (rawSteps[0] ?? tc.scenario);
+            const priority: TestCasePriority = tc.priority ?? 'Medium';
+            const tone = QA_STATUS_PILL(tc.status);
+            const isEditing = editingId === tc.id && draft !== null;
+
+            return (
+              <Fragment key={tc.id}>
+                <tr className="align-top transition-colors hover-fine:bg-qa-rowh">
+                  <td className="whitespace-nowrap px-3.5 py-3 font-mono text-xs font-semibold text-qa-ink tabular-nums">
+                    {tc.code}
+                  </td>
+
+                  <td className="max-w-[200px] px-3.5 py-3">
+                    <p className="font-medium leading-snug text-qa-ink">{displayScenario}</p>
+                    <p className="mt-1 font-mono text-xs text-qa-ink4">{tc.module || 'General'}</p>
+                    <div className="mt-1.5">
+                      <QaCategoryPicker api={categoryApi} itemId={tc.id} itemLabel={tc.code} value={tc.categoryIds} />
+                    </div>
+                  </td>
+
+                  <td className="max-w-[150px] px-3.5 py-3 text-xs leading-relaxed text-qa-ink3">
+                    {tc.preconditions?.trim() || <span className="text-qa-ink4">None</span>}
+                  </td>
+
+                  <td className="max-w-[220px] px-3.5 py-3 text-xs leading-relaxed text-qa-ink2">
+                    {hasSeparateSteps ? (
+                      <ol className="list-decimal space-y-0.5 pl-4">
+                        {rawSteps.map((step, i) => (
+                          <li key={i}>{step}</li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <span className="text-qa-ink4">—</span>
+                    )}
+                  </td>
+
+                  <td className="max-w-[160px] px-3.5 py-3 font-mono text-xs leading-relaxed text-qa-ink3">
+                    {tc.testData?.trim() ? (
+                      <span className="whitespace-pre-line">{tc.testData}</span>
+                    ) : (
+                      <span className="text-qa-ink4">N/A</span>
+                    )}
+                  </td>
+
+                  <td className="max-w-[220px] px-3.5 py-3 text-xs leading-relaxed text-qa-ink2">
+                    <p>{tc.expectedResult}</p>
+                    {tc.actualResult?.trim() && (
+                      <p className="mt-1.5 rounded bg-qa-s2 px-2 py-1 text-qa-ink3">
+                        <span className="font-semibold text-qa-ink2">Actual:</span> {tc.actualResult}
+                      </p>
+                    )}
+                  </td>
+
+                  <td className="whitespace-nowrap px-3.5 py-3">
+                    <span className={`inline-flex rounded px-2 py-0.5 text-xs font-medium ${PRIORITY_STYLE[priority]}`}>
+                      {priority}
+                    </span>
+                  </td>
+
+                  <td className="whitespace-nowrap px-3.5 py-3">
+                    <QaMenu
+                      align="right"
+                      widthClass="w-44"
+                      trigger={({ open, toggle, ref }) => (
+                        <button
+                          ref={ref}
+                          type="button"
+                          onClick={toggle}
+                          aria-expanded={open}
+                          aria-haspopup="menu"
+                          className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-transform duration-150 active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-qa-link ${tone.pill}`}
+                        >
+                          <span
+                            className="h-2 w-2 shrink-0 rounded-full"
+                            style={{ backgroundColor: TEST_RESULT_DOT[tc.status] ?? tone.dot }}
+                            aria-hidden
+                          />
+                          <span>{STATUS_LABEL[tc.status] ?? tc.status}</span>
+                          <ChevronDown className="h-3.5 w-3.5 opacity-75" aria-hidden />
+                        </button>
+                      )}
+                    >
+                      {(close) => (
+                        <div className="space-y-0.5">
+                          {MANUAL_QA_STATUSES.map((st: TestCaseStatus) => {
+                            const active = tc.status === st;
+                            return (
+                              <button
+                                key={st}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={active}
+                                onClick={() => {
+                                  close();
+                                  void onUpdate(tc.id, { status: st });
+                                }}
+                                className={`flex min-h-[40px] w-full items-center justify-between gap-2 rounded-md px-3 text-left text-xs transition-colors ${
+                                  active
+                                    ? 'bg-qa-s3 font-medium text-qa-ink'
+                                    : 'text-qa-ink2 hover-fine:bg-qa-hov hover-fine:text-qa-ink'
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-2">
+                                  <span
+                                    className="h-2 w-2 rounded-full"
+                                    style={{ backgroundColor: TEST_RESULT_DOT[st] }}
+                                    aria-hidden
+                                  />
+                                  <span>{STATUS_LABEL[st] ?? st}</span>
+                                </span>
+                                {active && <Check className="h-3.5 w-3.5 text-qa-ink" aria-hidden />}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </QaMenu>
+                  </td>
+
+                  <td className="whitespace-nowrap px-2 py-3 text-right">
+                    <QaMenu
+                      align="right"
+                      widthClass="w-48"
+                      trigger={({ open, toggle, ref }) => (
+                        <button
+                          ref={ref}
+                          type="button"
+                          onClick={toggle}
+                          aria-expanded={open}
+                          aria-haspopup="menu"
+                          aria-label={`Actions for ${tc.code}`}
+                          className={`${QA_BTN_ICON} !h-9 !w-9`}
+                        >
+                          <MoreHorizontal className="h-4 w-4" aria-hidden />
+                        </button>
+                      )}
+                    >
+                      {(close) => (
+                        <div className="space-y-0.5">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              close();
+                              startEdit(tc);
+                            }}
+                            className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-xs text-qa-ink hover-fine:bg-qa-hov"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
+                            <span>Edit / Log actual</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              close();
+                              onLogDefectFromCase(tc);
+                            }}
+                            className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-xs text-qa-ink hover-fine:bg-qa-hov"
+                          >
+                            <Bug className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
+                            <span>Log defect</span>
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              close();
+                              if (window.confirm(`Delete test case ${tc.code}?`)) {
+                                void onDelete(tc.id);
+                              }
+                            }}
+                            className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-xs text-qa-red-t hover-fine:bg-qa-red-b"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
+                    </QaMenu>
+                  </td>
+                </tr>
+
+                {isEditing && (
+                  <tr className="bg-qa-s2">
+                    <td colSpan={9} className="p-4">
+                      <div className="space-y-3">
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                          <div className="sm:col-span-3">
+                            <QaSelectField
+                              id={`edit-tc-module-${tc.id}`}
+                              label="Module"
+                              value={draft.module}
+                              options={Array.from(new Set([draft.module, ...modules].filter(Boolean)))}
+                              onChange={(next) => setDraft({ ...draft, module: next })}
+                            />
+                          </div>
+                          <label className="space-y-1.5 sm:col-span-4">
+                            <span className="block text-xs font-medium text-qa-ink2">Test Scenario</span>
+                            <input
+                              value={draft.scenario}
+                              onChange={(e) => setDraft({ ...draft, scenario: e.target.value })}
+                              className={`${QA_INPUT} w-full`}
+                            />
+                          </label>
+                          <label className="space-y-1.5 sm:col-span-3">
+                            <span className="block text-xs font-medium text-qa-ink2">Preconditions</span>
+                            <input
+                              value={draft.preconditions}
+                              onChange={(e) => setDraft({ ...draft, preconditions: e.target.value })}
+                              placeholder="None"
+                              className={`${QA_INPUT} w-full`}
+                            />
+                          </label>
+                          <div className="sm:col-span-2">
+                            <QaSelectField
+                              id={`edit-tc-priority-${tc.id}`}
+                              label="Priority"
+                              value={draft.priority}
+                              options={TEST_CASE_PRIORITIES}
+                              onChange={(next) => setDraft({ ...draft, priority: next })}
+                              renderMark={(p) => (
+                                <span
+                                  className="h-2 w-2 shrink-0 rounded-full"
+                                  style={{ backgroundColor: PRIORITY_DOT[p] }}
+                                  aria-hidden
+                                />
+                              )}
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                          <label className="space-y-1 sm:col-span-6">
+                            <span className="block text-xs font-medium text-qa-ink3">Test Steps</span>
+                            <textarea
+                              rows={2}
+                              value={draft.steps}
+                              onChange={(e) => setDraft({ ...draft, steps: e.target.value })}
+                              placeholder="1. Open login  2. Enter valid credentials  3. Click Login"
+                              className={`${QA_INPUT} w-full py-2`}
+                            />
+                          </label>
+                          <label className="space-y-1 sm:col-span-6">
+                            <span className="block text-xs font-medium text-qa-ink3">Test Data</span>
+                            <textarea
+                              rows={2}
+                              value={draft.testData}
+                              onChange={(e) => setDraft({ ...draft, testData: e.target.value })}
+                              placeholder="Username: user1 / Password: Pass@123"
+                              className={`${QA_INPUT} w-full py-2`}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
+                          <label className="space-y-1 sm:col-span-6">
+                            <span className="block text-xs font-medium text-qa-ink3">Expected Result</span>
+                            <input
+                              value={draft.expectedResult}
+                              onChange={(e) => setDraft({ ...draft, expectedResult: e.target.value })}
+                              className={`${QA_INPUT} w-full`}
+                            />
+                          </label>
+                          <label className="space-y-1 sm:col-span-6">
+                            <span className="block text-xs font-medium text-qa-ink3">Actual Result</span>
+                            <input
+                              value={draft.actualResult}
+                              onChange={(e) => setDraft({ ...draft, actualResult: e.target.value })}
+                              placeholder="What happened during execution"
+                              className={`${QA_INPUT} w-full`}
+                            />
+                          </label>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setDraft(null);
+                            }}
+                            className={QA_BTN_SECONDARY}
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            disabled={saving}
+                            onClick={() => void saveEdit(tc.id)}
+                            className={QA_BTN_PRIMARY}
+                          >
+                            {saving ? 'Saving...' : 'Save changes'}
+                          </button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
