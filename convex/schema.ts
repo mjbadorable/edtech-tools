@@ -15,6 +15,17 @@ export const trashKindValidator = v.union(
   v.literal('meeting'),
 );
 
+export const activityCategoryValidator = v.union(
+  v.literal('phase'),
+  v.literal('milestone'),
+  v.literal('testCase'),
+  v.literal('bug'),
+  v.literal('meeting'),
+  v.literal('trash'),
+  v.literal('import'),
+  v.literal('system'),
+);
+
 const categoryIdsField = v.optional(v.array(v.id('qaCategories')));
 
 export const phaseValidator = v.union(
@@ -160,4 +171,10 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
   }).index('by_system_scope', ['systemId', 'scope']),
+  qaActivityLogs: defineTable({
+    systemId: v.id('qaSystems'),
+    category: activityCategoryValidator,
+    summary: v.string(),
+    createdAt: v.number(),
+  }).index('by_system', ['systemId', 'createdAt']),
 });

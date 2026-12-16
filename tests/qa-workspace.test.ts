@@ -650,4 +650,86 @@ describe('QA Workspace: Trash (soft-delete, restore, purge, empty)', () => {
     expect(b.metrics.openBugs.critical).toBe(1);
     expect(b.release.qaGatesMet).toBe(false);
   });
+
+  it('records activity logs and restores a JSON backup without duplicating existing systems or rows', async () => {
+    const { ws, snap } = setup();
+    const sys = (await ws.createSystem(SYSTEM))!;
+    await ws.setSystemPhase(sys, 'UAT');
+    await ws.addTestCase(sys, {
+      code: 'TC-001',
+      module: 'Auth',
+      testType: 'FUNC',
+      roleScope: '',
+      scenario: 'Login',
+      expectedResult: 'OK',
+      testedBy: '',
+    });
+    const tcId = snap().testCases[0].id;
+    await ws.deleteTestCase(tcId);
+    await ws.restoreTrashItem('testCase', tcId);
+
+    expect((snap().activityLogs ?? []).length).toBeGreaterThanOrEqual(4);
+    expect(snap().activityLogs!.some((l) => l.category === 'phase' && l.summary.includes('UAT'))).toBe(true);
+    expect(snap().activityLogs!.some((l) => l.category === 'trash' && l.summary.includes('Restored'))).toBe(true);
+
+    const backup = buildQaBackup(snap(), new Date('2026-12-16T00:00:00Z'));
+    const fresh = setup();
+    const restoredId = await fresh.ws.restoreJsonBackup(backup);
+    expect(restoredId).toBeTruthy();
+    expect(fresh.snap().systems).toHaveLength(1);
+    expect(fresh.snap().testCases).toHaveLength(1);
+
+    // Restoring the same backup again skips duplicates
+    await fresh.ws.restoreJsonBackup(backup);
+    expect(fresh.snap().systems).toHaveLength(1);
+    expect(fresh.snap().testCases).toHaveLength(1);
+  });
+
+  it('generates Grade Report follow-up notices and filtered Excel workbooks locally', async () => {
+    const { buildFollowUpNotice, buildFilteredFacultyWorkbookBytes, FOLLOW_UP_HEADERS, followUpFileName } =
+      await import('../src/lib/grade-engine/followUp');
+    const { read, utils } = await import('xlsx');
+
+    const faculty = [
+      {
+        teacher: 'DELA CRUZ, JUAN',
+        status: 'NOT YET ENCODED' as const,
+        encodedPeriods: 0,
+        totalPeriods: 3,
+        classes: [
+          {
+            college: 'College of Technology',
+            program: 'BSCS',
+            subject: 'CS 101',
+            section: '1A',
+            prelim: 'PENDING' as const,
+            midTerm: 'PENDING' as const,
+            final: 'PENDING' as const,
+            prelimStage: 'PENDING' as const,
+            midTermStage: 'PENDING' as const,
+            finalStage: 'PENDING' as const,
+          },
+        ],
+      },
+    ];
+    const notice = buildFollowUpNotice({
+      scopeLabel: 'College of Technology',
+      semester: '1st Sem AY 2026-2027',
+      faculty,
+      approvals: { completed: 10, submittedToDean: 2, submittedToProgramHead: 3, pending: 3, total: 18 },
+    });
+    expect(notice).toContain('Grade Encoding Follow-Up — College of Technology (1st Sem AY 2026-2027)');
+    expect(notice).toContain('Pending at Dean: 2');
+    expect(notice).toContain('1. DELA CRUZ, JUAN — 1 class pending');
+
+    expect(followUpFileName('College of Technology', new Date('2026-12-16T00:00:00Z'))).toBe(
+      'Grade-Follow-Up-College-of-Technology-2026-12-16.xlsx',
+    );
+    const bytes = buildFilteredFacultyWorkbookBytes({ scopeLabel: 'College of Technology', faculty });
+    const wb = read(bytes, { type: 'array' });
+    const rows = utils.sheet_to_json<string[]>(wb.Sheets[wb.SheetNames[0]], { header: 1 });
+    expect(rows[0]).toEqual([...FOLLOW_UP_HEADERS]);
+    expect(rows[1][0]).toBe('DELA CRUZ, JUAN');
+    expect(rows[1][8]).toBe('Not Yet Submitted');
+  });
 });

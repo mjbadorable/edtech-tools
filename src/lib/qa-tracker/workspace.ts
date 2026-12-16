@@ -483,6 +483,96 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
       return targetId;
     },
 
+    /**
+     * Restore a validated JSON backup bundle: reuses an existing system with the same short code
+     * (merging non-duplicate items) or registers a new system if none matches.
+     */
+    async restoreJsonBackup(bundle: QaBackupBundle) {
+      let systemsCreated = 0;
+      let milestonesAdded = 0;
+      let testCasesAdded = 0;
+      let bugsAdded = 0;
+      let lastSystemId: string | null = null;
+
+      for (const sys of bundle.systems) {
+        const existing = (getSnapshot()?.systems ?? []).find(
+          (s) => s.code.trim().toLowerCase() === sys.code.trim().toLowerCase(),
+        );
+        let targetId = existing?.id ?? null;
+        if (!targetId) {
+          const created = await attempt(
+            () =>
+              adapter.createSystem({
+                name: sys.name,
+                code: sys.code,
+                environmentUrl: sys.environmentUrl ?? '',
+                owner: sys.owner ?? '',
+                version: sys.version ?? '',
+                phase: sys.phase ?? 'In QA',
+                notes: sys.notes ?? '',
+              }),
+            `Could not restore system ${sys.code}.`,
+          );
+          if (!created.ok) return null;
+          targetId = created.value;
+          systemsCreated++;
+        }
+        lastSystemId = targetId;
+
+        const r = await attempt(
+          () =>
+            adapter.importSystemData(targetId!, {
+              milestones: sys.milestones.map((m) => ({
+                title: m.title,
+                phase: m.phase ?? '',
+                targetDate: m.targetDate ?? '',
+                status: m.status,
+                owner: m.owner ?? '',
+                notes: m.notes ?? '',
+              })),
+              testCases: sys.testCases.map((t) => ({
+                code: t.code,
+                module: t.module,
+                testType: t.testType,
+                roleScope: t.roleScope,
+                preconditions: t.preconditions,
+                steps: t.steps,
+                testData: t.testData,
+                priority: t.priority,
+                scenario: t.scenario,
+                expectedResult: t.expectedResult,
+                actualResult: t.actualResult,
+                bugTicket: t.bugTicket,
+                testedBy: t.testedBy,
+                dateTested: t.dateTested,
+                status: t.status,
+                notes: t.notes ?? '',
+              })),
+              bugs: sys.bugs.map((b) => ({
+                title: b.title,
+                severity: b.severity,
+                status: b.status,
+                testCaseCode: b.testCaseCode ?? '',
+                stepsToReproduce: b.stepsToReproduce ?? '',
+                actualResult: b.actualResult ?? '',
+                expectedResult: b.expectedResult ?? '',
+              })),
+            }),
+          `Could not restore data for ${sys.code}.`,
+        );
+        if (!r.ok) return null;
+        milestonesAdded += r.value.milestonesAdded;
+        testCasesAdded += r.value.testCasesAdded;
+        bugsAdded += r.value.bugsAdded;
+      }
+
+      notify(
+        'ok',
+        `Backup restored: ${systemsCreated > 0 ? `${systemsCreated} new ${systemsCreated === 1 ? 'system' : 'systems'}, ` : ''}${milestonesAdded} milestones, ${testCasesAdded} test cases, ${bugsAdded} defects.`,
+      );
+      return lastSystemId;
+    },
+
     /** Categories and category actions for one tab of one system. */
     categoryApi(systemId: string, scope: CategoryScope): CategoryApi {
       const snap = getSnapshot();

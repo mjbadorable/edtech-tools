@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
-import { Check, Copy, Download, Eye, Loader2, Search, X } from 'lucide-react';
+import { Check, Copy, Download, Eye, FileSpreadsheet, Loader2, Mail, Search, X } from 'lucide-react';
 import {
   computeApprovalSummary,
   listFaculty,
@@ -11,6 +11,7 @@ import {
   type RawRow,
 } from '@/lib/grade-engine';
 import { formatProgramLabel } from '@/lib/grade-engine/degree-titles';
+import { buildFilteredFacultyWorkbookBytes, buildFollowUpNotice, followUpFileName } from '@/lib/grade-engine/followUp';
 import { BTN_GHOST, BTN_PRIMARY, PILL_ACTIVE } from '@/components/buttonStyles';
 import { useShortcuts } from '@/components/useShortcuts';
 import { buildVpaaModel } from '@/lib/vpaa-report/model';
@@ -213,10 +214,7 @@ export default function DrillDownDrawer({
   );
 
   // Copies a plain-text status summary; if the clipboard is blocked, shows it selected for manual copy.
-  const copySummary = async () => {
-    const text = buildCollegeSummaryText(
-      buildVpaaModel(rows, new Date(), college ?? undefined, program || undefined, 'faculty', activeStatusFilter),
-    );
+  const copyTextWithFallback = async (text: string) => {
     window.clearTimeout(copyTimer.current);
     try {
       await navigator.clipboard.writeText(text);
@@ -226,6 +224,36 @@ export default function DrillDownDrawer({
       setCopy({ state: 'manual', text });
       requestAnimationFrame(() => manualRef.current?.select());
     }
+  };
+
+  const copySummary = async () => {
+    const text = buildCollegeSummaryText(
+      buildVpaaModel(rows, new Date(), college ?? undefined, program || undefined, 'faculty', activeStatusFilter),
+    );
+    await copyTextWithFallback(text);
+  };
+
+  const copyFollowUp = async () => {
+    const text = buildFollowUpNotice({
+      scopeLabel,
+      semester: rows[0]?.Session || undefined,
+      faculty: visible,
+      approvals,
+    });
+    await copyTextWithFallback(text);
+  };
+
+  const exportFilteredXlsx = () => {
+    const bytes = buildFilteredFacultyWorkbookBytes({ scopeLabel, faculty: visible });
+    const blob = new Blob([bytes.buffer as ArrayBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = followUpFileName(scopeLabel);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -296,6 +324,19 @@ export default function DrillDownDrawer({
                   <Copy className="h-3.5 w-3.5" aria-hidden />
                 )}
                 {copy.state === 'copied' ? 'Copied' : 'Copy summary'}
+              </button>
+              <button type="button" onClick={copyFollowUp} className={BTN_GHOST}>
+                <Mail className="h-3.5 w-3.5" aria-hidden />
+                Copy follow-up
+              </button>
+              <button
+                type="button"
+                disabled={visible.length === 0}
+                onClick={exportFilteredXlsx}
+                className={BTN_GHOST}
+              >
+                <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden />
+                Export .xlsx
               </button>
               <button
                 ref={closeRef}

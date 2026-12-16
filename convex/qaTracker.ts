@@ -15,6 +15,7 @@ import {
   type CategoryScope,
 } from './qaCategories';
 import {
+  activityCategoryValidator,
   bugSeverityValidator,
   bugStatusValidator,
   categoryScopeValidator,
@@ -25,6 +26,23 @@ import {
   testCaseTypeValidator,
   trashKindValidator,
 } from './schema';
+
+type ActivityCategory = 'phase' | 'milestone' | 'testCase' | 'bug' | 'meeting' | 'trash' | 'import' | 'system';
+
+async function recordActivity(
+  ctx: MutationCtx,
+  systemId: Id<'qaSystems'>,
+  category: ActivityCategory,
+  summary: string,
+  createdAt: number = Date.now(),
+) {
+  await ctx.db.insert('qaActivityLogs', {
+    systemId,
+    category,
+    summary: trimCap(summary, 240),
+    createdAt,
+  });
+}
 
 export const verifyAccess = query({
   args: { passcode: v.string() },
@@ -45,13 +63,14 @@ export const getWorkspace = query({
   args: { passcode: v.string() },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    const [systems, milestones, testCases, bugs, rawMeetings, categories] = await Promise.all([
+    const [systems, milestones, testCases, bugs, rawMeetings, categories, rawLogs] = await Promise.all([
       ctx.db.query('qaSystems').withIndex('by_updated').order('desc').collect(),
       ctx.db.query('qaMilestones').collect(),
       ctx.db.query('qaTestCases').collect(),
       ctx.db.query('qaBugs').collect(),
       ctx.db.query('qaMeetings').collect(),
       ctx.db.query('qaCategories').collect(),
+      ctx.db.query('qaActivityLogs').collect(),
     ]);
 
     const activeMilestones = milestones.filter((m) => m.deletedAt === undefined);
@@ -208,6 +227,16 @@ export const getWorkspace = query({
           createdAt: c.createdAt,
         })),
       trash,
+      activityLogs: rawLogs
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 200)
+        .map((l) => ({
+          id: l._id as string,
+          systemId: l.systemId as string,
+          category: l.category,
+          summary: l.summary,
+          createdAt: l.createdAt,
+        })),
     };
   },
 });
@@ -237,6 +266,7 @@ export const createSystem = mutation({
       createdAt: now,
       updatedAt: now,
     });
+    await recordActivity(ctx, id, 'system', `Registered system ${trimCap(args.code, 20).toUpperCase()} (${trimCap(args.name, 100)})`, now);
     return id;
   },
 });
@@ -249,7 +279,10 @@ export const updateSystemPhase = mutation({
   },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    await ctx.db.patch(args.systemId, { phase: args.phase, updatedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(args.systemId, { phase: args.phase, updatedAt: now });
+    const label = args.phase === 'Signed Off' ? 'Released (Signed Off)' : args.phase === 'On Hold' ? 'Development' : args.phase;
+    await recordActivity(ctx, args.systemId, 'phase', `Moved project phase to ${label}`, now);
   },
 });
 
@@ -304,12 +337,13 @@ export const deleteSystem = mutation({
   },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    const [milestones, testCases, bugs, meetings, categories] = await Promise.all([
+    const [milestones, testCases, bugs, meetings, categories, logs] = await Promise.all([
       ctx.db.query('qaMilestones').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
       ctx.db.query('qaTestCases').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
       ctx.db.query('qaBugs').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
       ctx.db.query('qaMeetings').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
       ctx.db.query('qaCategories').withIndex('by_system_scope', (q) => q.eq('systemId', args.systemId)).collect(),
+      ctx.db.query('qaActivityLogs').withIndex('by_system', (q) => q.eq('systemId', args.systemId)).collect(),
     ]);
     await Promise.all([
       ...categories.map((c) => ctx.db.delete(c._id)),
@@ -318,6 +352,7 @@ export const deleteSystem = mutation({
       ...bugs.map((b) => ctx.db.delete(b._id)),
       ...meetings.map((m) => (m.storageId ? ctx.storage.delete(m.storageId) : Promise.resolve())),
       ...meetings.map((m) => ctx.db.delete(m._id)),
+      ...logs.map((l) => ctx.db.delete(l._id)),
     ]);
     await ctx.db.delete(args.systemId);
   },
@@ -407,7 +442,10 @@ export const updateMilestoneStatus = mutation({
   },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    await ctx.db.patch(args.milestoneId, { status: args.status, updatedAt: Date.now() });
+    const doc = await ctx.db.get(args.milestoneId);
+    const now = Date.now();
+    await ctx.db.patch(args.milestoneId, { status: args.status, updatedAt: now });
+    if (doc) await recordActivity(ctx, doc.systemId, 'milestone', `Milestone “${doc.title}” marked ${args.status}`, now);
   },
 });
 
@@ -417,7 +455,9 @@ export const deleteMilestone = mutation({
     requirePasscode(args.passcode);
     const doc = await ctx.db.get(args.milestoneId);
     if (!doc) return;
-    await ctx.db.patch(args.milestoneId, { deletedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(args.milestoneId, { deletedAt: now });
+    await recordActivity(ctx, doc.systemId, 'trash', `Moved milestone “${doc.title}” to Trash`, now);
   },
 });
 
@@ -513,6 +553,10 @@ export const updateTestCase = mutation({
       }
     }
     await ctx.db.patch(args.testCaseId, patch);
+    if (args.status !== undefined) {
+      const doc = await ctx.db.get(args.testCaseId);
+      if (doc) await recordActivity(ctx, doc.systemId, 'testCase', `Test case ${doc.code} marked ${args.status}`);
+    }
   },
 });
 
@@ -534,7 +578,9 @@ export const deleteTestCase = mutation({
     requirePasscode(args.passcode);
     const doc = await ctx.db.get(args.testCaseId);
     if (!doc) return;
-    await ctx.db.patch(args.testCaseId, { deletedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(args.testCaseId, { deletedAt: now });
+    await recordActivity(ctx, doc.systemId, 'trash', `Moved test case ${doc.code} to Trash`, now);
   },
 });
 
@@ -610,7 +656,10 @@ export const updateBugStatus = mutation({
   },
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
-    await ctx.db.patch(args.bugId, { status: args.status, updatedAt: Date.now() });
+    const doc = await ctx.db.get(args.bugId);
+    const now = Date.now();
+    await ctx.db.patch(args.bugId, { status: args.status, updatedAt: now });
+    if (doc) await recordActivity(ctx, doc.systemId, 'bug', `Defect “${doc.title}” moved to ${args.status}`, now);
   },
 });
 
@@ -620,7 +669,9 @@ export const deleteBug = mutation({
     requirePasscode(args.passcode);
     const doc = await ctx.db.get(args.bugId);
     if (!doc) return;
-    await ctx.db.patch(args.bugId, { deletedAt: Date.now() });
+    const now = Date.now();
+    await ctx.db.patch(args.bugId, { deletedAt: now });
+    await recordActivity(ctx, doc.systemId, 'trash', `Moved defect “${doc.title}” to Trash`, now);
   },
 });
 
@@ -717,6 +768,13 @@ export const importSystemData = mutation({
     }
     if (newMilestones.length + newCases.length + newBugs.length > 0) {
       await ctx.db.patch(args.systemId, { updatedAt: now });
+      await recordActivity(
+        ctx,
+        args.systemId,
+        'import',
+        `Imported ${newMilestones.length} milestones, ${newCases.length} test cases, ${newBugs.length} defects`,
+        now,
+      );
     }
 
     return {
@@ -830,6 +888,7 @@ export const restoreTrashItem = mutation({
         if (!id || !doc) throw new Error('Milestone not found.');
         await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
         await ctx.db.patch(doc.systemId, { updatedAt: now });
+        await recordActivity(ctx, doc.systemId, 'trash', `Restored milestone “${doc.title}” from Trash`, now);
         return;
       }
       case 'testCase': {
@@ -838,6 +897,7 @@ export const restoreTrashItem = mutation({
         if (!id || !doc) throw new Error('Test case not found.');
         await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
         await ctx.db.patch(doc.systemId, { updatedAt: now });
+        await recordActivity(ctx, doc.systemId, 'trash', `Restored test case ${doc.code} from Trash`, now);
         return;
       }
       case 'bug': {
@@ -846,6 +906,7 @@ export const restoreTrashItem = mutation({
         if (!id || !doc) throw new Error('Defect not found.');
         await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
         await ctx.db.patch(doc.systemId, { updatedAt: now });
+        await recordActivity(ctx, doc.systemId, 'trash', `Restored defect “${doc.title}” from Trash`, now);
         return;
       }
       case 'meeting': {
@@ -854,6 +915,7 @@ export const restoreTrashItem = mutation({
         if (!id || !doc) throw new Error('Meeting minutes not found.');
         await ctx.db.patch(id, { deletedAt: undefined, updatedAt: now });
         await ctx.db.patch(doc.systemId, { updatedAt: now });
+        await recordActivity(ctx, doc.systemId, 'trash', `Restored minutes “${doc.title}” from Trash`, now);
         return;
       }
     }

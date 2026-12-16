@@ -344,6 +344,24 @@ export type QaMeetingPatch = {
   summary: string;
 };
 
+export type QaActivityCategory =
+  | 'phase'
+  | 'milestone'
+  | 'testCase'
+  | 'bug'
+  | 'meeting'
+  | 'trash'
+  | 'import'
+  | 'system';
+
+export interface QaActivityLog {
+  id: string;
+  systemId: string;
+  category: QaActivityCategory;
+  summary: string;
+  createdAt: number;
+}
+
 /** Every persistent record in the QA Workspace, as qaTracker:getWorkspace returns it. */
 export interface QaWorkspaceSnapshot {
   systems: QaSystem[];
@@ -353,4 +371,5 @@ export interface QaWorkspaceSnapshot {
   meetings: QaMeeting[];
   categories: QaCategory[];
   trash?: QaTrashItem[];
+  activityLogs?: QaActivityLog[];
 }
