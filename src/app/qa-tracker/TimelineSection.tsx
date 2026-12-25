@@ -721,23 +721,33 @@ function MonthGroupRows({
               <StatusMenu status={m.status} onSelect={(st) => void onStatusChange(m.id, st)} />
             </td>
             <td className="px-4 py-3.5 text-right">
-              <QaMenu
-                widthClass="w-48"
-                trigger={({ open, toggle, ref }) => (
-                  <button
-                    ref={ref}
-                    type="button"
-                    aria-label={`Actions for ${m.title}`}
-                    data-ms-actions={m.id}
-                    aria-haspopup="menu"
-                    aria-expanded={open}
-                    onClick={toggle}
-                    className={QA_BTN_ICON}
-                  >
-                    <MoreHorizontal className="h-4 w-4" aria-hidden />
-                  </button>
-                )}
-              >
+              <div className="inline-flex items-center justify-end gap-1.5">
+                <button
+                  type="button"
+                  aria-label={`Edit ${m.title}`}
+                  title="Edit milestone"
+                  onClick={() => onEdit(m)}
+                  className={QA_BTN_ICON}
+                >
+                  <Pencil className="h-4 w-4" aria-hidden />
+                </button>
+                <QaMenu
+                  widthClass="w-48"
+                  trigger={({ open, toggle, ref }) => (
+                    <button
+                      ref={ref}
+                      type="button"
+                      aria-label={`Actions for ${m.title}`}
+                      data-ms-actions={m.id}
+                      aria-haspopup="menu"
+                      aria-expanded={open}
+                      onClick={toggle}
+                      className={QA_BTN_ICON}
+                    >
+                      <MoreHorizontal className="h-4 w-4" aria-hidden />
+                    </button>
+                  )}
+                >
                 {(close) => (
                   <div className="space-y-0.5">
                     <button
@@ -787,6 +797,7 @@ function MonthGroupRows({
                   </div>
                 )}
               </QaMenu>
+              </div>
             </td>
           </tr>
         );

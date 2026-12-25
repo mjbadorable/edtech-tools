@@ -93,7 +93,13 @@ export function EditMilestoneModal({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || savingRef.current) return;
       // An open Phase/Status list owns Escape (QaMenu stops it in the capture phase). Kept as a second guard.
-      if (e.defaultPrevented || panelRef.current?.querySelector('[role="menu"], [role="listbox"]')) return;
+      if (
+        e.defaultPrevented ||
+        document.querySelector('[role="menu"]') ||
+        panelRef.current?.querySelector('[role="listbox"]')
+      ) {
+        return;
+      }
       closeRef.current();
     };
     const prev = document.body.style.overflow;
