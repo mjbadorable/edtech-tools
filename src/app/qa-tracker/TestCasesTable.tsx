@@ -24,6 +24,8 @@ import {
   type TestCaseStatus,
 } from '@/lib/qa-tracker/types';
 import { findLinkedBugs, splitTestSteps } from '@/lib/qa-tracker/v2Helpers';
+import { extractClipboardImages } from '@/lib/qa-tracker/screenshots';
+import { TestCaseScreenshotEditor, TestCaseScreenshotStrip } from './TestCaseScreenshots';
 
 const PRIORITY_STYLE: Record<TestCasePriority, string> = {
   High: 'bg-qa-red-b text-qa-red-t',
@@ -51,6 +53,8 @@ interface Props {
   onToggleSelect: (id: string) => void;
   onToggleSelectAll: () => void;
   onUpdate: (testCaseId: string, patch: TestCasePatch) => Promise<boolean>;
+  onAddScreenshot: (testCaseId: string, file: File) => Promise<boolean>;
+  onRemoveScreenshot: (testCaseId: string, storageId: string) => Promise<boolean>;
   onDuplicate: (tc: QaTestCase) => Promise<void>;
   onDelete: (testCaseId: string) => Promise<boolean>;
   onLogDefectFromCase: (tc: QaTestCase) => void;
@@ -79,6 +83,8 @@ export function TestCasesTable({
   onToggleSelect,
   onToggleSelectAll,
   onUpdate,
+  onAddScreenshot,
+  onRemoveScreenshot,
   onDuplicate,
   onDelete,
   onLogDefectFromCase,
@@ -224,7 +230,7 @@ export function TestCasesTable({
                     )}
                   </td>
 
-                  <td className="max-w-[160px] px-3.5 py-3 font-mono text-xs leading-relaxed text-qa-ink3">
+                  <td className="max-w-[160px] break-all px-3.5 py-3 font-mono text-xs leading-relaxed text-qa-ink3">
                     {tc.testData?.trim() ? (
                       <span className="whitespace-pre-line">{tc.testData}</span>
                     ) : (
@@ -239,6 +245,11 @@ export function TestCasesTable({
                         <span className="font-semibold text-qa-ink2">Actual:</span> {tc.actualResult}
                       </p>
                     )}
+                    <TestCaseScreenshotStrip
+                      code={tc.code}
+                      screenshots={tc.screenshots ?? []}
+                      onRemove={(storageId) => onRemoveScreenshot(tc.id, storageId)}
+                    />
                   </td>
 
                   <td className="whitespace-nowrap px-3.5 py-3">
@@ -365,7 +376,7 @@ export function TestCasesTable({
                             className="flex min-h-[40px] w-full items-center gap-2 rounded-md px-3 text-left text-xs text-qa-ink hover-fine:bg-qa-hov"
                           >
                             <Pencil className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
-                            <span>Edit / Log actual</span>
+                            <span>Edit / Screenshots</span>
                           </button>
                           <button
                             type="button"
@@ -417,7 +428,18 @@ export function TestCasesTable({
                 </tr>
 
                 {isEditing && (
-                  <tr className="bg-qa-s2">
+                  <tr
+                    className="bg-qa-s2"
+                    onPaste={(e) => {
+                      const images = extractClipboardImages(e.clipboardData);
+                      if (images.length > 0) {
+                        e.preventDefault();
+                        for (const img of images) {
+                          void onAddScreenshot(tc.id, img);
+                        }
+                      }
+                    }}
+                  >
                     <td colSpan={10} className="p-4">
                       <div className="space-y-3">
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
@@ -507,6 +529,13 @@ export function TestCasesTable({
                             />
                           </label>
                         </div>
+
+                        <TestCaseScreenshotEditor
+                          code={tc.code}
+                          screenshots={tc.screenshots ?? []}
+                          onAdd={(file) => onAddScreenshot(tc.id, file)}
+                          onRemove={(storageId) => onRemoveScreenshot(tc.id, storageId)}
+                        />
 
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           <button

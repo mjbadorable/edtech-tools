@@ -192,6 +192,15 @@ export type TestCasePatch = {
   status?: TestCaseStatus;
 };
 
+export interface QaTestCaseScreenshot {
+  storageId: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+  url: string | null;
+  createdAt: number;
+}
+
 export interface QaTestCase
   extends Omit<
     z.output<typeof qaTestCaseInputSchema>,
@@ -209,6 +218,7 @@ export interface QaTestCase
   bugTicket?: string;
   testedBy?: string;
   dateTested?: string;
+  screenshots?: QaTestCaseScreenshot[];
   updatedAt: number;
   categoryIds?: string[];
 }

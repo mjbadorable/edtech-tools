@@ -6,6 +6,7 @@ import type { ConvexReactClient } from 'convex/react';
 import { useQuery } from 'convex/react';
 import { api } from '../../../convex/_generated/api';
 import type { Id, TableNames } from '../../../convex/_generated/dataModel';
+import { validateScreenshotFile } from './screenshots';
 import type { QaWorkspaceSnapshot } from './types';
 import type { QaWorkspaceAdapter } from './workspace';
 
@@ -43,6 +44,33 @@ export function createConvexQaWorkspaceAdapter(client: ConvexReactClient, passco
       client.mutation(m.updateTestCase, { passcode, testCaseId: id<'qaTestCases'>(testCaseId), ...patch }),
     deleteTestCase: (testCaseId) =>
       client.mutation(m.deleteTestCase, { passcode, testCaseId: id<'qaTestCases'>(testCaseId) }),
+    async addTestCaseScreenshot(testCaseId, file) {
+      const check = validateScreenshotFile(file);
+      if (!check.ok) throw new Error(check.error);
+      const uploadUrl = await client.mutation(m.generateTestCaseUploadUrl, { passcode });
+      const res = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type || 'image/png' },
+        body: file,
+      });
+      if (!res.ok) throw new Error('Screenshot upload failed.');
+      const { storageId } = (await res.json()) as { storageId?: Id<'_storage'> };
+      if (!storageId) throw new Error('Screenshot upload did not return a storage ID.');
+      return client.mutation(m.addTestCaseScreenshot, {
+        passcode,
+        testCaseId: id<'qaTestCases'>(testCaseId),
+        storageId,
+        fileName: file.name || 'screenshot.png',
+        fileType: file.type || 'image/png',
+        fileSize: file.size,
+      });
+    },
+    removeTestCaseScreenshot: (testCaseId, storageId) =>
+      client.mutation(m.removeTestCaseScreenshot, {
+        passcode,
+        testCaseId: id<'qaTestCases'>(testCaseId),
+        storageId: storageId as Id<'_storage'>,
+      }),
 
     createBug: (systemId, input) => client.mutation(m.createBug, { passcode, systemId: id<'qaSystems'>(systemId), ...input }),
     updateBug: (bugId, patch) => client.mutation(m.updateBug, { passcode, bugId: id<'qaBugs'>(bugId), ...patch }),

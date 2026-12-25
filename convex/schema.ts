@@ -69,6 +69,14 @@ export const testCasePriorityValidator = v.union(
   v.literal('Low'),
 );
 
+export const testCaseScreenshotValidator = v.object({
+  storageId: v.id('_storage'),
+  fileName: v.string(),
+  fileType: v.string(),
+  fileSize: v.number(),
+  createdAt: v.number(),
+});
+
 export const bugSeverityValidator = v.union(
   v.literal('Critical'),
   v.literal('High'),
@@ -128,6 +136,7 @@ export default defineSchema({
     dateTested: v.optional(v.string()),
     status: testCaseStatusValidator,
     notes: v.string(),
+    screenshots: v.optional(v.array(testCaseScreenshotValidator)),
     updatedAt: v.number(),
     deletedAt: v.optional(v.number()),
     categoryIds: categoryIdsField,

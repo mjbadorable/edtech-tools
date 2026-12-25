@@ -11,6 +11,8 @@ import { QaScrollBox } from '@/components/qa/QaScrollBox';
 import { QaFilteredEmpty } from '@/components/qa/QaFilteredEmpty';
 import { QaSearchInput } from '@/components/qa/QaSearchInput';
 import { TestCasesTable } from './TestCasesTable';
+import { TestCaseScreenshotEditor, TestCaseScreenshotStrip } from './TestCaseScreenshots';
+import { extractClipboardImages } from '@/lib/qa-tracker/screenshots';
 
 import {
   QA_BTN_ICON,
@@ -91,7 +93,12 @@ export function TestCasesSection({
   const confirm = useQaConfirm();
   const { testCases, bugs } = ws;
   const categoryApi = ws.categoryApi('testCases');
-  const { updateTestCase: onUpdate, deleteTestCase: onDelete } = ws.actions;
+  const {
+    updateTestCase: onUpdate,
+    deleteTestCase: onDelete,
+    addTestCaseScreenshot: onAddScreenshot,
+    removeTestCaseScreenshot: onRemoveScreenshot,
+  } = ws.actions;
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<'All' | TestCasePriority>('All');
   const [activeModule, setActiveModule] = useState<string | null>(null);
@@ -786,6 +793,8 @@ export function TestCasesSection({
             onToggleSelect={toggleOne}
             onToggleSelectAll={toggleAllVisible}
             onUpdate={onUpdate}
+            onAddScreenshot={onAddScreenshot}
+            onRemoveScreenshot={onRemoveScreenshot}
             onDuplicate={handleDuplicate}
             onDelete={onDelete}
             onLogDefectFromCase={onLogDefectFromCase}
@@ -861,8 +870,27 @@ export function TestCasesSection({
                   </div>
                 </div>
 
+                {!isEditing && (
+                  <TestCaseScreenshotStrip
+                    code={tc.code}
+                    screenshots={tc.screenshots ?? []}
+                    onRemove={(storageId) => onRemoveScreenshot(tc.id, storageId)}
+                  />
+                )}
+
                 {isEditing && (
-                  <div className={`${QA_TILE} space-y-3 p-4`}>
+                  <div
+                    className={`${QA_TILE} space-y-3 p-4`}
+                    onPaste={(e) => {
+                      const images = extractClipboardImages(e.clipboardData);
+                      if (images.length > 0) {
+                        e.preventDefault();
+                        for (const img of images) {
+                          void onAddScreenshot(tc.id, img);
+                        }
+                      }
+                    }}
+                  >
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <input
                         value={draft.actualResult}
@@ -894,6 +922,12 @@ export function TestCasesSection({
                       onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                       placeholder="Remarks"
                       className={QA_INPUT}
+                    />
+                    <TestCaseScreenshotEditor
+                      code={tc.code}
+                      screenshots={tc.screenshots ?? []}
+                      onAdd={(file) => onAddScreenshot(tc.id, file)}
+                      onRemove={(storageId) => onRemoveScreenshot(tc.id, storageId)}
                     />
                     <div className="flex gap-2">
                       <button

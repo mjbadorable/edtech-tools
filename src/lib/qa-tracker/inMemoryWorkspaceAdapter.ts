@@ -16,6 +16,7 @@ import {
 import { QA_CAPS, trimCap } from '../../../convex/qaFieldCaps';
 import { bugKey, milestoneKey, normalizeImportRows, selectNewItems, testCaseKey } from '../../../convex/qaImportKeys';
 import { cleanSystemName } from '../../../convex/qaSystemName';
+import { MAX_TEST_CASE_SCREENSHOTS, validateScreenshotFile } from './screenshots';
 import type { QaActivityCategory, QaActivityLog, QaBug, QaMeeting, QaMilestone, QaTestCase, QaTrashItem, QaTrashKind, QaWorkspaceSnapshot } from './types';
 import type { QaWorkspaceAdapter } from './workspace';
 
@@ -304,6 +305,50 @@ export function createInMemoryQaWorkspaceAdapter(
         testCases: state.testCases.filter((t) => t.id !== testCaseId),
         trash: [entry, ...(state.trash ?? [])],
         activityLogs: logEvent(item.systemId, 'trash', `Moved test case ${item.code} to Trash`),
+      });
+    },
+    async addTestCaseScreenshot(testCaseId, file) {
+      const check = validateScreenshotFile(file);
+      if (!check.ok) throw new Error(check.error);
+      const item = state.testCases.find((t) => t.id === testCaseId);
+      if (!item) throw new Error('Test case not found.');
+      const existing = item.screenshots ?? [];
+      if (existing.length >= MAX_TEST_CASE_SCREENSHOTS) {
+        throw new Error(`Up to ${MAX_TEST_CASE_SCREENSHOTS} screenshots per test case.`);
+      }
+      const at = now();
+      const storageId = newId('img');
+      const url = typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(file)
+        : `memory://${storageId}`;
+      const next = [
+        ...existing,
+        {
+          storageId,
+          fileName: trimCap(file.name || 'screenshot.png', 160),
+          fileType: file.type || 'image/png',
+          fileSize: file.size,
+          url,
+          createdAt: at,
+        },
+      ];
+      commit({
+        systems: touchSystem(item.systemId, at),
+        testCases: state.testCases.map((t) => (t.id === testCaseId ? { ...t, screenshots: next, updatedAt: at } : t)),
+        activityLogs: logEvent(item.systemId, 'testCase', `Attached screenshot to ${item.code}`, at),
+      });
+    },
+    async removeTestCaseScreenshot(testCaseId, storageId) {
+      const item = state.testCases.find((t) => t.id === testCaseId);
+      if (!item) throw new Error('Test case not found.');
+      const existing = item.screenshots ?? [];
+      if (!existing.some((s) => s.storageId === storageId)) return;
+      const at = now();
+      const next = existing.filter((s) => s.storageId !== storageId);
+      commit({
+        systems: touchSystem(item.systemId, at),
+        testCases: state.testCases.map((t) => (t.id === testCaseId ? { ...t, screenshots: next, updatedAt: at } : t)),
+        activityLogs: logEvent(item.systemId, 'testCase', `Removed screenshot from ${item.code}`, at),
       });
     },
 

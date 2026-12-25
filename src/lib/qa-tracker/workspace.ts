@@ -55,6 +55,8 @@ export interface QaWorkspaceAdapter {
   createTestCase(systemId: string, input: QaTestCaseDraft): Promise<string>;
   updateTestCase(testCaseId: string, patch: TestCasePatch): Promise<unknown>;
   deleteTestCase(testCaseId: string): Promise<unknown>;
+  addTestCaseScreenshot(testCaseId: string, file: File): Promise<unknown>;
+  removeTestCaseScreenshot(testCaseId: string, storageId: string): Promise<unknown>;
   createBug(systemId: string, input: QaBugDraft): Promise<string>;
   updateBug(bugId: string, patch: BugPatch): Promise<unknown>;
   updateBugStatus(bugId: string, status: BugStatus): Promise<unknown>;
@@ -316,6 +318,21 @@ export function createQaWorkspaceActions({ adapter, getSnapshot, notify }: QaWor
     async deleteTestCase(testCaseId: string) {
       const r = await attempt(() => adapter.deleteTestCase(testCaseId), 'Could not move the test case to Trash.');
       if (r.ok) notify('info', 'Test case moved to Trash.');
+      return r.ok;
+    },
+
+    async addTestCaseScreenshot(testCaseId: string, file: File) {
+      const r = await attempt(() => adapter.addTestCaseScreenshot(testCaseId, file), 'Could not attach screenshot.');
+      if (r.ok) notify('ok', 'Screenshot attached.');
+      return r.ok;
+    },
+
+    async removeTestCaseScreenshot(testCaseId: string, storageId: string) {
+      const r = await attempt(
+        () => adapter.removeTestCaseScreenshot(testCaseId, storageId),
+        'Could not remove screenshot.',
+      );
+      if (r.ok) notify('info', 'Screenshot removed.');
       return r.ok;
     },
 

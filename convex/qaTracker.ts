@@ -78,6 +78,41 @@ export const getWorkspace = query({
     const activeBugs = bugs.filter((b) => b.deletedAt === undefined);
     const activeMeetings = rawMeetings.filter((m) => m.deletedAt === undefined);
 
+    const resolvedTestCases = await Promise.all(
+      activeTestCases.map(async (t) => ({
+        id: t._id,
+        systemId: t.systemId,
+        code: t.code,
+        module: t.module,
+        testType: t.testType ?? 'FUNC',
+        roleScope: t.roleScope ?? '',
+        preconditions: t.preconditions ?? '',
+        steps: t.steps ?? '',
+        testData: t.testData ?? '',
+        priority: t.priority ?? 'Medium',
+        scenario: t.scenario,
+        expectedResult: t.expectedResult,
+        actualResult: t.actualResult ?? '',
+        bugTicket: t.bugTicket ?? '',
+        testedBy: t.testedBy ?? '',
+        dateTested: t.dateTested ?? '',
+        status: t.status,
+        notes: t.notes,
+        screenshots: await Promise.all(
+          (t.screenshots ?? []).map(async (s) => ({
+            storageId: s.storageId as string,
+            fileName: s.fileName,
+            fileType: s.fileType,
+            fileSize: s.fileSize,
+            url: await ctx.storage.getUrl(s.storageId),
+            createdAt: s.createdAt,
+          })),
+        ),
+        updatedAt: t.updatedAt,
+        categoryIds: t.categoryIds ?? [],
+      })),
+    );
+
     const meetings = await Promise.all(
       activeMeetings
         .sort((a, b) => b.meetingDate.localeCompare(a.meetingDate) || b.createdAt - a.createdAt)
@@ -177,28 +212,7 @@ export const getWorkspace = query({
           updatedAt: m.updatedAt,
           categoryIds: m.categoryIds ?? [],
         })),
-      testCases: activeTestCases.map((t) => ({
-        id: t._id,
-        systemId: t.systemId,
-        code: t.code,
-        module: t.module,
-        testType: t.testType ?? 'FUNC',
-        roleScope: t.roleScope ?? '',
-        preconditions: t.preconditions ?? '',
-        steps: t.steps ?? '',
-        testData: t.testData ?? '',
-        priority: t.priority ?? 'Medium',
-        scenario: t.scenario,
-        expectedResult: t.expectedResult,
-        actualResult: t.actualResult ?? '',
-        bugTicket: t.bugTicket ?? '',
-        testedBy: t.testedBy ?? '',
-        dateTested: t.dateTested ?? '',
-        status: t.status,
-        notes: t.notes,
-        updatedAt: t.updatedAt,
-        categoryIds: t.categoryIds ?? [],
-      })),
+      testCases: resolvedTestCases,
       bugs: activeBugs
         .sort((a, b) => b.createdAt - a.createdAt)
         .map((b) => ({
@@ -348,6 +362,7 @@ export const deleteSystem = mutation({
     await Promise.all([
       ...categories.map((c) => ctx.db.delete(c._id)),
       ...milestones.map((m) => ctx.db.delete(m._id)),
+      ...testCases.flatMap((t) => (t.screenshots ?? []).map((s) => ctx.storage.delete(s.storageId))),
       ...testCases.map((t) => ctx.db.delete(t._id)),
       ...bugs.map((b) => ctx.db.delete(b._id)),
       ...meetings.map((m) => (m.storageId ? ctx.storage.delete(m.storageId) : Promise.resolve())),
@@ -569,6 +584,86 @@ export const updateTestCaseStatus = mutation({
   handler: async (ctx, args) => {
     requirePasscode(args.passcode);
     await ctx.db.patch(args.testCaseId, { status: args.status, updatedAt: Date.now() });
+  },
+});
+
+const MAX_TEST_CASE_SCREENSHOTS = 6;
+const MAX_SCREENSHOT_BYTES = 5 * 1024 * 1024;
+const ALLOWED_SCREENSHOT_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+
+export const generateTestCaseUploadUrl = mutation({
+  args: { passcode: v.string() },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    return ctx.storage.generateUploadUrl();
+  },
+});
+
+export const addTestCaseScreenshot = mutation({
+  args: {
+    passcode: v.string(),
+    testCaseId: v.id('qaTestCases'),
+    storageId: v.id('_storage'),
+    fileName: v.string(),
+    fileType: v.string(),
+    fileSize: v.number(),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const doc = await ctx.db.get(args.testCaseId);
+    if (!doc) {
+      await ctx.storage.delete(args.storageId);
+      throw new Error('Test case not found.');
+    }
+    const existing = doc.screenshots ?? [];
+    if (existing.length >= MAX_TEST_CASE_SCREENSHOTS) {
+      await ctx.storage.delete(args.storageId);
+      throw new Error(`Up to ${MAX_TEST_CASE_SCREENSHOTS} screenshots per test case.`);
+    }
+    const fileType = args.fileType.trim().toLowerCase();
+    if (!ALLOWED_SCREENSHOT_TYPES.has(fileType)) {
+      await ctx.storage.delete(args.storageId);
+      throw new Error('Only PNG, JPEG, WebP, or GIF screenshots are supported.');
+    }
+    if (args.fileSize <= 0 || args.fileSize > MAX_SCREENSHOT_BYTES) {
+      await ctx.storage.delete(args.storageId);
+      throw new Error('Screenshot must be 5 MB or smaller.');
+    }
+    const now = Date.now();
+    const next = [
+      ...existing,
+      {
+        storageId: args.storageId,
+        fileName: trimCap(args.fileName || 'screenshot.png', 160),
+        fileType,
+        fileSize: args.fileSize,
+        createdAt: now,
+      },
+    ];
+    await ctx.db.patch(args.testCaseId, { screenshots: next, updatedAt: now });
+    await ctx.db.patch(doc.systemId, { updatedAt: now });
+    await recordActivity(ctx, doc.systemId, 'testCase', `Attached screenshot to ${doc.code}`, now);
+  },
+});
+
+export const removeTestCaseScreenshot = mutation({
+  args: {
+    passcode: v.string(),
+    testCaseId: v.id('qaTestCases'),
+    storageId: v.id('_storage'),
+  },
+  handler: async (ctx, args) => {
+    requirePasscode(args.passcode);
+    const doc = await ctx.db.get(args.testCaseId);
+    if (!doc) throw new Error('Test case not found.');
+    const existing = doc.screenshots ?? [];
+    if (!existing.some((s) => s.storageId === args.storageId)) return;
+    const next = existing.filter((s) => s.storageId !== args.storageId);
+    const now = Date.now();
+    await ctx.storage.delete(args.storageId);
+    await ctx.db.patch(args.testCaseId, { screenshots: next, updatedAt: now });
+    await ctx.db.patch(doc.systemId, { updatedAt: now });
+    await recordActivity(ctx, doc.systemId, 'testCase', `Removed screenshot from ${doc.code}`, now);
   },
 });
 
@@ -938,7 +1033,11 @@ export const purgeTrashItem = mutation({
       }
       case 'testCase': {
         const id = ctx.db.normalizeId('qaTestCases', args.itemId);
-        if (id && (await ctx.db.get(id))) await ctx.db.delete(id);
+        const doc = id ? await ctx.db.get(id) : null;
+        if (doc?.screenshots?.length) {
+          await Promise.all(doc.screenshots.map((s) => ctx.storage.delete(s.storageId)));
+        }
+        if (id && doc) await ctx.db.delete(id);
         return;
       }
       case 'bug': {
@@ -979,6 +1078,9 @@ export const emptyTrash = mutation({
     }
     for (const t of testCases) {
       if (t.deletedAt !== undefined) {
+        if (t.screenshots?.length) {
+          await Promise.all(t.screenshots.map((s) => ctx.storage.delete(s.storageId)));
+        }
         await ctx.db.delete(t._id);
         purged++;
       }
