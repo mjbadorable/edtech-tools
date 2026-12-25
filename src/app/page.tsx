@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   FileText,
+  KeyRound,
   ListChecks,
   Lock,
   UsersRound,
@@ -33,6 +34,14 @@ const TOOLS = [
     title: 'QA System Tracker & Timeline',
     specs: 'PHASES · TEST CASES · KANBAN · MINUTES',
     body: 'Track phased milestones, manual QA test matrices, Kanban defect boards, and date-stamped meeting minutes across every system you test.',
+  },
+  {
+    href: '/user-accounts',
+    icon: KeyRound,
+    status: 'live' as const,
+    title: 'User Accounts Vault',
+    specs: 'LOCAL-FIRST · ONE-CLICK COPY · JSON BACKUP',
+    body: 'Store system User IDs, roles, and optional passwords locally in your browser so you can copy and paste them quickly when switching accounts.',
   },
   {
     href: null,
@@ -84,7 +93,7 @@ export default function HomePage() {
             <h2 id="tools-title" className="text-sm font-semibold text-qa-ink">
               Active Tools
             </h2>
-            <span className="font-mono text-xs text-qa-ink4">2 live · 1 planned</span>
+            <span className="font-mono text-xs text-qa-ink4">3 live · 1 planned</span>
           </div>
 
           <div className="space-y-3">
@@ -145,7 +154,7 @@ export default function HomePage() {
 
                   <div className="mt-4 flex items-center justify-between border-t border-hair-soft pt-3 text-xs">
                     <span className="font-mono text-qa-ink4">
-                      {tool.href === '/grade-report' ? 'Runs locally in browser' : 'Passcode protected · Convex'}
+                      {tool.href === '/qa-tracker' ? 'Passcode protected · Convex' : 'Runs locally in browser'}
                     </span>
                     <span className="inline-flex items-center gap-1 font-medium text-qa-ink group-hover:text-qa-link">
                       <span>Open</span>

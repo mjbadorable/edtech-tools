@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { ClipboardCheck, Command, FileSpreadsheet, LayoutGrid, Menu, Search, UsersRound, X } from 'lucide-react';
+import { ClipboardCheck, Command, FileSpreadsheet, KeyRound, LayoutGrid, Menu, Search, UsersRound, X } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
 const FOCUS =
@@ -13,11 +13,13 @@ const IDE_TABS = [
   { href: '/', tabLabel: 'overview.hub', label: 'Overview', icon: LayoutGrid },
   { href: '/grade-report', tabLabel: 'grade-report', label: 'Grade Report', icon: FileSpreadsheet },
   { href: '/qa-tracker', tabLabel: 'qa-tracker', label: 'QA Tracker', icon: ClipboardCheck },
+  { href: '/user-accounts', tabLabel: 'user-accounts', label: 'User Accounts', icon: KeyRound },
 ];
 
 const QUICK_COMMANDS = [
   { label: 'Overview Hub', hint: 'overview.hub', href: '/' },
   { label: 'MasterSoft Grade Encoding Report', hint: 'grade-report', href: '/grade-report' },
+  { label: 'User Accounts Vault', hint: 'user-accounts', href: '/user-accounts' },
   { label: 'QA System Tracker — Timeline', hint: 'qa-tracker?tab=timeline', href: '/qa-tracker?tab=timeline' },
   { label: 'QA System Tracker — Test Cases', hint: 'qa-tracker?tab=cases', href: '/qa-tracker?tab=cases' },
   { label: 'QA System Tracker — Bug Log (Kanban)', hint: 'qa-tracker?tab=bugs', href: '/qa-tracker?tab=bugs' },
@@ -40,6 +42,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() ?? '/';
   const router = useRouter();
   const isQa = pathname.startsWith('/qa-tracker');
+  const isAccounts = pathname.startsWith('/user-accounts');
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
@@ -291,7 +294,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
               <span>
                 {isQa
                   ? 'Shared QA workspace · passcode protected'
-                  : 'Local-first grade engine · files never uploaded'}
+                  : isAccounts
+                    ? 'Local-first account vault · stored only in this browser'
+                    : 'Local-first grade engine · files never uploaded'}
               </span>
             </span>
             <div className="flex items-center gap-3 text-qa-ink4">
