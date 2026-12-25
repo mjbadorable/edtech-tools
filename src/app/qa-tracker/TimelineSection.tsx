@@ -12,6 +12,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { QaBulkBar } from '@/components/qa/QaBulkBar';
+import { QaComboboxField } from '@/components/qa/QaComboboxField';
 import { QaMenu } from '@/components/qa/QaMenu';
 import { useQaConfirm } from '@/components/qa/QaConfirmDialog';
 import { QaCategoryBar, QaCategoryPicker, useCategoryFilter, type CategoryApi } from '@/components/qa/QaCategories';
@@ -133,6 +134,20 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
   }, [scoped, filter, search, todayIso]);
 
   const phaseGroups = useMemo(() => groupMilestonesByPhase(filtered), [filtered]);
+  const phaseSuggestions = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const ph of [...MILESTONE_PHASES, ...milestones.map(resolveMilestonePhase)]) {
+      const trimmed = ph.trim();
+      if (!trimmed) continue;
+      const key = trimmed.toLowerCase();
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.push(trimmed);
+      }
+    }
+    return out;
+  }, [milestones]);
   const visibleIds = useMemo(() => filtered.map((m) => m.id), [filtered]);
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.has(id));
 
@@ -220,7 +235,7 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
     if (!msTitle.trim()) return;
     const added = await ws.addMilestone({
       title: msTitle.trim(),
-      phase: msPhase,
+      phase: msPhase.trim() || 'General',
       targetDate: msDate.trim(),
       owner: msOwner.trim(),
     });
@@ -300,7 +315,7 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
 
       {/* Collapsible add milestone panel */}
       {showAdd && (
-        <form onSubmit={handleSubmit} className={`${QA_PANEL} grid grid-cols-1 gap-3 p-6 sm:grid-cols-12`}>
+        <form onSubmit={handleSubmit} className={`${QA_PANEL} relative z-20 grid grid-cols-1 gap-3 p-6 sm:grid-cols-12`}>
           <input
             value={msTitle}
             onChange={(e) => setMsTitle(e.target.value)}
@@ -308,18 +323,14 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
             className={`${QA_INPUT} sm:col-span-4`}
             required
           />
-          <select
-            aria-label="Milestone phase"
+          <QaComboboxField
+            ariaLabel="Milestone phase"
             value={msPhase}
-            onChange={(e) => setMsPhase(e.target.value)}
-            className={`${QA_INPUT} sm:col-span-2`}
-          >
-            {MILESTONE_PHASES.map((ph) => (
-              <option key={ph} value={ph}>
-                {ph}
-              </option>
-            ))}
-          </select>
+            suggestions={phaseSuggestions}
+            placeholder="Phase or group"
+            onChange={setMsPhase}
+            className="sm:col-span-2"
+          />
           <input
             type="date"
             value={msDate}
@@ -451,6 +462,7 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
                               selectedIds={selectedIds}
                               onToggleSelect={toggleOne}
                               currentPhase={pg.phase}
+                              phaseOptions={phaseSuggestions}
                               todayIso={todayIso}
                               categoryApi={categoryApi}
                               onEdit={openEdit}
@@ -563,6 +575,7 @@ export function TimelineSection({ todayIso, filter, onFilterChange }: Props) {
         <EditMilestoneModal
           key={editing.milestone.id}
           milestone={editing.milestone}
+          phaseSuggestions={phaseSuggestions}
           returnFocusTo={editing.returnFocusTo}
           onSave={async (patch) => {
             // A false result keeps the dialog open; the workspace already showed the error toast.
@@ -629,6 +642,7 @@ function MonthGroupRows({
   selectedIds,
   onToggleSelect,
   currentPhase,
+  phaseOptions,
   todayIso,
   categoryApi,
   onEdit,
@@ -643,6 +657,7 @@ function MonthGroupRows({
   selectedIds: Set<string>;
   onToggleSelect: (id: string) => void;
   currentPhase: string;
+  phaseOptions: readonly string[];
   todayIso: string;
   categoryApi: CategoryApi;
   onEdit: (m: QaMilestone) => void;
@@ -737,7 +752,7 @@ function MonthGroupRows({
                       <Pencil className="h-3.5 w-3.5 text-qa-ink3" aria-hidden />
                       Edit milestone
                     </button>
-                    {MILESTONE_PHASES.filter((ph) => ph !== currentPhase).map((ph) => (
+                    {phaseOptions.filter((ph) => ph !== currentPhase).map((ph) => (
                       <button
                         key={ph}
                         type="button"

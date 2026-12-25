@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { QaComboboxField } from '@/components/qa/QaComboboxField';
 import { QaSelectField } from '@/components/qa/QaSelectField';
 import { QA_BTN_ICON, QA_BTN_PRIMARY, QA_BTN_SECONDARY, QA_INPUT, QA_STATUS_PILL } from '@/components/qa/styles';
 import {
@@ -22,6 +23,7 @@ const TIMELINE_SEARCH_ID = 'qa-timeline-search';
 
 interface Props {
   milestone: QaMilestone;
+  phaseSuggestions?: readonly string[];
   /** Where focus goes on close (the row's ⋯ button or the Calendar panel's Edit button). */
   returnFocusTo: HTMLElement | null;
   /** Saves the patch; throws on failure (the caller shows the error toast). */
@@ -63,7 +65,13 @@ function restoreFocus(target: HTMLElement | null, milestoneId: string) {
  * Edit milestone dialog. Portaled to document.body so it sits above the sticky top bar and the
  * .qa-stagger transform stacking context. Mount it with key={milestone.id} so the draft resets per milestone.
  */
-export function EditMilestoneModal({ milestone, returnFocusTo, onSave, onClose }: Props) {
+export function EditMilestoneModal({
+  milestone,
+  phaseSuggestions = MILESTONE_PHASES,
+  returnFocusTo,
+  onSave,
+  onClose,
+}: Props) {
   const [draft, setDraft] = useState<MilestonePatch>(() => draftFrom(milestone));
   const [saving, setSaving] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
@@ -85,7 +93,7 @@ export function EditMilestoneModal({ milestone, returnFocusTo, onSave, onClose }
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || savingRef.current) return;
       // An open Phase/Status list owns Escape (QaMenu stops it in the capture phase). Kept as a second guard.
-      if (e.defaultPrevented || panelRef.current?.querySelector('[role="menu"]')) return;
+      if (e.defaultPrevented || panelRef.current?.querySelector('[role="menu"], [role="listbox"]')) return;
       closeRef.current();
     };
     const prev = document.body.style.overflow;
@@ -124,6 +132,7 @@ export function EditMilestoneModal({ milestone, returnFocusTo, onSave, onClose }
       await onSave({
         ...draft,
         title: draft.title.trim(),
+        phase: draft.phase.trim() || 'General',
         targetDate: draft.targetDate.trim(),
         owner: draft.owner.trim(),
         notes: draft.notes.trim(),
@@ -180,11 +189,12 @@ export function EditMilestoneModal({ milestone, returnFocusTo, onSave, onClose }
           </label>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <QaSelectField
+            <QaComboboxField
               id="edit-ms-phase"
               label="Phase"
               value={draft.phase}
-              options={MILESTONE_PHASES}
+              suggestions={phaseSuggestions}
+              placeholder="Phase or group"
               onChange={(ph) => set('phase', ph)}
             />
             <QaSelectField<MilestoneStatus>
